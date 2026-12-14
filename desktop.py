@@ -192,7 +192,10 @@ def _startup_notice(done: Event) -> None:
             logo = wintypes.HWND(create(0, "STATIC", "", 0x50000003, 125, 13, 48, 48,
                                         panel, None, None, None))
             user.SendMessageW(logo, 0x0170, icon, 0)  # STM_SETICON
-        label = wintypes.HWND(create(0, "STATIC", "Workbench  正在启动…", 0x50000001,
+        # 非中文 Windows 可能未安装中文字体。
+        chinese = (ctypes.WinDLL("kernel32").GetUserDefaultUILanguage() & 0x3ff) == 4
+        title = "Workbench  正在启动…" if chinese else "Starting Workbench..."
+        label = wintypes.HWND(create(0, "STATIC", title, 0x50000001,
                                      0, 73 if icon else 44, 298, 28, panel, None, None, None))
         gdi = ctypes.WinDLL("gdi32")
         gdi.GetStockObject.restype = wintypes.HANDLE
