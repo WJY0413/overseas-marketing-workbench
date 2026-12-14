@@ -1,0 +1,3 @@
+9aff45f6895a3257257371a9c3496ad368df55dda4043a71a59df58f2302cb9c  Workbench-6.0.1-Windows-Setup.exe
+2b1654617bd1f3da6daa346e1635cfab78b4c53871cb6ea253d874a40388a38c  Workbench-6.0.1-Codex-Skills.zip
+95c7e31e6bf5acad4d92d31ac473caf9d33264be89662e70d744f052743d9919  Workbench-6.0.1-Source.zip
