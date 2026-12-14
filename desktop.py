@@ -13,7 +13,7 @@ import socket
 import sqlite3
 import subprocess
 import sys
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 import time
 
 BUNDLED = Path(__file__).resolve().parent
@@ -168,7 +168,48 @@ def local_server(listener: socket.socket):
         thread.join()
 
 
-def show_desktop(home: Path, version: str, confirm_start) -> None:
+def _startup_notice(done: Event) -> None:
+    """The temporary window owns its message loop and never takes keyboard focus."""
+    import ctypes
+    from ctypes import wintypes
+
+    user = ctypes.WinDLL("user32")
+    create = user.CreateWindowExW
+    create.restype = wintypes.HWND
+    user.LoadImageW.restype = wintypes.HANDLE
+    x = (user.GetSystemMetrics(0) - 300) // 2
+    y = (user.GetSystemMetrics(1) - 112) // 2
+    # WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, WS_POPUP | WS_BORDER | WS_DISABLED
+    panel = wintypes.HWND(create(0x08000080, "STATIC", "", 0x88800000,
+                                 x, y, 300, 112, None, None, None, None))
+    if not panel:
+        return
+    icon = None
+    try:
+        path = str(BUNDLED / "app/static/workbench.ico")
+        icon = wintypes.HANDLE(user.LoadImageW(None, path, 1, 48, 48, 0x10))
+        if icon:
+            logo = wintypes.HWND(create(0, "STATIC", "", 0x50000003, 125, 13, 48, 48,
+                                        panel, None, None, None))
+            user.SendMessageW(logo, 0x0170, icon, 0)  # STM_SETICON
+        label = wintypes.HWND(create(0, "STATIC", "Workbench  正在启动…", 0x50000001,
+                                     0, 73 if icon else 44, 298, 28, panel, None, None, None))
+        gdi = ctypes.WinDLL("gdi32")
+        gdi.GetStockObject.restype = wintypes.HANDLE
+        user.SendMessageW(label, 0x0030, wintypes.HANDLE(gdi.GetStockObject(17)), 0)
+        if not done.is_set():
+            user.ShowWindow(panel, 4)  # SW_SHOWNOACTIVATE
+        msg = wintypes.MSG()
+        while not done.wait(0.03):
+            while user.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):
+                user.DispatchMessageW(ctypes.byref(msg))
+    finally:
+        user.DestroyWindow(panel)
+        if icon:
+            user.DestroyIcon(icon)
+
+
+def show_desktop(home: Path, version: str, confirm_start, dismiss=None) -> None:
     import webview
     from webview.menu import Menu, MenuAction
 
@@ -184,6 +225,8 @@ def show_desktop(home: Path, version: str, confirm_start) -> None:
         ):
             confirm_start()
 
+    if dismiss is not None:
+        window.events.shown += dismiss
     window.events.loaded += loaded
 
     def notify(text):
@@ -346,11 +389,22 @@ def preload_windows() -> None:
         backend.result()
 
 
+@contextmanager
+def startup_feedback():
+    if (BUNDLED / MANIFEST).is_file():
+        verify_program(BUNDLED)
+    done = Event()
+    if sys.platform == "win32":
+        Thread(target=_startup_notice, args=(done,), daemon=True).start()
+    try:
+        yield done.set
+    finally:
+        done.set()
+
+
 def launch(home: Path) -> None:
     global PORT, URL
-    with single_instance(home), socket.socket() as listener:
-        if (BUNDLED / MANIFEST).is_file():
-            verify_program(BUNDLED)
+    with single_instance(home), socket.socket() as listener, startup_feedback() as dismiss:
         if sys.platform == "win32":
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         else:
@@ -376,7 +430,10 @@ def launch(home: Path) -> None:
                 endpoint = home / "desktop.url.txt"
                 endpoint.write_text(URL, encoding="ascii")
                 try:
-                    show_desktop(home, version, confirm_start)
+                    if sys.platform == "win32":
+                        show_desktop(home, version, confirm_start, dismiss)
+                    else:
+                        show_desktop(home, version, confirm_start)
                 finally:
                     endpoint.unlink(missing_ok=True)
         finally:
@@ -403,7 +460,7 @@ if __name__ == "__main__":
         if sys.platform != "win32":
             raise
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, str(exc), "Workbench 6.0.2", 0x30)
+        ctypes.windll.user32.MessageBoxW(None, str(exc), "Workbench 6.0.3", 0x30)
         sys.exit(12)
     except ProgramChanged as exc:
         logging.error("%s", exc)
@@ -411,7 +468,7 @@ if __name__ == "__main__":
             raise
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, f"{exc}\n\n已停止启动。请恢复原文件或重新安装程序，保留业务数据目录。",
-                                        "Workbench 6.0.2 · 文件检查", 0x10)
+                                        "Workbench 6.0.3 · 文件检查", 0x10)
         sys.exit(12)
     except Exception:
         logging.exception("Desktop launch failed")

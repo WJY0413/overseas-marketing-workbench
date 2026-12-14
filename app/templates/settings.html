@@ -54,7 +54,7 @@
         <section class="panel" id="linkedin-library">
           <div class="panel-head"><div><h2>LinkedIn 联系人库</h2><p>使用本机内置库，或连接已有的 Workbench LinkedIn SQLite 库。</p></div></div>
           <p>当前使用：<strong>{{ linkedin_library.label }}</strong></p>
-          <p><code>{{ linkedin_library.path }}</code>{% if not linkedin_library.exists %} · 库文件不存在{% endif %}</p>
+          <p><code>{{ linkedin_library.path }}</code>{% if not linkedin_library.exists %} · {{ "首次使用时自动创建" if linkedin_library.mode == "native" else "库文件不存在" }}{% endif %}</p>
           <form action="/settings/linkedin-library" method="post" class="form-grid">
             <label>库来源<select name="mode" {% if linkedin_library.locked %}disabled{% endif %}>
               <option value="native" {% if linkedin_library.mode == 'native' %}selected{% endif %}>内置库</option>

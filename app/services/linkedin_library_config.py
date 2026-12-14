@@ -7,7 +7,6 @@ import sqlite3
 from threading import RLock
 
 from app.services.linkedin_connections import LinkedInConnectionError
-from app.services.linkedin_master_seed import _create_schema
 
 
 LIBRARY_LOCK = RLock()
@@ -28,6 +27,7 @@ def library_info(settings) -> dict:
 
 def ensure_native_library(path: Path) -> None:
     """Initialize only a new native file; an existing library is never replaced."""
+    from app.services.linkedin_master_seed import _create_schema
     with LIBRARY_LOCK:
         path.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -46,6 +46,7 @@ def ensure_native_library(path: Path) -> None:
 
 def validate_library(path: Path) -> None:
     """Check compatibility without creating, migrating or writing the chosen file."""
+    from app.services.linkedin_master_seed import _create_schema
     if not path.is_file():
         raise LinkedInConnectionError('库文件不存在；请选择已有的 Workbench LinkedIn SQLite 库。')
     try:

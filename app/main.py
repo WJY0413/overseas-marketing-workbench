@@ -168,8 +168,6 @@ def startup() -> None:
     settings = get_settings()
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     settings.reports_dir.mkdir(parents=True, exist_ok=True)
-    if not getattr(settings, "linkedin_master_sqlite_path", None):
-        ensure_native_library(settings.data_dir / "linkedin_people_master.sqlite")
     create_db_and_tables()
     with Session(engine) as session:
         _clear_startup_workspace(session)
@@ -1436,9 +1434,18 @@ async def import_signature_docx(file: UploadFile, session: Session = Depends(get
     return _redirect_to("/settings", error or "Signature DOCX imported into the shared template store. Review the signature block before sending.")
 
 
+def _linkedin_page_settings():
+    settings = get_settings()
+    if not getattr(settings, "linkedin_master_sqlite_path", None):
+        native = settings.data_dir / "linkedin_people_master.sqlite"
+        if settings.linkedin_master_path == native:
+            ensure_native_library(native)
+    return settings
+
+
 @app.get("/linkedin-connections")
 def linkedin_connections_page(request: Request, message: str = "", query: str = "", batch_size: int = 10, page: int = 1):
-    settings = get_settings()
+    settings = _linkedin_page_settings()
     try:
         candidates = linkedin_candidates(settings.linkedin_master_path, query=query, batch_size=batch_size)
         metrics = linkedin_today_metrics(settings.linkedin_master_path)
@@ -1450,7 +1457,7 @@ def linkedin_connections_page(request: Request, message: str = "", query: str = 
 
 @app.get("/linkedin-library")
 def linkedin_library_page(request: Request, query: str = "", page: int = 1):
-    settings = get_settings()
+    settings = _linkedin_page_settings()
     try:
         library = master_library_page(settings.linkedin_master_path, query=query, page=page)
         message = ""
