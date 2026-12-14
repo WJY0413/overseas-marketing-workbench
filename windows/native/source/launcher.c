@@ -13,7 +13,7 @@ static STARTUPINFOW startup;
 static PROCESS_INFORMATION child;
 
 static void error(const WCHAR *text) {
-    MessageBoxW(NULL, text, L"BD Email Workbench 6.0.1", MB_OK | MB_ICONERROR);
+    MessageBoxW(NULL, text, L"BD Email Workbench 6.0.2", MB_OK | MB_ICONERROR);
     ExitProcess(1);
 }
 

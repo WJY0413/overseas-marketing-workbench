@@ -1,4 +1,4 @@
-Package: Workbench 6.0.1
+Package: Workbench 6.0.2
 Distribution: Source, clean
 Release date: 2026-12-14
 Desktop entry: desktop.py

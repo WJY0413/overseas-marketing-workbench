@@ -232,23 +232,67 @@ def show_desktop(home: Path, version: str, confirm_start) -> None:
     })
 
 
+class AlreadyOpen(OSError):
+    pass
+
+
+@contextmanager
+def single_instance(home: Path):
+    # 锁由系统随进程释放。端口变化、残留文件都不会让第二个调度器启动。
+    home.mkdir(parents=True, exist_ok=True)
+    with (home / "desktop.lock").open("a+b") as lock:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise AlreadyOpen("工作台正在运行或数据目录无法锁定。请切回已有窗口，或检查数据目录权限。") from exc
+        yield
+
+
+def legacy_workbench(port: int) -> bool:
+    # 旧版没有文件锁。仅查询回环地址的接口描述，不带凭据，不跟随重定向。
+    from http.client import HTTPConnection, HTTPException
+    try:
+        with closing(HTTPConnection(HOST, port, timeout=1.5)) as conn:
+            conn.request("GET", "/openapi.json")
+            response = conn.getresponse()
+            if response.status != 200:
+                return False
+            spec = json.loads(response.read(1024 * 1024))
+            return isinstance(spec, dict) and isinstance(spec.get("info"), dict) and spec["info"].get("title") == "BD Email Workbench"
+    except (OSError, HTTPException, ValueError, RecursionError):
+        return False
+
+
+def bind_local(listener: socket.socket, preferred: int) -> int:
+    import errno
+    try:
+        listener.bind((HOST, preferred))
+    except OSError as exc:
+        if exc.errno not in (errno.EADDRINUSE, errno.EACCES) and getattr(exc, "winerror", None) not in (10013, 10048):
+            raise
+        if legacy_workbench(preferred):
+            raise AlreadyOpen("检测到旧版工作台正在运行。请先核对发送队列并正常退出旧版，再打开新版。") from exc
+        # 由系统分配空闲端口，全程持有同一个套接字，避免先探测再绑定的竞争。
+        listener.bind((HOST, 0))
+    listener.listen()
+    return listener.getsockname()[1]
+
+
 def launch(home: Path) -> None:
-    # 先独占端口再接触数据库，防止与旧版或第二个桌面实例同时调度。
-    with socket.socket() as listener:
+    global PORT, URL
+    with single_instance(home), socket.socket() as listener:
         if sys.platform == "win32":
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         else:
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        try:
-            listener.bind((HOST, PORT))
-        except OSError as exc:
-            if sys.platform == "win32" and getattr(exc, "winerror", None) in (10013, 10048):
-                import ctypes
-                ctypes.windll.user32.MessageBoxW(None, "本机端口 8001 已被占用或不可用。请检查旧版或已打开的工作台，确认队列状态后再重试。",
-                                                "Workbench 6.0.1", 0x30)
-                sys.exit(12)
-            raise
-        listener.listen()
+        PORT = bind_local(listener, PORT)
+        URL = f"http://{HOST}:{PORT}"
         prepare(home)
         core, upgrading = select_core(home)
         sys.path.insert(0, str(core))
@@ -263,7 +307,12 @@ def launch(home: Path) -> None:
             if upgrading:
                 backup_before_update(home, version)
             with local_server(listener):
-                show_desktop(home, version, confirm_start)
+                endpoint = home / "desktop.url.txt"
+                endpoint.write_text(URL, encoding="ascii")
+                try:
+                    show_desktop(home, version, confirm_start)
+                finally:
+                    endpoint.unlink(missing_ok=True)
         finally:
             if upgrading:
                 # 保留失败版本供排查，允许再次下载同版本并重新校验。
@@ -287,13 +336,19 @@ if __name__ == "__main__":
             if not is_chromium:
                 raise RuntimeError("请安装 Microsoft Edge WebView2 Runtime 和 .NET Framework 4.8。")
         launch(folder)
+    except AlreadyOpen as exc:
+        if sys.platform != "win32":
+            raise
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, str(exc), "Workbench 6.0.2", 0x30)
+        sys.exit(12)
     except ProgramChanged as exc:
         logging.error("%s", exc)
         if sys.platform != "win32":
             raise
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, f"{exc}\n\n已停止启动。请恢复原文件或重新安装程序，保留业务数据目录。",
-                                        "Workbench 6.0.1 · 文件检查", 0x10)
+                                        "Workbench 6.0.2 · 文件检查", 0x10)
         sys.exit(12)
     except Exception:
         logging.exception("Desktop launch failed")

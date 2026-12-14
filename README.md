@@ -1,14 +1,13 @@
-# Workbench 6.0.1 · Windows x64
+# Workbench 6.0.2 · Windows 启动修复
 
-从 5.05 升级时，请先暂停队列、核对未完成的投递并备份旧目录。下载 [Windows 安装程序](https://raw.githubusercontent.com/WJY0413/overseas-marketing-workbench/00fe8e34b12e9789990977f414432b77dec28b26/Workbench-6.0.1-Windows-Setup.exe)，关闭旧版后运行。Windows 10 / 11 x64 需要 WebView2 和 .NET Framework 4.8。安装包未经代码签名，请核对校验值。尚未完成 Windows 真机窗口验收。
+修复 6.0.1 在本机端口 8001 被占用或被 Windows 保留时无法启动的问题。桌面版仍只连接 127.0.0.1。首选端口不可用时由系统分配空闲端口，不需要安装其他服务或开放防火墙。
 
-- 桌面程序自带 Python。单封邮件只读预览，保留批量选择、整条删除、审批和排期。启动前检查程序文件。
-- 安装向导默认安装或更新 10 个 Codex Skills，先备份更改的同名目录到 Codex 目录下的 workbench-backups。可取消勾选。安装后重启 Codex，运行 `$workbench-first-run-check`。
-- 可选的 `workbench-local` MCP 默认关闭。通过本机标准输入输出提供发送历史和队列状态的分组计数，无发送、编辑或任意查询接口。已有不同的同名配置不会被覆盖。不含运营者私有服务、客户数据或凭据。
-- 6.0 用户请使用完整安装向导，沿用原程序和数据路径以及桌面快捷方式名称。核心更新无法安装新的桌面组件。本次不单独发布核心更新包。安装不启动调度器。卸载保留用户数据和 Codex 配置，移除可选服务可运行 `codex mcp remove workbench-local`。
-- 5.05 数据不会自动迁入。全新桌面配置默认演练，已有桌面配置会继续使用原先发送模式。详见 FIRST_START.md。保留 [5.05 下载](https://github.com/WJY0413/overseas-marketing-workbench/releases/tag/v5.05)。
+- 用数据目录锁避免同一用户重复启动桌面调度器。识别到旧版 Workbench 仍占用首选端口时，会提示先核对队列并退出旧版。请勿同时运行两个版本。
+- 运行中可以从「工作台 → 打开数据目录」查看 desktop.url.txt 中的当前地址。请勿将本机地址暴露到公网。
+- 退出旧程序后运行完整的 Windows 安装向导，沿用原 6.0 系列安装目录、快捷方式和数据目录。无需卸载。保留 10 个 Codex Skills 和可选的只读 MCP。安装过程不会主动启动发信，打开程序前请核对已有配置及真实发送排期。
+- 需要 Windows 10 / 11 x64、WebView2 和 .NET Framework 4.8。安装包未签名，未完成 Windows 真机窗口验收。
 
-本次发布面向 Windows。Linux / dot 继续使用独立版本。
+[GitHub 版本下载](https://github.com/WJY0413/overseas-marketing-workbench/releases)
 
 ## 桌面版更新
 
