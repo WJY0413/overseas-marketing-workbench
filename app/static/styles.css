@@ -43,7 +43,7 @@ textarea {
 }
 .brand, .sidebar nav a, .nav-toggle { display: flex; gap: 11px; align-items: center; text-decoration: none; }
 .brand { padding: 0 6px; color: #1f2042; font-size: 17px; line-height: 1; font-weight: 760; letter-spacing: -.4px; }
-.brand svg { width: 34px; flex: none; }
+.brand img { width: 34px; flex: none; }
 .glyph, .sidebar nav svg, .nav-toggle svg {
   width: 18px;
   height: 18px;

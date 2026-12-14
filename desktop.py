@@ -226,7 +226,9 @@ def show_desktop(home: Path, version: str, confirm_start) -> None:
             subprocess.Popen(["open", str(home)])
 
     menu = Menu("工作台", [MenuAction("检查更新…", update), MenuAction("打开数据目录", open_folder)])
-    webview.start(gui="edgechromium" if sys.platform == "win32" else None, menu=[menu], localization={
+    icon = BUNDLED / "app/static/workbench.ico"
+    webview.start(icon=str(icon) if sys.platform == "win32" and icon.is_file() else None,
+                  gui="edgechromium" if sys.platform == "win32" else None, menu=[menu], localization={
         "global.quitConfirmation": "退出后定时发送会停止，正在处理的任务将先结束。确定退出？",
         "global.ok": "确定", "global.cancel": "取消", "global.quit": "退出",
     })
