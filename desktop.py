@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import closing, contextmanager
+import hashlib
 import json
 import logging
 import os
@@ -17,6 +18,46 @@ import time
 BUNDLED = Path(__file__).resolve().parent
 HOST, PORT = "127.0.0.1", 8001
 URL = f"http://{HOST}:{PORT}"
+
+
+MANIFEST = "app.sha256"
+
+
+class ProgramChanged(RuntimeError):
+    """Stop before importing an edited core or starting the scheduler."""
+
+
+def program_files(root: Path):
+    # 只枚举发布的代码和资源。数据库、登录凭据和业务文件从不参与校验。
+    for name in ("VERSION", "requirements.txt", ".env.example", "desktop.py", "desktop_updates.py",
+                 "runtime/pythonw.exe", "runtime/python314._pth", "runtime/python314.dll", "runtime/python314.zip"):
+        if (root / name).is_file():
+            yield root / name
+    for name in ("app", "templates"):
+        for path in (root / name).rglob("*"):
+            if path.is_file() and path.name.lower() not in ("desktop.ini", "thumbs.db", ".ds_store"):
+                yield path
+
+
+def verify_program(root: Path) -> None:
+    """Compare exact files against the installer or download manifest, without running app code."""
+    current = root / MANIFEST
+    try:
+        expected = {}
+        for line in current.read_text(encoding="utf-8").splitlines():
+            digest, name = line.split("  ", 1)
+            expected[name] = digest
+        if not {"VERSION", "app/main.py"} <= expected.keys():
+            raise ValueError("清单不完整")
+        for current in program_files(root):
+            name = current.relative_to(root).as_posix()
+            with current.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != expected.pop(name, None):
+                    raise ProgramChanged(f"程序文件与发布版本不一致：{current}")
+        if expected:
+            raise ProgramChanged(f"缺少程序文件：{root / next(iter(expected))}")
+    except (OSError, ValueError) as exc:
+        raise ProgramChanged(f"无法校验程序文件：{current}") from exc
 
 
 def user_folder() -> Path:
@@ -58,6 +99,9 @@ def select_core(home: Path) -> tuple[Path, bool]:
             if parsed[0] != current[0] or parsed <= current:
                 continue
             directory = home / "versions" / value
+            # 更新文件在下载后仍可能被编辑。先校验，再将它加入模块查找路径。
+            if (BUNDLED / MANIFEST).is_file():
+                verify_program(directory)
             if (directory / "VERSION").read_text().strip() != value or not (directory / "app/__init__.py").is_file():
                 raise ValueError("更新目录不完整")
         except (OSError, ValueError):
@@ -188,7 +232,15 @@ def launch(home: Path) -> None:
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         else:
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listener.bind((HOST, PORT))
+        try:
+            listener.bind((HOST, PORT))
+        except OSError as exc:
+            if sys.platform == "win32" and getattr(exc, "winerror", None) in (10013, 10048):
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(None, "本机端口 8001 已被占用或不可用。请检查旧版或已打开的工作台，确认队列状态后再重试。",
+                                                "Workbench 6.0", 0x30)
+                sys.exit(12)
+            raise
         listener.listen()
         prepare(home)
         core, upgrading = select_core(home)
@@ -221,11 +273,21 @@ if __name__ == "__main__":
         sys.stdout = sys.stderr = open(os.devnull, "w")
     logging.basicConfig(filename=folder / "desktop.log", encoding="utf-8", level=logging.WARNING)
     try:
+        if (BUNDLED / MANIFEST).is_file():
+            verify_program(BUNDLED)
         if sys.platform == "win32":
             from webview.platforms.winforms import is_chromium
             if not is_chromium:
                 raise RuntimeError("请安装 Microsoft Edge WebView2 Runtime 和 .NET Framework 4.8。")
         launch(folder)
+    except ProgramChanged as exc:
+        logging.error("%s", exc)
+        if sys.platform != "win32":
+            raise
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, f"{exc}\n\n已停止启动。请恢复原文件或重新安装程序，保留业务数据目录。",
+                                        "Workbench 6.0 · 文件检查", 0x10)
+        sys.exit(12)
     except Exception:
         logging.exception("Desktop launch failed")
         raise

@@ -95,7 +95,8 @@ _FILE = re.compile(
 _DIRS = {"app/", "app/services/", "app/templates/", "app/static/", "templates/"}
 
 
-def _unpack(data: bytes, root: Path) -> None:
+def _unpack(data: bytes, root: Path) -> list[str]:
+    manifest = []
     with ZipFile(BytesIO(data)) as archive:
         entries = archive.infolist()
         if len(entries) > 512 or sum(e.file_size for e in entries) > 64 * _MIB:
@@ -118,6 +119,9 @@ def _unpack(data: bytes, root: Path) -> None:
             if path.suffix == ".py":
                 compile(content, name, "exec")  # 只检查语法，不执行下载的代码。
             path.write_bytes(content)
+            # 从已通过 GitHub 摘要校验的原始内容建立清单，不采信之后的本地改动。
+            manifest.append(f"{hashlib.sha256(content).hexdigest()}  {name}\n")
+    return manifest
 
 
 def stage(release: Release, versions: Path, bundled: Path) -> Path:
@@ -135,7 +139,9 @@ def stage(release: Release, versions: Path, bundled: Path) -> Path:
     versions.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=versions) as temp:
         root = Path(temp) / "core"
-        _unpack(data, root)
+        manifest = _unpack(data, root)
+        if (bundled / "app.sha256").is_file():
+            (root / "app.sha256").write_text("".join(manifest), encoding="utf-8")
         # 缺少 __init__.py 会让 Python 回退到内置的旧包，导致版本与代码混用。
         for name in ("app/__init__.py", "app/main.py", "app/config.py", "app/services/__init__.py",
                      "app/templates/index.html", "app/templates/_nav.html", "app/static/styles.css"):
