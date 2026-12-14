@@ -21,12 +21,16 @@
         <section class="panel">
           <h2>双计数器无回复跟进</h2>
           <p>按 <code>sendrecord</code> 的成功发送历史计算。对同一联系人：第 1 封不限，第 2 封间隔 {{ cadence.contact_step_hours }}h，第 3 封间隔 {{ cadence.contact_step_hours * 2 }}h，之后每次多加 {{ cadence.contact_step_hours }}h。更换联系人时，同时要求距该公司最近一次成功发送至少 {{ cadence.company_switch_min_hours }}h。只生成待审核草稿，不自动发信；回复、退订、暂停或 NO-GO 会停止跟进。</p>
+          {% set active_templates = templates | selectattr("is_active") | selectattr("template_type", "equalto", "follow_up") | list %}
+          {% if cadence.enabled and cadence.template_id not in active_templates | map(attribute="id") %}
+            <p class="notice">所选跟进模板不可用，已暂停生成草稿。请另选模板并保存，或取消勾选后保存以停用规则。</p>
+          {% endif %}
           <form action="/followup-cadence" method="post" class="form-grid">
             <label><input name="enabled" type="checkbox" value="true" {% if cadence.enabled %}checked{% endif %} /> 启用双计数器节奏</label>
             <label>跟进模板
-              <select name="template_id" {% if cadence.enabled %}required{% endif %}>
+              <select name="template_id">
                 <option value="">请选择已启用模板</option>
-                {% for template in templates if template.is_active and template.template_type == 'follow_up' %}
+                {% for template in active_templates %}
                   <option value="{{ template.id }}" {% if template.id == cadence.template_id %}selected{% endif %}>{{ template.name }}</option>
                 {% endfor %}
               </select>

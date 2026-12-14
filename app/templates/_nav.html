@@ -1,12 +1,37 @@
-﻿<aside class="sidebar">
-  <div class="brand">BD Email Workbench</div>
-  <a href="/">工作台</a>
-  <a href="/crm?library=terminal">终端 CRM</a>
-  <a href="/crm?library=dealer">Dealer CRM</a>
-  <a href="/linkedin-connections">LinkedIn 建联</a>
-  <a href="/linkedin-library">LinkedIn 联系人库</a>
-  <a href="/templates">邮件模板</a>
-  <a href="/planner">批次计划器</a>
-  <a href="/send-records">发送记录</a>
-  <a href="/settings">设置</a>
+{% set path = request.scope.path if request is defined and request.scope is defined else '' %}
+{% macro link(href, title, icon, current=false) -%}
+  <a href="{{ href }}"{% if path == href or current %} aria-current="page"{% endif %}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg>{{ title }}
+  </a>
+{%- endmacro %}
+<aside class="sidebar">
+  <a class="brand" href="/" aria-label="BD Workbench 首页">
+    <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#6655e5"/><path d="M6 14l12 10 12-10v10q0 2-2 2H8q-2 0-2-2z" fill="#c7c2ff"/><path d="M6 10h24L18 21z" fill="white"/></svg>
+    <span>BD Workbench</span>
+  </a>
+  <button class="nav-toggle" type="button" aria-controls="main-nav" aria-expanded="false" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>导航
+  </button>
+  <nav id="main-nav" aria-label="主导航">
+    <div class="nav-group">邮件</div>
+    {{ link('/', '工作台', 'M3 5h18v14H3zM3 6l9 7 9-7') }}
+    {{ link('/send-records', '发送记录', 'M3 10a9 9 0 1 1 2 8M3 5v5h5m4-3v6l4 2') }}
+    {{ link('/planner', '批次计划器', 'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2') }}
+    {{ link('/templates', '邮件模板', 'M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h4') }}
+    <div class="nav-group">客户</div>
+    {{ link('/crm?library=terminal', '终端 CRM', 'M15 21v-2a6 6 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM17 4a4 4 0 0 1 0 7m1 3q4 1 4 6', path == '/crm' and library == 'terminal') }}
+    {{ link('/crm?library=dealer', 'Dealer CRM', 'M3 21h18M5 21V4h10v17M15 10h5v11M8 8h1m2 0h1m-4 4h1m2 0h1m-3 9v-5h2v5', path == '/crm' and library == 'dealer') }}
+    {{ link('/linkedin-connections', 'LinkedIn 建联', 'M10 13a5 5 0 0 1 1-6l3-3a5 5 0 1 1 7 7l-3 3M14 11a5 5 0 0 1-1 6l-3 3a5 5 0 1 1-7-7l3-3') }}
+    {{ link('/linkedin-library', 'LinkedIn 联系人库', 'M5 3h15v18H5zM3 7h4M3 12h4M3 17h4M15 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm-6 8a4 4 0 0 1 8 0') }}
+    <div class="nav-group">系统</div>
+    {{ link('/settings', '设置', 'M3 7h5m4 0h9M3 17h9m4 0h5M12 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm4 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z', path in ('/senders','/rules','/compliance')) }}
+  </nav>
+  <small class="release">Workbench　{{ app_version }}</small>
 </aside>
+<script>
+  const navToggle = document.querySelector(".nav-toggle");
+  navToggle.hidden = false;
+  navToggle.addEventListener("click", () => {
+    navToggle.setAttribute("aria-expanded", navToggle.getAttribute("aria-expanded") !== "true");
+  });
+</script>

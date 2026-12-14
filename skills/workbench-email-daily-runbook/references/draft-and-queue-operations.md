@@ -18,6 +18,10 @@ Preferred helper:
 
 `python scripts/draft_queue_admin.py --action inspect --status queued --follow-up-step 1`
 
+The `recipient` column in `draft_queue_admin.py` and the addresses under `recent_drafts` in `queue_state_snapshot.py` show the contact's current CRM primary email. Editing a contact can change the address shown beside an older draft.
+
+Open **发送记录** (`/send-records`) to check the recorded sender and recipient for the latest 1,000 sends. For older sends, consult `SendRecord` (`activity_records`). For `sending` and `send_unknown`, the home page's **发送结果待核验** section shows the last recorded attempt. Leave missing addresses unverified.
+
 ## Delete Drafts
 
 Deleting production drafts is a DB write. Before deletion:

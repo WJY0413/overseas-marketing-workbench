@@ -31,7 +31,8 @@ COUNTRY_CODES = {
 def read_jsonl(path: Path) -> list[dict]:
     if not path.exists():
         return []
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    with path.open(encoding="utf-8-sig") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
 
 
 def write_atomic(path: Path, text: str) -> None:
@@ -56,6 +57,29 @@ def contact_stem(source_target: str) -> str:
 def canonical_profile_url(value: str) -> str:
     base = value.strip().split("?", 1)[0].rstrip("/")
     return base + "/" if base else ""
+
+
+def profile_key(value: str) -> str:
+    """Comparison only. Preserve original URLs in evidence and terminal proofs."""
+    return value.strip().split("?", 1)[0].split("#", 1)[0].rstrip("/").casefold()
+
+
+def previous_profile_edges(previous: dict, links: list[dict]) -> tuple[str, str] | None:
+    """The link ledger keeps every card in page order, including duplicates."""
+    page, count = previous.get("page"), previous.get("result_count")
+    if page is None or type(count) is not int or count <= 0:
+        return None
+    rows = [row for row in links if isinstance(row, dict) and str(row.get("source_page")) == str(page)]
+    if len(rows) != count or rows != links[-count:]:
+        return None
+    profiles = []
+    for row in rows:
+        value = row.get("linkedin_profile")
+        key = profile_key(value) if isinstance(value, str) else ""
+        if not key.startswith("https://www.linkedin.com/in/"):
+            return None
+        profiles.append(key)
+    return profiles[0], profiles[-1]
 
 
 def validate_terminal_confirmation(payload: dict, cards: list[dict]) -> dict | None:
@@ -115,7 +139,7 @@ def main() -> int:
         profile = str(card.get("linkedin_profile", ""))
         if not profile.startswith("https://www.linkedin.com/in/"):
             raise SystemExit("every card requires a direct linkedin.com/in URL")
-        canonical = canonical_profile_url(profile)
+        canonical = profile_key(profile)
         if canonical in seen_page_profiles:
             raise SystemExit("duplicate canonical profile URL within one page")
         seen_page_profiles.add(canonical)
@@ -147,7 +171,7 @@ def main() -> int:
     duplicate_reviews = read_jsonl(duplicate_review_path)
     known_profiles: dict[str, list[str]] = {}
     for row in contacts:
-        known_profiles.setdefault(row["linkedin_profile"], []).append(row["contact_id"])
+        known_profiles.setdefault(profile_key(row["linkedin_profile"]), []).append(row["contact_id"])
     start = len(contacts) + 1
     stem = contact_stem(manifest["source_target"])
     new_contacts = []
@@ -171,7 +195,7 @@ def main() -> int:
             "linkedin_profile": card["linkedin_profile"].strip(),
         }
         new_links.append({**common, "profile_match_status": "direct_same_card", "raw_card_text": card["page_intro"].strip()})
-        existing_contact_ids = known_profiles.get(card["linkedin_profile"].strip(), [])
+        existing_contact_ids = known_profiles.get(profile_key(card["linkedin_profile"]), [])
         if existing_contact_ids:
             new_duplicate_reviews.append({
                 **common,
@@ -197,7 +221,12 @@ def main() -> int:
     audit = json.loads(audit_path.read_text(encoding="utf-8")) if audit_path.exists() else {"requested_start_page": page, "pages": []}
     previous = audit["pages"][-1] if audit["pages"] else None
     signature = (cards[0]["name"], cards[-1]["name"]) if cards else ("", "")
-    if previous and (previous.get("first_contact"), previous.get("last_contact")) == signature:
+    edges = previous_profile_edges(previous, links) if previous and cards else None
+    if edges:
+        repeated = edges == (profile_key(cards[0]["linkedin_profile"]), profile_key(cards[-1]["linkedin_profile"]))
+    else:
+        repeated = previous and (previous.get("first_contact"), previous.get("last_contact")) == signature
+    if repeated:
         raise SystemExit("repeated first/last signature; page may be stale")
     audit["pages"].append({
         "page": page,

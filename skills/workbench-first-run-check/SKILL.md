@@ -23,7 +23,7 @@ The checker must not start the app, connect to SMTP, send email, reveal a passwo
 
 - No stateful installation: use `new` mode.
 - Exactly one installation older than the package: use `upgrade` mode and keep that directory as the only active copy.
-- Exactly one installation at the package version: use `current` mode.
+- For a matching version, compare the installed program with the separate clean package. Missing application files require an upgrade preview. If only file contents differ, report `blocked` and review possible local customizations before any replacement. Matching program files use `current` mode. Keep newer installations and avoid downgrading them.
 - More than one active installation, or duplicate Skill folders: return `blocked`; list the paths and ask which installation is authoritative. Do not merge, rename, or delete automatically.
 - Ignore clearly archived copies under `backup`, `code_backups`, `history`, `output`, `releases`, or `staging` when counting active installations.
 - Treat a deliberately isolated test database such as `workbench_test.db` as a test workspace, not a second production installation. Use `--include-test` only when the user asks to audit test copies too.
@@ -55,6 +55,6 @@ Skills: PASS | WARN | FAIL
 下一步: <one concrete action>
 ```
 
-When Skills are missing, point to `install_skills.cmd` in the clean package and give this first prompt after installation:
+When skill files differ, review and preserve local edits before updating. When Skills are missing, point to `install_skills.cmd` in the clean package and give this first prompt after installation:
 
 `请使用 $workbench-first-run-check 检查并完成海外营销 Workbench 首次配置。`

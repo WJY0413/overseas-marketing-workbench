@@ -178,8 +178,16 @@ def _paragraph_to_signature_html(paragraph) -> str:
     return f"<p{style_attr}>{html}</p>"
 
 
+def _check_for_table_content(document) -> None:
+    # document.paragraphs omits all table cells, including merged and nested ones.
+    for table in document.tables:
+        if table._tbl.xpath(".//a:blip") or any((node.text or "").strip() for node in table._tbl.iter(qn("w:t"))):
+            raise ValueError("无法导入 Word 表格内容。请先将图片移至表格外，再用“转换为文本”将表格转为普通段落后重试。")
+
+
 def parse_docx_email_template(payload: bytes, fallback_subject: str | None = None) -> tuple[str, str, str]:
     document = Document(BytesIO(payload))
+    _check_for_table_content(document)
     paragraphs = [paragraph for paragraph in document.paragraphs if _paragraph_has_content(paragraph)]
     if not paragraphs:
         raise ValueError("DOCX template is empty.")
@@ -205,6 +213,7 @@ def parse_docx_signature_html(payload: bytes, include_text: bool = False) -> str
     document = Document(BytesIO(payload))
     html_parts = []
     if include_text:
+        _check_for_table_content(document)
         paragraphs = [paragraph for paragraph in document.paragraphs if _paragraph_has_content(paragraph)]
         html_parts.extend(_paragraph_to_signature_html(paragraph) for paragraph in paragraphs)
     else:

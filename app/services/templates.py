@@ -11,9 +11,10 @@ from app.services.render_validation import (
     validate_rendered_message,
     validate_template_context,
 )
-from app.services.signatures import append_signature, get_signature_config, get_signature_template, signature_context
+from app.services.signatures import SignatureSource, append_signature, get_signature_config, signature_context, signature_source
 
 env = Environment(undefined=StrictUndefined, autoescape=True)
+text_env = env.overlay(autoescape=False)
 
 
 def context_for(
@@ -21,8 +22,12 @@ def context_for(
     contact: Contact,
     sender: SenderAccount | None = None,
     session: Session | None = None,
+    *,
+    signature_config: dict | None = None,
 ) -> dict[str, str | None]:
-    signature = signature_context(get_signature_config(session), company=company, contact=contact, sender=sender)
+    if signature_config is None:
+        signature_config = get_signature_config(session)
+    signature = signature_context(signature_config, company=company, contact=contact, sender=sender)
     first_name = (contact.first_name or "").strip()
     if not first_name or contains_cjk_characters(first_name):
         first_name = "Team"
@@ -51,12 +56,15 @@ def render_template(
     contact: Contact,
     session: Session | None = None,
     sender: SenderAccount | None = None,
+    *,
+    source: SignatureSource | None = None,
 ) -> tuple[str, str, str | None, str]:
-    context = context_for(company, contact, sender=sender, session=session)
+    source = source or signature_source(session)
+    context = context_for(company, contact, sender=sender, signature_config=source.config)
     validate_template_context(template, context, environment=env)
     subject = unescape(env.from_string(template.subject).render(**context))
     body_html = env.from_string(template.body_html).render(**context)
-    body_text = env.from_string(template.body_text).render(**context) if template.body_text else None
+    body_text = text_env.from_string(template.body_text).render(**context) if template.body_text else None
     body_html, body_text, rendered_signature = append_signature(
         session,
         body_html,
@@ -64,6 +72,7 @@ def render_template(
         company=company,
         contact=contact,
         sender=sender,
+        source=source,
     )
     validate_rendered_message(
         subject=subject,
@@ -72,12 +81,11 @@ def render_template(
         recipient_email=contact.email,
         cc_emails=template.cc_emails if template.cc_enabled else None,
     )
-    signature_template = get_signature_template(session)
     snapshot = json.dumps(
         {
             "template_id": template.id,
             "template_name": template.name,
-            "signature_template_id": signature_template.id if signature_template else None,
+            "signature_template_id": source.template.id if source.template else None,
         },
         ensure_ascii=False,
     )

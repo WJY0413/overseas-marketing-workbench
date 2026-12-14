@@ -13,7 +13,7 @@
         <header class="topbar">
           <div>
             <h1>发送总记录</h1>
-            <p>这里集中显示所有真实 SMTP 成功后的发送记录，共 {{ send_record_count }} 条。演练模式不会写入这里。</p>
+            <p>共 {{ send_record_count }} 条发送记录{% if failed_record_count %}，其中 {{ failed_record_count }} 条标记为失败{% endif %}。演练模式不会写入这里。</p>
             <div class="version-line">
               <span class="env-tag {{ settings.app_environment }}">{{ settings.app_instance_name }}</span>
               <span>版本 {{ app_version }}</span>
@@ -33,7 +33,7 @@
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2>全部真实发送记录</h2>
+              <h2>发送历史</h2>
               <p>按发送时间倒序显示，最多展示最近 1000 条。</p>
             </div>
           </div>
@@ -48,7 +48,7 @@
                   {% set contact = contact_by_id.get(record.contact_id) %}
                   <tr>
                     <td>{{ display_dt(record.sent_at) }}</td>
-                    <td><span class="badge {{ 'danger' if record.smtp_status == 'bounced' else '' }}">{{ record.smtp_status }}</span></td>
+                    <td><span class="badge {{ 'danger' if (record.smtp_status or '')|trim|lower in ('bounced', 'failed') else '' }}">{{ record.smtp_status }}</span></td>
                     <td>{{ company.name if company else "-" }}</td>
                     <td>{{ contact.full_name if contact else "-" }}</td>
                     <td>{{ record.recipient_email }}</td>

@@ -26,7 +26,7 @@ def main() -> int:
     draft_path, master_path = args.draft_library.resolve(), args.master.resolve()
     if not draft_path.is_file() or not master_path.is_file():
         raise SystemExit("Both the draft library and master path must exist.")
-    source = sqlite3.connect(f"file:{draft_path.as_posix()}?mode=ro", uri=True)
+    source = sqlite3.connect(draft_path.as_uri() + "?mode=ro", uri=True)
     source.row_factory = sqlite3.Row
     target = sqlite3.connect(master_path)
     target.row_factory = sqlite3.Row

@@ -48,6 +48,7 @@
             <span class="badge danger">{{ no_go_count }} 家</span>
           </div>
           <form action="/crm/no-go/import" method="post" enctype="multipart/form-data" class="form-grid">
+            <input type="hidden" name="library" value="{{ library }}" />
             <label>
               上传名单
               <input name="file" type="file" accept=".xlsx,.xlsm,.csv,.txt" required />
@@ -185,7 +186,11 @@
                               <div class="crm-route">
                                 <span class="badge">{{ route.route_type }}</span>
                                 <span class="crm-route-value">{{ route.route_value }}</span>
-                                <small>{{ "primary" if route.is_primary else "-" }}</small>
+                                {% set show_primary = route.is_primary %}
+                                {% if route.route_type == "email" and contact.status == "active" and contact_row.primary_route.route_type == "email" %}
+                                  {% set show_primary = show_primary and route is sameas(contact_row.primary_route) %}
+                                {% endif %}
+                                <small>{{ "primary" if show_primary else "-" }}</small>
                                 <small>{{ route.source or "-" }}</small>
                                 {% if route.raw_cell %}
                                   <details class="crm-raw-cell">

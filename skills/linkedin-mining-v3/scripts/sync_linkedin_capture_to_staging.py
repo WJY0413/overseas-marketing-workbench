@@ -14,7 +14,7 @@ import json
 import sqlite3
 import sys
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 
@@ -49,16 +49,17 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
     rows: list[dict[str, Any]] = []
-    for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), start=1):
-        if not line.strip():
-            continue
-        try:
-            value = json.loads(line)
-        except json.JSONDecodeError as error:
-            raise StagingError(f"invalid JSONL evidence: {path}:{number}: {error}") from error
-        if not isinstance(value, dict):
-            raise StagingError(f"JSONL row is not an object: {path}:{number}")
-        rows.append(value)
+    with path.open(encoding="utf-8-sig") as handle:
+        for number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
+                value = json.loads(line)
+            except json.JSONDecodeError as error:
+                raise StagingError(f"invalid JSONL evidence: {path}:{number}: {error}") from error
+            if not isinstance(value, dict):
+                raise StagingError(f"JSONL row is not an object: {path}:{number}")
+            rows.append(value)
     return rows
 
 
@@ -76,6 +77,11 @@ def default_database(task_dir: Path) -> Path:
         if parent.name.lower() == "output":
             return parent / "_linkedin_mining_staging" / "linkedin_mining_staging.sqlite"
     raise StagingError("task directory must be inside an output directory; pass --db explicitly otherwise")
+
+
+def profile_key(value: str) -> str:
+    """Comparison only. Preserve original URLs in evidence and terminal proofs."""
+    return value.strip().split("?", 1)[0].split("#", 1)[0].rstrip("/").casefold()
 
 
 def require_direct_profile(value: Any, context: str) -> str:
@@ -241,9 +247,20 @@ def raw_card_id(run_id: str, page: int, order: int) -> str:
     return f"{run_id}_p{page:03d}_{order:03d}"
 
 
+def evidence_path(task_dir: Path, relative_file: str) -> Path:
+    relative = relative_file.replace("\\", "/")
+    root = task_dir.resolve()
+    if relative.startswith("/") or PureWindowsPath(relative).drive:
+        raise StagingError(f"expected a relative evidence path: {relative_file}")
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root):
+        raise StagingError(f"evidence path escapes task directory: {relative_file}")
+    return path
+
+
 def source_hash(task_dir: Path, relative_file: str) -> str:
-    source_path = task_dir / relative_file.replace("/", "\\")
-    if not source_path.exists():
+    source_path = evidence_path(task_dir, relative_file)
+    if not source_path.is_file():
         raise StagingError(f"raw evidence file is missing: {source_path}")
     return sha256_file(source_path)
 
@@ -278,6 +295,7 @@ def sync_task(task_dir: Path, database: Path) -> dict[str, int | str]:
         raise StagingError("coverage audit pages are not consecutive from page 1")
 
     contact_by_profile: dict[str, dict[str, Any]] = {}
+    profiles_by_key: dict[str, set[str]] = {}
     for index, contact in enumerate(contacts, start=1):
         context = f"contacts_master row {index}"
         profile = require_direct_profile(contact.get("linkedin_profile"), context)
@@ -297,6 +315,7 @@ def sync_task(task_dir: Path, database: Path) -> dict[str, int | str]:
         require_nonblank(contact.get("identity"), "identity", context)
         require_nonblank(contact.get("page_intro"), "page_intro", context)
         contact_by_profile[profile] = contact
+        profiles_by_key.setdefault(profile_key(profile), set()).add(profile)
 
     duplicate_links: set[tuple[int, str]] = set()
     for index, review in enumerate(duplicate_reviews, start=1):
@@ -336,8 +355,8 @@ def sync_task(task_dir: Path, database: Path) -> dict[str, int | str]:
         )
         for page, item in audit_by_page.items():
             relative = str(item.get("raw_file", "")).replace("\\", "/")
-            raw_path = task_dir / relative.replace("/", "\\")
-            content_sha = sha256_file(raw_path) if raw_path.exists() else ""
+            raw_path = evidence_path(task_dir, relative)
+            content_sha = sha256_file(raw_path) if raw_path.is_file() else ""
             result_count = int(item.get("result_count", 0))
             if result_count > 0 and not content_sha:
                 raise StagingError(f"coverage audit page {page}: missing raw evidence file {raw_path}")
@@ -378,11 +397,22 @@ def sync_task(task_dir: Path, database: Path) -> dict[str, int | str]:
             upsert_label(connection, candidate, "country_resolution", "explicit_country" if code else "unresolved")
             upsert_label(connection, candidate, "promotion_state", "not_requested")
             _ = page
+        joined = set()
         for page, page_links in links_by_page.items():
             for order, link in enumerate(page_links, start=1):
                 profile = str(link["linkedin_profile"])
+                contact = contact_by_profile.get(profile)
+                original = contact and int(contact["source_page"]) == page and profile not in joined
+                duplicate = (page, profile) in duplicate_links and not original
+                ledger_status = "duplicate_profile_url" if duplicate else "joined"
+                if original:
+                    joined.add(profile)
+                # Preserve IDs based on the original URL, including legacy snapshots.
+                # Only associate a variant when it has one unambiguous owner.
+                owners = profiles_by_key.get(profile_key(profile), set())
+                if not contact and duplicate and len(owners) == 1:
+                    profile = next(iter(owners))
                 candidate = candidate_id(run_id, profile) if profile in contact_by_profile else None
-                ledger_status = "duplicate_profile_url" if (page, profile) in duplicate_links else "joined"
                 if candidate is None and ledger_status != "duplicate_profile_url":
                     raise StagingError(f"source link page {page} has no contact or duplicate-review evidence: {profile}")
                 connection.execute(

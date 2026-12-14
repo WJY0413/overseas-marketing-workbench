@@ -1,44 +1,138 @@
 <!doctype html>
+{% macro inspect_mail(draft, recipient, sender='', cc=none) -%}
+  <button type="button" class="read-mail"
+    data-preview-url="/drafts/{{ draft.id }}/preview"
+    data-recipient="{{ recipient or '未记录' }}" data-sender="{{ sender or '' }}"
+    data-subject="{{ draft.subject }}" data-cc="{{ (draft.cc_emails if cc is none else cc) or '' }}"
+    {% if draft.attachment_paths %}data-files="{% for file in attachment_paths_text(draft.attachment_paths).splitlines() %}{{ file.replace('\\', '/').split('/')[-1] }}{% if not loop.last %}&#10;{% endif %}{% endfor %}"{% endif %}
+    aria-label="预览 {{ draft.subject }}" aria-haspopup="dialog">预览<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+{%- endmacro %}
+
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>工作台</title>
-    <link rel="stylesheet" href="/static/styles.css?v={{ app_version }}" />
+    <link rel="stylesheet" href="/static/styles.css?v={{ app_version }}-batch" />
   </head>
   <body>
     <main class="shell">
       {% include "_nav.html" %}
       <section class="content">
-        <header class="topbar">
-          <div>
-            <h1>工作台</h1>
-            <p>按客户准备、生成草稿、开始发送三个步骤处理 BD 邮件。</p>
-            <div class="version-line">
-              <span class="env-tag {{ settings.app_environment }}">{{ settings.app_instance_name }}</span>
-              <span>版本 {{ app_version }}</span>
-              <span>{{ "演练模式" if settings.dry_run_email else "真实发送模式" }}</span>
-              {% if queue_state.status != "idle" %}<span class="badge queued">队列{{ queue_state.label }}</span>{% endif %}
-              <span id="time-check" data-server-now="{{ server_now.isoformat() }}">电脑时间检测中...</span>
-            </div>
+        <header class="topbar home-top">
+          <div class="topbar-actions">
+            <h1>群发工作台</h1>
+            <span class="send-mode {{ 'practice' if settings.dry_run_email else 'live' }}">{{ "演练模式" if settings.dry_run_email else "真实发送模式" }}</span>
           </div>
           <div class="topbar-actions">
-            <span id="computer-clock" class="clock-pill">电脑时间：--:--:--</span>
-            <a class="button secondary" href="/settings">设置</a>
+            <span class="clock-pill" id="computer-clock"></span>
+            <span id="time-check" data-server-now="{{ server_now.isoformat() }}"></span>
+            <a class="button secondary" href="/settings">{% if settings.app_instance_name %}{{ settings.app_instance_name }} · {% endif %}设置</a>
           </div>
         </header>
+        {% if message %}<div class="notice page-notice" role="status">{{ message }}</div>{% endif %}
+        {% if unresolved_deliveries %}
+          <a class="notice page-notice" href="#verify">有 {{ unresolved_deliveries|length }} 封邮件需要核验投递结果，先查看记录再处理。</a>
+        {% endif %}
+        <nav class="workflow" aria-label="邮件流程">
+          <a href="#prepare">准备客户</a><span aria-hidden="true">›</span>
+          <a href="#compose">生成草稿</a><span aria-hidden="true">›</span>
+          <a href="#send-console">检查与发送</a>
+          <a href="/templates">管理模板</a>
+        </nav>
 
-        {% if message %}<div class="notice page-notice">{{ message }}</div>{% endif %}
+        <nav id="dashboard" class="metrics" aria-label="工作台概览">
+          {% for href, title, count, icon in [
+            ('#prepare', '准备区客户', draftable_contacts|length, 'M15 21v-2a6 6 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM17 4a4 4 0 0 1 0 7m1 3q4 1 4 6'),
+            ('#send-console','可发送草稿',stats.approved,'M3 6h18v13H3zM3 7l9 6 9-6'),
+            ('#queue','待发送队列',stats.queued,'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l4 2'),
+            ('#review','需处理草稿',stats.audit_exceptions,'M12 3 2 20h20L12 3Zm0 6v4m0 3v.3'),
+            ('/send-records','今日已发送',stats.sent_today,'M3 11 21 3l-7 18-3-7-8-3ZM11 14 21 3')
+          ] %}
+            <a class="metric" href="{{ href }}">
+              <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ icon }}"/></svg>
+              <span>{{ title }}</span><strong>{{ count }}</strong>
+            </a>
+          {% endfor %}
+        </nav>
 
-        <section id="dashboard" class="metrics">
-          <div class="metric"><span>准备区客户</span><strong>{{ draftable_contacts | length }}</strong></div>
-          <div class="metric"><span>可发送草稿</span><strong>{{ stats.approved }}</strong></div>
-          <div class="metric"><span>待发送队列</span><strong>{{ stats.queued }}</strong></div>
-          <div class="metric"><span>需处理草稿</span><strong>{{ stats.audit_exceptions }}</strong></div>
-          <div class="metric"><span>今日已发送</span><strong>{{ stats.sent_today }}</strong></div>
+        <section class="panel start-panel" id="send-console">
+          <div class="panel-head">
+            <div class="inline-actions">
+              <h2>发送主控台</h2><span class="badge {{ queue_state.status }}">{{ queue_state.label }}</span>
+            </div>
+            <div class="queue-console">
+              <span>待发送 {{ queue_state.queued_count }}</span>
+              {% if queue_state.next_scheduled_at %}<span>下次发送 {{ display_dt(queue_state.next_scheduled_at) }}</span>{% endif %}
+            </div>
+          </div>
+          {# 暂停和继续作用于整个队列，不能提交当前勾选或触发发件邮箱校验。 #}
+          <form id="queue-state-action-form" hidden action="{{ queue_state.action_url }}" method="post"></form>
+          <form id="send-batch-form" action="/send/start" method="post">
+            <div class="batch-controls">
+              <label>发送机制
+                <select name="send_mode">
+                  <option value="single" selected>单发 · 首个选中邮箱</option>
+                  <option value="rotate">轮发 · 多个邮箱轮流发送</option>
+                </select>
+              </label>
+              <label>发件邮箱
+                <select name="sender_ids" multiple required size="2">
+                  {% for sender in senders if sender.is_active %}
+                    <option value="{{ sender.id }}">{{ sender.email }} / 每日上限 {{ sender.daily_limit }}</option>
+                  {% else %}<option disabled>暂无启用邮箱</option>{% endfor %}
+                </select>
+              </label>
+              <label>本次发送模板
+                <select name="send_template_id">
+                  <option value="">沿用草稿当前模板</option>
+                  {% for template in active_templates %}<option value="{{ template.id }}">{{ template.name }}</option>{% endfor %}
+                </select>
+              </label>
+            </div>
+            <small class="notice template-warning" role="status" hidden>本次发送将按新模板更新所选邮件。预览显示的是更换前的草稿。</small>
+            <div class="batch-bar">
+              <div class="inline-actions">
+                <label class="checkbox-line"><input type="checkbox" id="select-all-approved"> 全选本页</label>
+                <span data-selection-count role="status">共 {{ approved_drafts|length }} 封</span>
+                {% if stats.approved|default(0) > approved_drafts|length %}<small>仅显示前 {{ approved_drafts|length }} 封</small>{% endif %}
+              </div>
+              <div class="inline-actions">
+                {% if queue_state.status in ("idle", "verification_required") %}
+                  <button class="start-button" type="submit">{{ queue_state.button_label }}</button>
+                {% else %}
+                  <button class="start-button" type="submit" form="queue-state-action-form">{{ queue_state.button_label }}</button>
+                {% endif %}
+                <button class="secondary remove-drafts" type="submit" formaction="/drafts/bulk-delete" formnovalidate>删除所选</button>
+              </div>
+            </div>
+            <label class="checkbox-line recent-override"><input name="force_recent_send" type="checkbox" value="true"> 允许 24 小时内同线程再次发送</label>
+          </form>
+          <div class="table-wrap">
+            <table class="mail-table">
+              <thead><tr><th>选择</th><th>公司与收件人</th><th>邮件主题</th><th>通过时间</th><th>预览</th></tr></thead>
+              <tbody>
+                {% for draft in approved_drafts %}
+                  {% set company = company_by_id.get(draft.company_id) %}
+                  {% set contact = contact_by_id.get(draft.contact_id) %}
+                  <tr>
+                    <td><input class="approved-draft-checkbox" form="send-batch-form" type="checkbox" name="draft_ids" value="{{ draft.id }}" aria-label="选择 {{ draft.subject }}"></td>
+                    <td><div class="recipient"><span class="monogram" aria-hidden="true">{{ (company.name or '—')[:1]|upper if company else '—' }}</span>
+                      <div><b>{{ company.name if company else '—' }}</b><small>{{ contact.full_name if contact else '' }} {{ contact.email if contact else '—' }}</small></div></div>
+                    </td>
+                    <td>{{ draft.subject }}{% if draft.cc_emails %}<small class="sub">抄送 {{ draft.cc_emails }}</small>{% endif %}</td>
+                    <td>{{ display_dt(draft.approved_at) }}</td>
+                    <td>{{ inspect_mail(draft, contact.email if contact else '') }}</td>
+                  </tr>
+                {% else %}
+                  <tr><td colspan="5" class="empty-list">暂无可发送草稿。<a href="#compose">生成草稿</a> 或 <a href="#review">查看需处理的邮件</a></td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
         </section>
 
-        <section class="panel">
+        <section class="panel" id="prepare">
           <div class="panel-head">
             <div>
               <h2>1. 准备客户</h2>
@@ -60,15 +154,16 @@
                   <option value="all" {% if crm_filters.followup == "all" %}selected{% endif %}>全部</option>
                 </select>
               </label>
-              <label>上次跟进早于<input type="date" name="crm_last_before" value="{{ crm_filters.last_before }}" /></label>
-              <label>上次跟进晚于<input type="date" name="crm_last_after" value="{{ crm_filters.last_after }}" /></label>
+              <label>上次跟进截止日期（含当天）<input type="date" name="crm_last_before" value="{{ crm_filters.last_before }}" /></label>
+              <label>上次跟进起始日期（含当天）<input type="date" name="crm_last_after" value="{{ crm_filters.last_after }}" /></label>
               <label>国家<input name="crm_country" value="{{ crm_filters.country }}" placeholder="Thailand" /></label>
               <label>等级<input name="crm_priority" value="{{ crm_filters.priority }}" placeholder="A / B / C" /></label>
               <label>客户库
+                {% set crm_libraries = {"all": "全部客户库", "terminal": "终端库", "dealer": "Dealer 库"} %}
                 <select name="crm_library">
-                  <option value="all" {% if crm_filters.library == "all" %}selected{% endif %}>全部客户库</option>
-                  <option value="terminal" {% if crm_filters.library == "terminal" %}selected{% endif %}>终端库</option>
-                  <option value="dealer" {% if crm_filters.library == "dealer" %}selected{% endif %}>Dealer 库</option>
+                  {% for value, label in crm_libraries.items() %}
+                    <option value="{{ value }}" {% if crm_filters.library == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
                 </select>
               </label>
               <input type="hidden" name="crm_page" value="1" />
@@ -78,8 +173,10 @@
               <input type="hidden" name="crm_library" value="{{ crm_filters.library }}" />
               <div class="bulk-actions">
                 <label class="checkbox-line"><input type="checkbox" id="select-all-crm-candidates" /> 全选本页</label>
+                <small data-selection-count role="status"></small>
                 <button type="submit">加入准备区</button>
-                <small>当前结果：{{ crm_candidate_total }} 个联系人；第 {{ crm_page }} / {{ crm_page_count }} 页（每页 10 条）</small>
+                <small id="crm-library-warning" role="status" hidden>客户库已更改，请重新筛选后再加入准备区。</small>
+                <small>当前结果（{{ crm_libraries[crm_filters.library] }}）：{{ crm_candidate_total }} 个联系人；第 {{ crm_page }} / {{ crm_page_count }} 页（每页 10 条）</small>
               </div>
               <div class="table-wrap">
                 <table>
@@ -109,30 +206,18 @@
               </div>
             </form>
             {% if crm_page_count > 1 %}
-              <div class="inline-actions">
+              {# 翻页沿用上次已提交的条件，避免带入尚未应用的筛选。 #}
+              <form method="get" action="/" class="inline-actions">
+                {% for key in ["followup", "last_before", "last_after", "country", "priority", "library"] %}
+                  <input type="hidden" name="crm_{{ key }}" value="{{ crm_filters[key] }}" />
+                {% endfor %}
                 {% if crm_page > 1 %}
-                  <form method="get" action="/">
-                    <input type="hidden" name="crm_followup" value="{{ crm_filters.followup }}" />
-                    <input type="hidden" name="crm_last_before" value="{{ crm_filters.last_before }}" />
-                    <input type="hidden" name="crm_last_after" value="{{ crm_filters.last_after }}" />
-                    <input type="hidden" name="crm_country" value="{{ crm_filters.country }}" />
-                    <input type="hidden" name="crm_priority" value="{{ crm_filters.priority }}" />
-                    <input type="hidden" name="crm_library" value="{{ crm_filters.library }}" />
-                    <button class="secondary" name="crm_page" value="{{ crm_page - 1 }}">上一页</button>
-                  </form>
+                  <button class="secondary" name="crm_page" value="{{ crm_page - 1 }}">上一页</button>
                 {% endif %}
                 {% if crm_page < crm_page_count %}
-                  <form method="get" action="/">
-                    <input type="hidden" name="crm_followup" value="{{ crm_filters.followup }}" />
-                    <input type="hidden" name="crm_last_before" value="{{ crm_filters.last_before }}" />
-                    <input type="hidden" name="crm_last_after" value="{{ crm_filters.last_after }}" />
-                    <input type="hidden" name="crm_country" value="{{ crm_filters.country }}" />
-                    <input type="hidden" name="crm_priority" value="{{ crm_filters.priority }}" />
-                    <input type="hidden" name="crm_library" value="{{ crm_filters.library }}" />
-                    <button class="secondary" name="crm_page" value="{{ crm_page + 1 }}">下一页</button>
-                  </form>
+                  <button class="secondary" name="crm_page" value="{{ crm_page + 1 }}">下一页</button>
                 {% endif %}
-              </div>
+              </form>
             {% endif %}
           </details>
           <details class="template-editor">
@@ -150,7 +235,7 @@
           </details>
         </section>
 
-        <section class="panel">
+        <section class="panel" id="compose">
           <div class="panel-head">
             <div>
               <h2>2. 生成草稿</h2>
@@ -270,118 +355,7 @@
           </div>
         </section>
 
-        <section class="panel start-panel">
-          <div class="panel-head">
-            <div>
-              <h2>发送主控台</h2>
-              <p>主按钮按真实队列状态切换：无队列时开始发送，有队列时停止或继续。</p>
-            </div>
-          </div>
-          <div class="queue-console">
-            <div class="queue-console-item">
-              <span>当前发送状态</span>
-              <strong>{{ queue_state.label }}</strong>
-            </div>
-            <div class="queue-console-item">
-              <span>待发送</span>
-              <strong>{{ queue_state.queued_count }}</strong>
-            </div>
-            <div class="queue-console-item">
-              <span>下次开始发送时间</span>
-              <strong>{{ display_dt(queue_state.next_scheduled_at) if queue_state.next_scheduled_at else "-" }}</strong>
-            </div>
-          </div>
-          <form id="queue-state-action-form" action="{{ queue_state.action_url }}" method="post"></form>
-          <form action="/send/start" method="post">
-            <div class="start-steps">
-              <div class="start-step">
-                <strong>1</strong>
-                <label>发送机制
-                  <select name="send_mode">
-                    <option value="single" selected>单发：只使用第一个选中邮箱</option>
-                    <option value="rotate">轮发：多个邮箱按顺序轮流发送</option>
-                  </select>
-                </label>
-                <label>发件邮箱
-                  <select name="sender_ids" multiple required size="3">
-                    {% for sender in senders %}
-                      {% if sender.is_active %}
-                        <option value="{{ sender.id }}">{{ sender.email }} / 每日上限 {{ sender.daily_limit }}</option>
-                      {% endif %}
-                    {% endfor %}
-                  </select>
-                </label>
-                <label>本次发送模板
-                  <select name="send_template_id">
-                    <option value="">使用草稿当前模板</option>
-                    {% for template in active_templates %}
-                      <option value="{{ template.id }}">{{ template.name }}</option>
-                    {% endfor %}
-                  </select>
-                </label>
-                <small>选择模板后，会在入队前用该模板更新所选草稿内容。</small>
-              </div>
-              <div class="start-step draft-picker-step">
-                <strong>2</strong>
-                <div class="draft-picker-head">
-                  <div>
-                    <b>选择可发送草稿</b>
-                    <small>数量：{{ approved_drafts | length }}</small>
-                  </div>
-                  <label class="checkbox-line"><input type="checkbox" id="select-all-approved" /> 全选</label>
-                </div>
-              </div>
-              <div class="start-step start-action">
-                <strong>3</strong>
-                {% if queue_state.status in ("idle", "verification_required") %}
-                  <button class="start-button" type="submit">{{ queue_state.button_label }}</button>
-                {% else %}
-                  <button class="start-button" type="submit" form="queue-state-action-form">{{ queue_state.button_label }}</button>
-                {% endif %}
-                <button class="secondary" type="submit" formaction="/drafts/bulk-delete" formnovalidate>删除所选草稿</button>
-                <label class="checkbox-line recent-override"><input name="force_recent_send" type="checkbox" value="true" /> 允许 24 小时内同线程再次发送</label>
-              </div>
-            </div>
-
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>选择</th><th>公司</th><th>联系人</th><th>主题</th><th>CC</th><th>附件</th><th>预览</th><th>通过时间</th></tr></thead>
-                <tbody>
-                  {% for draft in approved_drafts %}
-                    {% set company = company_by_id.get(draft.company_id) %}
-                    {% set contact = contact_by_id.get(draft.contact_id) %}
-                    <tr>
-                      <td><input class="approved-draft-checkbox" type="checkbox" name="draft_ids" value="{{ draft.id }}" /></td>
-                      <td>{{ company.name if company else "-" }}</td>
-                      <td>{{ contact.full_name if contact else "-" }}<br><small>{{ contact.email if contact else "" }}</small></td>
-                      <td>{{ draft.subject }}</td>
-                      <td>{{ draft.cc_emails or "-" }}</td>
-                      <td>
-                        <form action="/drafts/{{ draft.id }}/attachments" method="post" class="compact-form">
-                          <textarea name="attachment_paths" rows="2" placeholder="每行一个本地附件绝对路径">{{ attachment_paths_text(draft.attachment_paths) }}</textarea>
-                          <button class="secondary" type="submit">保存</button>
-                        </form>
-                      </td>
-                      <td>
-                        <details class="preview" data-preview-url="/drafts/{{ draft.id }}/preview">
-                          <summary>查看邮件</summary>
-                          {% if draft.attachment_paths %}<p><strong>附件：</strong>{{ attachment_paths_text(draft.attachment_paths) }}</p>{% endif %}
-                          <div class="preview-body">展开后加载正文。</div>
-                        </details>
-                      </td>
-                      <td>{{ display_dt(draft.approved_at) }}</td>
-                    </tr>
-                  {% endfor %}
-                  {% if not approved_drafts %}
-                    <tr><td colspan="8">当前没有可发送草稿。先生成草稿，正常草稿会自动进入这里。</td></tr>
-                  {% endif %}
-                </tbody>
-              </table>
-            </div>
-          </form>
-        </section>
-
-        <section class="panel">
+        <section class="panel" id="queue">
           <div class="panel-head">
             <div>
               <h2>待发送队列</h2>
@@ -415,7 +389,8 @@
           </form>
           <form action="/queue/cancel" method="post">
             <div class="bulk-actions">
-              <label class="checkbox-line"><input type="checkbox" id="select-all-queued" /> 全选待发送</label>
+              <label class="checkbox-line"><input type="checkbox" id="select-all-queued" /> 全选本页</label>
+              <small data-selection-count role="status"></small>
               <button class="danger" type="submit">撤销所选</button>
             </div>
             <div class="table-wrap">
@@ -425,21 +400,16 @@
                   {% for draft in queue_drafts %}
                     {% set company = company_by_id.get(draft.company_id) %}
                     {% set contact = contact_by_id.get(draft.contact_id) %}
-                    {% set sender = senders | selectattr("id", "equalto", draft.sender_account_id) | first %}
+                    {% set sender = sender_by_id.get(draft.sender_account_id) %}
                     <tr>
-                      <td>{% if draft.status == "queued" %}<input class="queued-draft-checkbox" type="checkbox" name="draft_ids" value="{{ draft.id }}" />{% else %}-{% endif %}</td>
+                      <td>{% if draft.status == "queued" %}<input class="queued-draft-checkbox" aria-label="选择 {{ draft.subject }}" type="checkbox" name="draft_ids" value="{{ draft.id }}" />{% else %}-{% endif %}</td>
                       <td><span class="badge {{ draft.status }}">{{ "已暂停" if queue_paused and draft.status == "queued" else draft.status }}</span></td>
                       <td>{{ company.name if company else "-" }}</td>
                       <td>{{ contact.full_name if contact else "-" }}<br><small>{{ contact.email if contact else "" }}</small></td>
                       <td>{{ sender.email if sender else "-" }}</td>
                       <td>
-                        <details class="preview" data-preview-url="/drafts/{{ draft.id }}/preview">
-                          <summary>查看邮件</summary>
-                          <p><strong>Subject：</strong>{{ draft.subject }}</p>
-                          {% if draft.cc_emails %}<p><strong>CC：</strong>{{ draft.cc_emails }}</p>{% endif %}
-                          {% if draft.attachment_paths %}<p><strong>附件：</strong>{{ attachment_paths_text(draft.attachment_paths) }}</p>{% endif %}
-                          <div class="preview-body">展开后加载正文。</div>
-                        </details>
+                        <span class="sub">{{ draft.subject }}</span>
+                        {{ inspect_mail(draft, contact.email if contact else '', sender.email if sender else '') }}
                       </td>
                       <td>{{ draft.error_message or "-" }}</td>
                     </tr>
@@ -454,20 +424,25 @@
         </section>
 
         {% if unresolved_deliveries %}
-        <section class="panel">
+        <section class="panel" id="verify">
           <h2>发送结果待核验</h2>
           <p>这些邮件可能已被接受。请核对发件箱及发送回执后再处理，系统不会自动重发。</p>
-          <table><thead><tr><th>公司</th><th>主题</th><th>状态</th><th>说明</th><th>正文</th></tr></thead><tbody>
+          <div class="table-wrap"><table><thead><tr><th>公司</th><th>投递时的邮箱</th><th>主题</th><th>状态</th><th>说明</th><th>正文</th></tr></thead><tbody>
           {% for draft in unresolved_deliveries %}
-            <tr><td>{{ company_by_id.get(draft.company_id).name if company_by_id.get(draft.company_id) else '-' }}</td><td>{{ draft.subject }}</td>
+            {% set attempt = (delivery_attempts|default({})).get(draft.id, {}) %}
+            {% set cc = attempt.get("cc_emails", draft.cc_emails) %}
+            <tr><td>{{ company_by_id.get(draft.company_id).name if company_by_id.get(draft.company_id) else '-' }}</td>
+              <td>发件人 {{ attempt.sender_email or "未记录" }}<br>收件人 {{ attempt.recipient_email or "未记录" }}
+                {% if cc %}<br>抄送 {{ cc }}{% endif %}</td>
+              <td>{{ draft.subject }}</td>
               <td>{{ draft.status }}</td><td>{{ draft.error_message or '发送已开始，等待结果核验' }}</td>
-              <td><details class="preview" data-preview-url="/drafts/{{ draft.id }}/preview"><summary>查看正文</summary><div class="preview-body">展开后加载正文。</div></details></td></tr>
+              <td>{{ inspect_mail(draft, attempt.recipient_email, attempt.sender_email, cc or '') }}</td></tr>
           {% endfor %}
-          </tbody></table>
+          </tbody></table></div>
         </section>
         {% endif %}
 
-        <section class="panel">
+        <section class="panel" id="review">
           <div class="panel-head">
             <div>
               <h2>需处理草稿</h2>
@@ -475,55 +450,60 @@
             </div>
           </div>
           <form action="/drafts/audit-pending" method="post"><button class="secondary" type="submit">检查未审核草稿</button></form>
-          <form action="/drafts/bulk-approve" method="post">
+          <form id="approve-batch-form" action="/drafts/bulk-approve" method="post">
             <div class="bulk-actions">
-              <label class="checkbox-line"><input type="checkbox" id="select-all-exceptions" /> 全选异常草稿</label>
-              <button type="submit">标记已处理，进入可发送</button>
+              <label class="checkbox-line"><input type="checkbox" id="select-all-exceptions" /> 全选本页</label>
+              <small data-selection-count role="status"></small>
+              <button type="submit">通过所选，进入可发送</button>
               <button class="danger" type="submit" formaction="/drafts/bulk-delete">删除所选</button>
             </div>
+          </form>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>选择</th><th>公司</th><th>联系人</th><th>主题</th><th>原因</th><th>附件</th><th>预览</th><th>操作</th></tr></thead>
+                <thead><tr><th>选择</th><th>公司</th><th>联系人</th><th>抄送</th><th>主题</th><th>原因</th><th>预览</th></tr></thead>
                 <tbody>
                   {% for draft in exception_drafts %}
                     {% set company = company_by_id.get(draft.company_id) %}
                     {% set contact = contact_by_id.get(draft.contact_id) %}
                     <tr>
-                      <td><input class="exception-draft-checkbox" type="checkbox" name="draft_ids" value="{{ draft.id }}" /></td>
+                      <td><input class="exception-draft-checkbox" aria-label="选择 {{ draft.subject }}" form="approve-batch-form" type="checkbox" name="draft_ids" value="{{ draft.id }}" /></td>
                       <td>{{ company.name if company else "-" }}</td>
                       <td>{{ contact.full_name if contact else "-" }}<br><small>{{ contact.email if contact else "" }}</small></td>
+                      <td>{{ draft.cc_emails or "-" }}</td>
                       <td>{{ draft.subject }}</td>
                       <td><span class="badge pending_review">需处理</span><br><small>{{ draft.error_message or "未知异常" }}</small></td>
-                      <td>
-                        <form action="/drafts/{{ draft.id }}/attachments" method="post" class="compact-form">
-                          <textarea name="attachment_paths" rows="2" placeholder="每行一个本地附件绝对路径">{{ attachment_paths_text(draft.attachment_paths) }}</textarea>
-                          <button class="secondary" type="submit">保存</button>
-                        </form>
-                      </td>
-                      <td>
-                        <details class="preview" data-preview-url="/drafts/{{ draft.id }}/preview">
-                          <summary>查看正文</summary>
-                          {% if draft.attachment_paths %}<p><strong>附件：</strong>{{ attachment_paths_text(draft.attachment_paths) }}</p>{% endif %}
-                          <div class="preview-body">展开后加载正文。</div>
-                        </details>
-                      </td>
-                      <td>
-                        <div class="inline-actions">
-                          <form action="/drafts/{{ draft.id }}/approve" method="post"><button type="submit">标记已处理，进入可发送</button></form>
-                        </div>
-                      </td>
+                      <td>{{ inspect_mail(draft, contact.email if contact else '') }}</td>
                     </tr>
                   {% endfor %}
                   {% if not exception_drafts %}
-                    <tr><td colspan="8">当前没有需处理草稿。</td></tr>
+                    <tr><td colspan="7">当前没有需处理草稿。</td></tr>
                   {% endif %}
                 </tbody>
               </table>
             </div>
-          </form>
         </section>
       </section>
     </main>
+
+    <dialog class="modal-dialog mail-dialog" id="mail-preview" aria-labelledby="mail-subject">
+      <header class="modal-head">
+        <span>邮件预览　<small id="mail-position" aria-live="polite"></small></span>
+        <button class="icon-button secondary" type="button" id="close-mail" aria-label="关闭预览" autofocus>×</button>
+      </header>
+      <h2 id="mail-subject"></h2>
+      <dl class="mail-fields">
+        <div><dt>发件人</dt><dd id="mail-sender"></dd></div>
+        <div><dt>收件人</dt><dd id="mail-recipient"></dd></div>
+        <div><dt>抄送</dt><dd id="mail-cc"></dd></div>
+        <div><dt>附件</dt><dd id="mail-files"></dd></div>
+      </dl>
+      <div id="mail-body"></div>
+      <footer class="modal-actions">
+        <small>草稿只读</small>
+        <button id="previous-mail" class="secondary" type="button">上一封</button>
+        <button id="next-mail" class="secondary" type="button">下一封</button>
+      </footer>
+    </dialog>
 
     <dialog id="draft-prep-edit-dialog" class="modal-dialog">
       <form id="draft-prep-edit-form" method="post" class="modal-card">
@@ -548,32 +528,118 @@
     </dialog>
 
     <script>
-      document.querySelectorAll("details[data-preview-url]").forEach((details) => {
-        details.addEventListener("toggle", () => {
-          if (!details.open || details.dataset.loaded) return;
-          const frame = document.createElement("iframe");
-          frame.title = "邮件正文预览";
-          frame.setAttribute("sandbox", "");
-          frame.style.cssText = "width:100%;height:480px;border:0";
-          frame.src = details.dataset.previewUrl;
-          details.querySelector(".preview-body").replaceChildren(frame);
-          details.dataset.loaded = "true";
-        });
-      });
-      function setAll(selector, checked) {
-        document.querySelectorAll(selector).forEach((box) => { box.checked = checked; });
+      const preview = document.getElementById("mail-preview");
+      const previousMail = document.getElementById("previous-mail");
+      const nextMail = document.getElementById("next-mail");
+      const mailBody = document.getElementById("mail-body");
+      let messages, position;
+      function showMessage(index) {
+        if (index < 0 || index >= messages.length) return;
+        position = index;
+        const data = messages[index].dataset;
+        document.getElementById("mail-position").textContent = (index + 1) + " / " + messages.length;
+        document.getElementById("mail-subject").textContent = data.subject;
+        for (const field of ["sender", "recipient", "cc", "files"]) {
+          const node = document.getElementById("mail-" + field);
+          node.parentElement.hidden = !data[field];
+          node.textContent = data[field] || "";
+        }
+        // 只加载已保存的草稿。切换时丢弃旧正文，发送时才应用替换模板。
+        const frame = document.createElement("iframe");
+        frame.title = "邮件正文预览";
+        frame.setAttribute("sandbox", "");
+        frame.referrerPolicy = "no-referrer";
+        frame.src = data.previewUrl;
+        mailBody.replaceChildren(frame);
+        previousMail.disabled = index === 0;
+        nextMail.disabled = index === messages.length - 1;
+        preview.scrollTop = 0;
       }
-      const allApproved = document.getElementById("select-all-approved");
-      if (allApproved) allApproved.addEventListener("change", () => setAll(".approved-draft-checkbox", allApproved.checked));
-      const allExceptions = document.getElementById("select-all-exceptions");
-      if (allExceptions) allExceptions.addEventListener("change", () => setAll(".exception-draft-checkbox", allExceptions.checked));
-      const allQueued = document.getElementById("select-all-queued");
-      if (allQueued) allQueued.addEventListener("change", () => setAll(".queued-draft-checkbox", allQueued.checked));
+      document.addEventListener("click", event => {
+        const button = event.target.closest(".read-mail");
+        if (!button) return;
+        messages = [...button.closest("table").querySelectorAll(".read-mail")];
+        showMessage(messages.indexOf(button));
+        preview.showModal();
+      });
+      previousMail.onclick = () => showMessage(position - 1);
+      nextMail.onclick = () => showMessage(position + 1);
+      document.getElementById("close-mail").onclick = () => preview.close();
+      preview.addEventListener("close", () => mailBody.replaceChildren());
+
+      const batchTemplate = document.querySelector('[name="send_template_id"]');
+      function showTemplateWarning() {
+        document.querySelector(".template-warning").hidden = !batchTemplate.value;
+      }
+      batchTemplate.addEventListener("change", showTemplateWarning);
+      window.addEventListener("pageshow", showTemplateWarning);
+
+      function bindSelection(id, selector) {
+        const master = document.getElementById(id);
+        const count = master.form.querySelector("[data-selection-count]");
+        const rows = document.querySelectorAll(selector);
+        master.disabled = !rows.length;
+        // 关联表单的复选框也可能位于表单之外，按回车时不要触发默认按钮。
+        const panel = master.closest(".panel");
+        panel.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" && event.target.type === "checkbox" && event.target.form === master.form) {
+            event.preventDefault();
+          }
+        });
+        const deleteButton = master.form.querySelector('button[formaction="/drafts/bulk-delete"]');
+        function syncSelection() {
+          let selected = 0;
+          for (const row of rows) if (row.checked) selected++;
+          master.checked = selected > 0 && selected === rows.length;
+          master.indeterminate = selected > 0 && selected < rows.length;
+          count.textContent = `已选 ${selected} / ${rows.length}`;
+          if (deleteButton) deleteButton.disabled = !selected;
+        }
+        master.addEventListener("change", () => {
+          for (const row of rows) row.checked = master.checked;
+          syncSelection();
+        });
+        panel.addEventListener("change", (event) => {
+          if (event.target.matches(selector)) syncSelection();
+        });
+        syncSelection();
+        window.addEventListener("pageshow", syncSelection);
+      }
+      bindSelection("select-all-approved", ".approved-draft-checkbox");
+      bindSelection("select-all-exceptions", ".exception-draft-checkbox");
+      bindSelection("select-all-queued", ".queued-draft-checkbox");
+      bindSelection("select-all-crm-candidates", ".crm-candidate-checkbox");
       const allCrmCandidates = document.getElementById("select-all-crm-candidates");
-      if (allCrmCandidates) allCrmCandidates.addEventListener("change", () => setAll(".crm-candidate-checkbox", allCrmCandidates.checked));
+      if (allCrmCandidates) {
+        const form = allCrmCandidates.form;
+        const library = document.querySelector('select[name="crm_library"]');
+        const filters = library.form;
+        const followup = filters.elements.crm_followup;
+        const warning = document.getElementById("crm-library-warning");
+        const libraryWarning = warning.textContent;
+        const normalize = value => value.trim().toLowerCase();
+        function syncCrmLibrary() {
+          const matches = library.value === form.elements.crm_library.value;
+          const changed = followup.value !== (followup.querySelector("[selected]") || followup.options[0]).value
+            || [...filters.querySelectorAll('input:not([type="hidden"])')].some(
+              field => normalize(field.value) !== normalize(field.defaultValue));
+          form.querySelector('button[type="submit"]').disabled = !matches;
+          const message = matches ? "新条件尚未应用，列表和翻页仍按上次筛选显示。" : libraryWarning;
+          if (warning.textContent !== message) warning.textContent = message;
+          warning.hidden = matches && !changed;
+          return matches;
+        }
+        filters.addEventListener("input", syncCrmLibrary);
+        filters.addEventListener("change", syncCrmLibrary);
+        // 浏览器后退恢复筛选后，不一定触发 change。
+        window.addEventListener("pageshow", syncCrmLibrary);
+        form.addEventListener("submit", (event) => {
+          if (!syncCrmLibrary()) event.preventDefault();
+        });
+      }
       const allDraftPrep = document.getElementById("select-all-draft-prep");
       if (allDraftPrep) allDraftPrep.addEventListener("click", () => {
-        setAll(".draft-prep-checkbox", true);
+        document.querySelectorAll(".draft-prep-checkbox").forEach(box => { box.checked = true; });
         refreshSignaturePreviewFromChecked();
       });
 
@@ -645,9 +711,11 @@
       const previewSubject = document.getElementById("template-preview-subject");
       const previewCc = document.getElementById("template-preview-cc");
       const previewBody = document.getElementById("template-preview-body");
+      let previewedTemplateId;
       function refreshTemplatePreview() {
         if (!templateSelect || !templateSelect.selectedOptions.length) return;
         const option = templateSelect.selectedOptions[0];
+        previewedTemplateId = option.value;
         previewSubject.textContent = option.dataset.subject || "-";
         previewCc.textContent = option.dataset.ccEnabled === "yes" ? (option.dataset.cc || "-") : "未启用";
         previewBody.innerHTML = option.dataset.body || "该模板暂无正文。";
@@ -665,6 +733,8 @@
       const signaturePhone = document.getElementById("signature-preview-phone");
       const signatureCountry = document.getElementById("signature-preview-country");
       const signatureFromChecked = document.getElementById("signature-preview-from-checked");
+      let signaturePreviewRequest = 0;
+      let previewedContactId, previewedSenderId;
 
       function setSignaturePreviewMessage(message) {
         if (signatureBody) signatureBody.textContent = message;
@@ -676,18 +746,23 @@
 
       async function refreshSignaturePreview() {
         if (!signatureContact || !signatureBody) return;
+        const requestId = ++signaturePreviewRequest;
         const contactId = signatureContact.value;
         const senderId = signatureSender ? signatureSender.value : "";
+        previewedContactId = contactId;
+        previewedSenderId = senderId;
         if (!contactId) {
           setSignaturePreviewMessage("请选择准备区客户查看签名。");
           return;
         }
         const params = new URLSearchParams({ contact_id: contactId });
         if (senderId) params.set("sender_id", senderId);
+        setSignaturePreviewMessage("正在加载签名预览…");
         try {
           const response = await fetch(`/signature/preview?${params.toString()}`);
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           const result = await response.json();
+          if (requestId !== signaturePreviewRequest) return;
           if (!result.enabled) {
             setSignaturePreviewMessage("当前签名模块未启用。");
             return;
@@ -698,6 +773,7 @@
           if (signaturePhone) signaturePhone.textContent = result.context?.phone || "-";
           if (signatureCountry) signatureCountry.textContent = result.country || "-";
         } catch (error) {
+          if (requestId !== signaturePreviewRequest) return;
           setSignaturePreviewMessage(`签名预览加载失败：${error.message}`);
         }
       }
@@ -716,13 +792,21 @@
       if (signatureFromChecked) signatureFromChecked.addEventListener("click", refreshSignaturePreviewFromChecked);
       document.querySelectorAll(".draft-prep-checkbox").forEach((box) => {
         box.addEventListener("change", () => {
+          // 勾选名单与签名预览相互独立，仅在首次选中预览对象时自动刷新。
           if (box.checked && signatureContact && !signatureContact.value) {
             signatureContact.value = box.value;
+            refreshSignaturePreview();
           }
-          refreshSignaturePreview();
         });
       });
       refreshSignaturePreview();
+
+      // 浏览器后退或前进时，可能在脚本执行后恢复下拉选项，且不触发 change。
+      window.addEventListener("pageshow", () => {
+        if (templateSelect && templateSelect.value !== previewedTemplateId) refreshTemplatePreview();
+        if (signatureContact && (signatureContact.value !== previewedContactId
+            || (signatureSender?.value || "") !== previewedSenderId)) refreshSignaturePreview();
+      });
 
       const timeCheck = document.getElementById("time-check");
       if (timeCheck) {
@@ -733,17 +817,18 @@
           timeCheck.textContent = "电脑时间可能不准";
           timeCheck.className = "time-warn";
         } else {
-          timeCheck.textContent = "电脑时间正常";
-          timeCheck.className = "time-ok";
+          timeCheck.hidden = true;
         }
       }
       const clock = document.getElementById("computer-clock");
       function tickClock() {
         if (!clock) return;
-        clock.textContent = `电脑时间：${new Date().toLocaleTimeString("zh-CN", { hour12: false })}`;
+        clock.textContent = `${new Date().toLocaleTimeString("zh-CN", { hour12: false })}`;
       }
       tickClock();
       setInterval(tickClock, 1000);
+      // 桌面更新在首页初始化完成后才会生效。
+      document.documentElement.dataset.workbenchReady = "1";
     </script>
   </body>
 </html>

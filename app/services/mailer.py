@@ -1,4 +1,5 @@
 import os
+import hashlib
 import base64
 import json
 import mimetypes
@@ -15,7 +16,7 @@ from app.config import get_settings
 from app.models import Contact, EmailDraft, SenderAccount
 from app.services.render_validation import validate_rendered_message
 from app.services.secrets import decrypt_secret
-from app.services.delivery_outcome import DeliveryUncertainError
+from app.services.delivery_outcome import DeliveryUncertainError, PreSendBlockedError
 
 
 def parse_attachment_paths(value: str | None) -> list[str]:
@@ -62,18 +63,31 @@ def validate_attachment_paths(value: str | None) -> list[str]:
     return issues
 
 
-def _add_file_attachments(msg: EmailMessage, value: str | None) -> int:
-    attached = 0
-    for item in parse_attachment_paths(value):
+def verified_attachments(value: str | None, hashes: list[str]):
+    """Verify the actual bytes used by both transports, including during a file swap."""
+    paths = parse_attachment_paths(value)
+    if len(paths) != len(hashes):
+        raise PreSendBlockedError("Attachment list changed.")
+    for item, expected in zip(paths, hashes):
         path = Path(item).expanduser()
-        if not path.is_file():
-            raise RuntimeError(f"Attachment not found: {item}")
-        content_type, _ = mimetypes.guess_type(path.name)
+        try:
+            data = path.read_bytes()
+        except OSError as exc:
+            raise PreSendBlockedError(f"Attachment unavailable: {item}") from exc
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise PreSendBlockedError(f"Attachment changed: {item}")
+        yield path.name, data
+
+
+def _add_file_attachments(msg: EmailMessage, value: str | None, hashes: list[str]) -> int:
+    attached = 0
+    for name, data in verified_attachments(value, hashes):
+        content_type, _ = mimetypes.guess_type(name)
         if content_type:
             maintype, subtype = content_type.split("/", 1)
         else:
             maintype, subtype = "application", "octet-stream"
-        msg.add_attachment(path.read_bytes(), maintype=maintype, subtype=subtype, filename=path.name)
+        msg.add_attachment(data, maintype=maintype, subtype=subtype, filename=name)
         attached += 1
     return attached
 
@@ -140,7 +154,7 @@ def _prepare_inline_images(body_html: str) -> tuple[str, list[dict[str, str | by
     return html, inline_images
 
 
-def send_draft(session: Session, draft: EmailDraft, sender: SenderAccount) -> str:
+def send_draft(session: Session, draft: EmailDraft, sender: SenderAccount, *, before_send, attachment_hashes: list[str]) -> str:
     contact = session.get(Contact, draft.contact_id)
     if contact is None:
         raise RuntimeError("Contact not found.")
@@ -157,7 +171,7 @@ def send_draft(session: Session, draft: EmailDraft, sender: SenderAccount) -> st
         html = add_open_pixel(html, draft.tracking_id)
 
     if get_settings().dry_run_email:
-        return "dry_run"
+        raise PreSendBlockedError("Delivery mode changed before SMTP.")
 
     password = decrypt_secret(sender.smtp_password_encrypted)
     if not password:
@@ -183,7 +197,7 @@ def send_draft(session: Session, draft: EmailDraft, sender: SenderAccount) -> st
                 subtype=image["subtype"],
                 cid=f"<{image['cid']}>",
             )
-    _add_file_attachments(msg, draft.attachment_paths)
+    _add_file_attachments(msg, draft.attachment_paths, attachment_hashes)
 
     if sender.smtp_port == 465:
         smtp = smtplib.SMTP_SSL(sender.smtp_host, sender.smtp_port, timeout=30, context=ssl.create_default_context())
@@ -197,6 +211,7 @@ def send_draft(session: Session, draft: EmailDraft, sender: SenderAccount) -> st
             if sender.smtp_port != 465:
                 smtp.starttls(context=ssl.create_default_context())
             smtp.login(sender.smtp_username or sender.email, password)
+            before_send()
             delivery_started = True
             refused = smtp.send_message(msg)
             if refused:

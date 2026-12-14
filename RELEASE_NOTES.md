@@ -1,4 +1,19 @@
-# Overseas Marketing Workbench v5.05
+# Workbench 6.0 · 2026-12-14
+
+## 群发工作台
+
+- 先选名单，再预览、检查并安排发送。单封正文和附件只读，仍可选择、排除和删除整条记录。模板、签名、发件人和排期保留独立入口。
+- 准备区的勾选与签名预览分离，避免重复请求。合并 CRM 翻页筛选、发件时段解析和联系人同步的重复逻辑，移除不再使用的样式。
+- 桌面版重开后保留准备区。中断投递仍需核验，不会因为升级而自动重试结果未知的邮件。
+
+## 桌面与更新
+
+- Windows x64 与两种 Mac 芯片分别打包，复用系统 WebView，自带解释器。Linux / dot 提供独立本地服务包。
+- 「工作台 → 检查更新」按需访问 GitHub Releases。确认下载后校验 SHA-256，下次打开时先备份再加载兼容的 6.x 核心。启动失败后下次打开会回到此前确认的程序版本，数据库不会自动回滚。
+- 新装默认演练，5.x 数据不会自动迁入。请先阅读 [首次启动与升级](FIRST_START.md)。升级前暂停旧任务并保留完整备份，避免两套程序同时投递。
+- 当前桌面包未完成 Windows 和 macOS 真机验收，未签名或公证，可能被系统拦截。联网升级依赖发布仓库中存在更高的兼容版本。运行库和启动器更新需要完整包。
+
+## 历史版本 5.05
 
 Released 2026-10-14.
 
@@ -12,7 +27,7 @@ Upgrade with the included updater after stopping Workbench. Preserve operator-ow
 
 ---
 
-# Overseas Marketing Workbench v5.04
+## 历史版本 5.04
 
 Released 2026-09-29.
 
@@ -22,7 +37,7 @@ The package includes 10 Workbench Skills. Existing sender settings, queue, datab
 
 Validation: 38 domain-history regression tests passed in the internal source tree. The public Clean and Pure Empty archives passed package checks and a clean import smoke check. No real email was sent during validation.
 
-## Downloads
+### 5.04 Downloads
 
 - Production Clean: application, setup scripts and bundled Skills, with no operational database or credentials.
 - Pure Empty: no sample or seed data; same safe first-run defaults.

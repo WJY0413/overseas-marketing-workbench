@@ -1,12 +1,10 @@
-Package: Overseas_Marketing_Workbench_v5.05_Production_Clean
-Mode: Clean Share
-Includes sample data: True
-Includes LinkedIn sample library: False
-Includes NoGo seed library: False
-Created: 2026-10-14T12:13:29
-Includes .env: False
-Includes local data: False
-Includes saved secret key: False
-Includes bundled Workbench Skills: 10
-
-Clean share excludes local data, reports, virtualenv, backups, internal maintenance docs, and secrets.
+Package: Workbench 6.0
+Distribution: Source, clean
+Release date: 2026-12-14
+Desktop entry: desktop.py
+Windows source launcher: start.cmd
+Includes Workbench Skills: 10
+Includes live configuration, databases, saved keys, customer data or mail history: No
+Default: DRY_RUN_EMAIL=true, ENABLE_OPEN_TRACKING=false
+Source file digests: SHA256SUMS.txt (excluding itself)
+Native runtimes: Distributed separately

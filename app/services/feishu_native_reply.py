@@ -10,8 +10,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from app.services.mailer import parse_attachment_paths
-from app.services.delivery_outcome import DeliveryUncertainError
+from app.services.mailer import verified_attachments
+from app.services.delivery_outcome import DeliveryUncertainError, PreSendBlockedError
 
 
 NATIVE_REPLY_MODE = "feishu_native_reply"
@@ -42,13 +42,22 @@ def _run_lark(*args: str, cwd: str | None = None) -> dict:
     env = os.environ.copy()
     env["LARKSUITE_CLI_NO_UPDATE_NOTIFIER"] = "1"
     env["LARKSUITE_CLI_NO_SKILLS_NOTIFIER"] = "1"
-    npm_root = Path(shutil.which("lark-cli.cmd") or "").parent
-    node = shutil.which("node.exe") or shutil.which("node")
-    run_script = npm_root / "node_modules" / "@larksuite" / "cli" / "scripts" / "run.js"
-    if not node or not run_script.is_file():
-        raise RuntimeError("lark-cli runtime was not found on PATH")
+    if os.name == "nt":
+        shim = shutil.which("lark-cli.cmd")
+        node = shutil.which("node.exe") or shutil.which("node")
+        script = Path(shim).parent / "node_modules" / "@larksuite" / "cli" / "scripts" / "run.js" if shim else None
+        if not node or not script or not script.is_file():
+            raise RuntimeError("lark-cli runtime was not found on PATH")
+        command = [node, str(script)]
+    else:
+        # 从 Finder 启动时不继承终端的 Homebrew 路径。只调用已安装的 CLI。
+        env["PATH"] = os.pathsep.join([env.get("PATH", os.defpath), "/opt/homebrew/bin", "/usr/local/bin"])
+        cli = shutil.which("lark-cli", path=env["PATH"])
+        if not cli:
+            raise RuntimeError("lark-cli runtime was not found on PATH")
+        command = [cli]
     result = subprocess.run(
-        [node, str(run_script), *args],
+        [*command, *args],
         cwd=cwd,
         capture_output=True,
         text=True,
@@ -124,23 +133,21 @@ def _native_quote_evidence(value: str | None) -> dict:
     }
 
 
-def _copy_attachments(paths: list[str], temp_dir: Path) -> list[str]:
+def _copy_attachments(paths: str | None, hashes: list[str], temp_dir: Path) -> list[str]:
     copied = []
-    used = set()
-    for index, item in enumerate(paths, start=1):
-        source = Path(item).expanduser().resolve()
-        if not source.is_file():
-            raise RuntimeError(f"attachment not found: {item}")
-        name = source.name
-        if name.lower() in used:
-            name = f"{index}-{name}"
+    used = {"reply.html"}
+    for name, data in verified_attachments(paths, hashes):
+        if "," in name:
+            raise PreSendBlockedError("Feishu attachment names cannot contain commas.")
+        while name.lower() in used:
+            name = f"{len(copied) + 1}-{name}"
         used.add(name.lower())
-        shutil.copy2(source, temp_dir / name)
+        (temp_dir / name).write_bytes(data)
         copied.append(name)
     return copied
 
 
-def send_queued_native_reply(draft, sender, contact) -> dict:
+def send_queued_native_reply(draft, sender, contact, *, before_send, attachment_hashes: list[str]) -> dict:
     """Send one already-approved reply through Feishu's native thread path."""
     metadata = native_reply_metadata(draft.template_snapshot)
     source_message_id = str(metadata.get("source_message_id") or "").strip()
@@ -150,66 +157,74 @@ def send_queued_native_reply(draft, sender, contact) -> dict:
     source = get_feishu_message(sender.email, source_message_id)
     source_from = (source.get("head_from") or {}).get("mail_address", "").strip().lower()
     if source_from != contact.email.strip().lower():
-        raise RuntimeError("Native reply source sender no longer matches the approved contact route.")
+        raise PreSendBlockedError("Native reply source sender no longer matches the approved contact route.")
     if source.get("folder_id") != "INBOX":
         raise RuntimeError("Native reply source is no longer in the sender INBOX.")
     source_thread_id = str(source.get("thread_id") or "").strip()
     if not source_thread_id:
         raise RuntimeError("Native reply source has no Feishu thread ID.")
 
-    with tempfile.TemporaryDirectory(prefix="workbench-native-reply-") as temp_name:
-        temp_dir = Path(temp_name)
-        (temp_dir / "reply.html").write_text(draft.body_html, encoding="utf-8")
-        attachment_names = _copy_attachments(parse_attachment_paths(draft.attachment_paths), temp_dir)
-        command = [
-            "mail",
-            "+reply",
-            "--as",
-            "user",
-            "--mailbox",
-            sender.email,
-            "--from",
-            sender.email,
-            "--message-id",
-            source_message_id,
-            "--body-file",
-            "reply.html",
-            "--no-signature",
-            "--confirm-send",
-            "--format",
-            "json",
-        ]
-        if draft.cc_emails:
-            command.extend(["--cc", draft.cc_emails])
-        if attachment_names:
-            command.extend(["--attach", ",".join(attachment_names)])
-        try:
+    # Any exception after submission can hide a successful send, including
+    # a malformed response or an error removing the temporary attachments.
+    receipt = None
+    try:
+        with tempfile.TemporaryDirectory(prefix="workbench-native-reply-") as temp_name:
+            temp_dir = Path(temp_name)
+            (temp_dir / "reply.html").write_text(draft.body_html, encoding="utf-8")
+            attachment_names = _copy_attachments(draft.attachment_paths, attachment_hashes, temp_dir)
+            command = [
+                "mail",
+                "+reply",
+                "--as",
+                "user",
+                "--mailbox",
+                sender.email,
+                "--from",
+                sender.email,
+                "--message-id",
+                source_message_id,
+                "--body-file",
+                "reply.html",
+                "--no-signature",
+                "--confirm-send",
+                "--format",
+                "json",
+            ]
+            if draft.cc_emails:
+                command.extend(["--cc", draft.cc_emails])
+            if attachment_names:
+                command.extend(["--attach", ",".join(attachment_names)])
+            before_send()
+            receipt = {"source_message_id": source_message_id}
             response = _run_lark(*command, cwd=temp_name)
-        except Exception as exc:
-            raise DeliveryUncertainError(f"Feishu reply outcome requires verification: {exc}",
-                {"source_message_id": source_message_id}) from exc
+            data = response.get("data")
+            if not isinstance(data, dict):
+                raise ValueError("Missing Feishu reply response data.")
+            if data.get("automation_send_disable_reason"):
+                receipt = None  # Explicit refusal, before acceptance.
+                raise RuntimeError(
+                    "Feishu automation blocked send: "
+                    f"{data.get('automation_send_disable_reason')} "
+                    f"{data.get('automation_send_disable_reference') or ''}".strip()
+                )
+            outgoing_message_id = data.get("message_id")
+            outgoing_thread_id = data.get("thread_id")
+            receipt.update(feishu_message_id=outgoing_message_id, thread_id=outgoing_thread_id)
+            if not outgoing_message_id or not outgoing_thread_id:
+                raise ValueError("Feishu reply returned incomplete delivery identifiers.")
+            receipt["external_accepted"] = True
+    except Exception as exc:
+        if receipt is None:
+            raise
+        raise DeliveryUncertainError(f"Feishu reply outcome requires verification: {exc}", receipt) from exc
 
-    data = response.get("data", {})
-    if data.get("automation_send_disable_reason"):
-        raise RuntimeError(
-            "Feishu automation blocked send: "
-            f"{data.get('automation_send_disable_reason')} "
-            f"{data.get('automation_send_disable_reference') or ''}".strip()
-        )
-    outgoing_message_id = data.get("message_id")
-    outgoing_thread_id = data.get("thread_id")
-    if not outgoing_message_id or not outgoing_thread_id:
-        raise DeliveryUncertainError("Feishu reply returned incomplete delivery identifiers.", data)
-
-    receipt = {"feishu_message_id": outgoing_message_id, "thread_id": outgoing_thread_id,
-               "source_message_id": source_message_id, "external_accepted": True}
     try:
         sent_message = _read_back_message(sender.email, outgoing_message_id)
+        quote_evidence = _native_quote_evidence(sent_message.get("body_html"))
+        same_thread = sent_message.get("thread_id") == source_thread_id == outgoing_thread_id
+        sent_in_sent = sent_message.get("folder_id") == "SENT"
     except Exception as exc:
         raise DeliveryUncertainError(f"Feishu accepted reply; readback requires verification: {exc}", receipt) from exc
-    quote_evidence = _native_quote_evidence(sent_message.get("body_html"))
-    same_thread = sent_message.get("thread_id") == source_thread_id == outgoing_thread_id
-    sent_in_sent = sent_message.get("folder_id") == "SENT"
     if not (same_thread and sent_in_sent and quote_evidence["valid"]):
         raise DeliveryUncertainError(
             "Feishu native reply verification failed: "

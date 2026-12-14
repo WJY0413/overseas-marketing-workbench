@@ -59,7 +59,7 @@
           <div class="panel-head">
             <div>
               <h2>签名模板</h2>
-              <p>签名正文、图片和加粗样式使用邮件模板同一套 HTML 存储；保存后生成草稿、入队刷新和发送前刷新都会使用最新签名。</p>
+              <p>新草稿使用最新签名。已入队邮件保留原签名，如需更换，请先撤销排队并重新复核。</p>
             </div>
           </div>
           {% set signature_body_html = signature_template.body_html if signature_template else "" %}
@@ -76,15 +76,15 @@
                 <summary>纯文本签名</summary>
                 <label>纯文本正文<textarea name="body_text">{{ signature_body_text }}</textarea></label>
               </details>
-              <label class="rich-editor-field">签名正文
+              <div class="rich-editor-field">签名正文
                 <input type="hidden" name="body_html" class="rich-html-input" value="{{ signature_body_html | e }}" required />
                 <span class="rich-toolbar">
                   <button type="button" class="secondary insert-image-button">插入图片</button>
                   <input type="file" class="rich-image-input" accept="image/png,image/jpeg,image/gif,image/webp" hidden />
-                  <small>这里和邮件模板使用同一套富文本保存逻辑。</small>
+                  <small>只改富文本会保留已有的纯文本签名。如需根据富文本重新生成，请展开“纯文本签名”，清空后保存。</small>
                 </span>
-                <div class="rich-editor" contenteditable="true" data-placeholder="Kind regards,">{{ signature_body_html | safe }}</div>
-              </label>
+                <div class="rich-editor" contenteditable="true" role="textbox" aria-label="签名正文" aria-multiline="true" data-placeholder="Kind regards,">{{ signature_body_html | safe }}</div>
+              </div>
               <button type="submit">保存签名</button>
             </form>
           </div>
@@ -94,7 +94,7 @@
           <div class="panel-head">
             <div>
               <h2>新建模板</h2>
-              <p>常用变量：{{ "{{ company }}" }}、{{ "{{ first_name }}" }}、{{ "{{ full_name }}" }}、{{ "{{ country }}" }}、{{ "{{ region }}" }}。</p>
+              <p>常用变量：{{ "{{ company }}" }}、{{ "{{ first_name }}" }}、{{ "{{ contact_name }}" }}、{{ "{{ country }}" }}、{{ "{{ region }}" }}。</p>
             </div>
           </div>
           <form action="/templates" method="post" class="form-grid wide rich-template-form">
@@ -110,15 +110,15 @@
               <label class="checkbox-line"><input name="cc_enabled" type="checkbox" value="true" /> 启用 CC</label>
               <label>纯文本正文<textarea name="body_text" placeholder="可选；留空时自动从正文生成"></textarea></label>
             </details>
-            <label class="rich-editor-field">正文
+            <div class="rich-editor-field">正文
               <input type="hidden" name="body_html" class="rich-html-input" required />
               <span class="rich-toolbar">
                 <button type="button" class="secondary insert-image-button">插入图片</button>
                 <input type="file" class="rich-image-input" accept="image/png,image/jpeg,image/gif,image/webp" hidden />
                 <small>建议单张图片小于 1.5 MB；发送时会自动转为邮件内嵌图片。</small>
               </span>
-              <div class="rich-editor" contenteditable="true" data-placeholder="Dear {{ "{{ first_name }}" }},"></div>
-            </label>
+              <div class="rich-editor" contenteditable="true" role="textbox" aria-label="正文" aria-multiline="true" data-placeholder="Dear {{ "{{ first_name }}" }},"></div>
+            </div>
             <button type="submit">保存模板</button>
           </form>
         </section>
@@ -132,9 +132,11 @@
           </div>
           <div class="template-edit-list">
             {% for template in templates %}
+              {% set source_created_at = template.created_at.isoformat() if template.created_at else 'unknown' %}
               <details class="template-editor">
                 <summary>{{ template.name }} / 国家：{{ template.target_countries }} / 类型：{{ template.target_types }} / 产品：{{ template.product_tags }}{% if not template.is_active %} / 已停用{% endif %}</summary>
                 <form action="/templates/{{ template.id }}/settings" method="post" class="form-grid wide rich-template-form">
+                  <input type="hidden" name="source_created_at" value="{{ source_created_at }}" />
                   <label>模板名称<input name="name" value="{{ template.name }}" required /></label>
                   <label>Subject<input name="subject" value="{{ template.subject }}" required /></label>
                   <label>模板类型<input name="template_type" value="{{ template.template_type }}" /></label>
@@ -148,18 +150,20 @@
                     <label class="checkbox-line"><input name="is_active" type="checkbox" value="true" {% if template.is_active %}checked{% endif %} /> 启用模板</label>
                     <label>纯文本正文<textarea name="body_text">{{ template.body_text or '' }}</textarea></label>
                   </details>
-                  <label class="rich-editor-field">正文
+                  <div class="rich-editor-field">正文
                     <input type="hidden" name="body_html" class="rich-html-input" value="{{ template.body_html | e }}" required />
                     <span class="rich-toolbar">
                       <button type="button" class="secondary insert-image-button">插入图片</button>
                       <input type="file" class="rich-image-input" accept="image/png,image/jpeg,image/gif,image/webp" hidden />
                       <small>建议单张图片小于 1.5 MB；发送时会自动转为邮件内嵌图片。</small>
+                      <small>只改富文本会保留已有的纯文本正文。如需根据富文本重新生成，请在高级字段中清空纯文本正文后保存。</small>
                     </span>
-                    <div class="rich-editor" contenteditable="true" data-placeholder="Dear {{ "{{ first_name }}" }},">{{ template.body_html | safe }}</div>
-                  </label>
+                    <div class="rich-editor" contenteditable="true" role="textbox" aria-label="正文" aria-multiline="true" data-placeholder="Dear {{ "{{ first_name }}" }},">{{ template.body_html | safe }}</div>
+                  </div>
                   <button type="submit">保存修改</button>
                 </form>
                 <form action="/templates/{{ template.id }}/delete" method="post" class="template-delete-form" data-template-name="{{ template.name | e }}">
+                  <input type="hidden" name="source_created_at" value="{{ source_created_at }}" />
                   <button type="submit" class="danger">删除模板</button>
                 </form>
               </details>
@@ -178,45 +182,102 @@
         const imageButton = form.querySelector(".insert-image-button");
         const imageInput = form.querySelector(".rich-image-input");
         const maxImageBytes = 1.5 * 1024 * 1024;
-        function syncRichEditor() {
+        const insertedImages = new WeakSet();
+        const imageStyle = "max-width: 100%; height: auto; display: block; margin: 12px 0;";
+        function syncRichEditor(event) {
           if (!editor || !htmlInput) return;
-          htmlInput.value = editor.innerHTML.trim();
+          // Chromium 重做插图时会还原节点的初始样式，只恢复本次编辑插入的图片。
+          if (event?.inputType === "historyRedo") {
+            for (const img of editor.querySelectorAll("img")) {
+              if (insertedImages.has(img)) img.style.cssText = imageStyle;
+            }
+          }
+          const html = editor.innerHTML.trim();
+          // 单行文字的 innerHTML 已转义，显式标成段落可避免服务端再次按纯文本转义。
+          htmlInput.value = html && !editor.childElementCount ? `<p>${html}</p>` : html;
         }
-        function insertImageDataUrl(dataUrl, fileName) {
-          if (!editor) return;
+        let pendingImages = 0;
+        const imageStatus = document.createElement("small");
+        imageStatus.setAttribute("role", "status");
+        imageStatus.hidden = true;
+        imageButton?.after(imageStatus);
+        function insertImageWithUndo(dataUrl, fileName) {
+          const existing = new Set(editor.querySelectorAll("img"));
+          if (!document.execCommand?.("insertImage", false, dataUrl)) return false;
+          const img = Array.from(editor.querySelectorAll("img")).find(node => !existing.has(node));
+          if (img) {
+            img.alt = fileName || "";
+            img.style.cssText = imageStyle;
+            insertedImages.add(img);
+          }
+          return true;
+        }
+        function insertImageDataUrl(dataUrl, fileName, range) {
           const img = document.createElement("img");
           img.src = dataUrl;
           img.alt = fileName || "";
-          img.style.maxWidth = "100%";
-          img.style.height = "auto";
-          img.style.display = "block";
-          img.style.margin = "12px 0";
-          editor.focus();
-          const selection = window.getSelection();
-          if (selection && selection.rangeCount > 0 && editor.contains(selection.anchorNode)) {
-            const range = selection.getRangeAt(0);
-            range.deleteContents();
-            range.insertNode(img);
-            range.setStartAfter(img);
-            range.collapse(true);
-            selection.removeAllRanges();
-            selection.addRange(range);
-          } else {
+          img.style.cssText = imageStyle;
+          if (!range) {
             editor.appendChild(img);
-          }
-          syncRichEditor();
-        }
-        function insertImageFile(file) {
-          if (!file || !file.type.startsWith("image/")) return;
-          if (file.size > maxImageBytes) {
-            alert("图片过大。建议压缩到 1.5 MB 以内再插入，避免邮件被拦截或加载过慢。");
             return;
           }
-          const reader = new FileReader();
-          reader.addEventListener("load", function () {
-            insertImageDataUrl(reader.result, file.name);
+          range.deleteContents();
+          range.insertNode(img);
+          range.setStartAfter(img);
+          range.collapse(true);
+        }
+        function readImage(file) {
+          return new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.addEventListener("loadend", () => resolve(reader.result));
+            reader.readAsDataURL(file);
           });
-          reader.readAsDataURL(file);
+        }
+        async function insertImageFiles(files) {
+          const images = Array.from(files).filter((file) => {
+            if (!file.type.startsWith("image/")) return false;
+            if (file.size <= maxImageBytes) return true;
+            alert("图片过大。建议压缩到 1.5 MB 以内再插入，避免邮件被拦截或加载过慢。");
+            return false;
+          });
+          if (!editor || !images.length) return;
+          // 文件读取是异步的，只能使用选择图片时的插入位置。
+          if (document.activeElement === imageButton) editor.focus();
+          const selection = window.getSelection();
+          const currentRange = () => selection.rangeCount ? selection.getRangeAt(0) : null;
+          const original = currentRange();
+          const range = original && editor.contains(original.commonAncestorContainer) ? original.cloneRange() : null;
+          const before = editor.innerHTML;
+          pendingImages++;
+          imageStatus.hidden = true;
+          try {
+            const urls = await Promise.all(images.map(readImage));
+            if (editor.innerHTML !== before || (range && !editor.contains(range.commonAncestorContainer))) {
+              imageStatus.textContent = "正文已更改，图片未插入。请选好位置后重新插入图片。";
+              imageStatus.hidden = false;
+              return;
+            }
+            const restore = range && document.activeElement === editor && currentRange() === original;
+            // 当前选区仍是插图位置时，让浏览器把替换和插图记作一次可撤销的编辑。
+            if (restore && urls.length === 1 && urls[0] && insertImageWithUndo(urls[0], images[0].name)) {
+              syncRichEditor();
+              return;
+            }
+            urls.forEach((url, i) => {
+              if (url) insertImageDataUrl(url, images[i].name, range);
+            });
+            if (restore && urls.some(Boolean)) {
+              selection.removeAllRanges();
+              selection.addRange(range);
+            }
+            syncRichEditor();
+            if (urls.some(url => !url)) {
+              imageStatus.textContent = "图片读取失败，请重新选择。";
+              imageStatus.hidden = false;
+            }
+          } finally {
+            pendingImages--;
+          }
         }
         if (editor && htmlInput) {
           editor.addEventListener("input", syncRichEditor);
@@ -224,7 +285,7 @@
             const imageFile = Array.from(event.clipboardData?.files || []).find((file) => file.type.startsWith("image/"));
             if (imageFile) {
               event.preventDefault();
-              insertImageFile(imageFile);
+              insertImageFiles([imageFile]);
               return;
             }
             setTimeout(syncRichEditor, 0);
@@ -236,11 +297,16 @@
             imageInput.click();
           });
           imageInput.addEventListener("change", function () {
-            Array.from(imageInput.files || []).forEach(insertImageFile);
+            insertImageFiles(imageInput.files);
             imageInput.value = "";
           });
         }
         form.addEventListener("submit", function (event) {
+          if (pendingImages) {
+            event.preventDefault();
+            alert("图片仍在读取，尚未保存。请等图片插入后再保存。");
+            return;
+          }
           syncRichEditor();
           if (htmlInput && !htmlInput.value.trim()) {
             event.preventDefault();
@@ -264,7 +330,7 @@
       document.querySelectorAll(".template-delete-form").forEach((form) => {
         form.addEventListener("submit", function (event) {
           const templateName = form.dataset.templateName || "this template";
-          const confirmed = window.confirm(`确认删除模板「${templateName}」？已有草稿或跟进规则引用时系统会改为停用，避免破坏历史记录。`);
+          const confirmed = window.confirm(`确认删除模板「${templateName}」？已有草稿、发送记录、跟进规则、轮换策略或批次交接记录引用时，系统会改为停用，避免破坏历史记录。`);
           if (!confirmed) {
             event.preventDefault();
           }

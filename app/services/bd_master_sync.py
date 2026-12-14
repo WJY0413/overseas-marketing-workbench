@@ -238,7 +238,7 @@ def _json_object(value: object, *, label: str) -> dict[str, Any]:
 
 
 def _sqlite_source_data(source_path: Path) -> tuple[dict[str, Any], str, int]:
-    uri = f"file:{source_path.resolve().as_posix()}?mode=ro"
+    uri = source_path.resolve().as_uri() + "?mode=ro"
     try:
         connection = sqlite3.connect(uri, uri=True)
         connection.row_factory = sqlite3.Row
@@ -828,6 +828,29 @@ def _persist_failed_run(
     return _run_to_dict(run)
 
 
+def _add_sync_audit(
+    session: Session,
+    run_values: dict[str, Any],
+    conflicts: list[dict[str, Any]],
+) -> BdMasterSyncRun:
+    run = BdMasterSyncRun(**run_values)
+    session.add(run)
+    for item in conflicts:
+        conflict_type = item["conflict_type"]
+        session.add(
+            BdMasterSyncConflict(
+                run_id=run.id,
+                conflict_type=conflict_type,
+                external_company_id=item.get("external_company_id"),
+                domain=item.get("domain"),
+                email=item.get("email"),
+                status="blocked" if conflict_type in FATAL_CONFLICT_TYPES else "quarantined",
+                details_json=json.dumps(item.get("details") or {}, ensure_ascii=False),
+            )
+        )
+    return run
+
+
 def run_bd_master_sync(
     target_engine: Engine,
     source_path: Path | None,
@@ -927,24 +950,7 @@ def run_bd_master_sync(
                 started_at=started_at,
                 finished_at=utc_now(),
             )
-            run = BdMasterSyncRun(**run_values)
-            session.add(run)
-            for item in conflicts:
-                session.add(
-                    BdMasterSyncConflict(
-                        run_id=run_id,
-                        conflict_type=item["conflict_type"],
-                        external_company_id=item.get("external_company_id"),
-                        domain=item.get("domain"),
-                        email=item.get("email"),
-                        status=(
-                            "blocked"
-                            if item["conflict_type"] in FATAL_CONFLICT_TYPES
-                            else "quarantined"
-                        ),
-                        details_json=json.dumps(item.get("details") or {}, ensure_ascii=False),
-                    )
-                )
+            run = _add_sync_audit(session, run_values, conflicts)
             session.flush()
             result = _run_to_dict(run)
             result["conflicts"] = conflicts
@@ -952,26 +958,10 @@ def run_bd_master_sync(
             if dry_run:
                 session.rollback()
             elif status == "blocked":
+                # 阻断时，回滚业务数据也会撤销审计记录，因此另开事务只保存审计。
                 session.rollback()
                 with Session(target_engine) as audit_session:
-                    persisted_run = BdMasterSyncRun(**run_values)
-                    audit_session.add(persisted_run)
-                    for item in conflicts:
-                        audit_session.add(
-                            BdMasterSyncConflict(
-                                run_id=run_id,
-                                conflict_type=item["conflict_type"],
-                                external_company_id=item.get("external_company_id"),
-                                domain=item.get("domain"),
-                                email=item.get("email"),
-                                status=(
-                                    "blocked"
-                                    if item["conflict_type"] in FATAL_CONFLICT_TYPES
-                                    else "quarantined"
-                                ),
-                                details_json=json.dumps(item.get("details") or {}, ensure_ascii=False),
-                            )
-                        )
+                    _add_sync_audit(audit_session, run_values, conflicts)
                     audit_session.commit()
             else:
                 session.commit()

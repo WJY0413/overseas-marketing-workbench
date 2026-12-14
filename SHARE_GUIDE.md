@@ -1,20 +1,16 @@
-# BD Email Workbench 分享说明
+# Workbench 6.0 distribution
 
-Use this workflow when sharing BD Email Workbench with another person.
+Share the clean release archives and their SHA-256 list. Do not share an installation copied from a workstation. See [FIRST_START.md](FIRST_START.md) for platform requirements and migration. The desktop shells ship separately from the source and core packages.
 
-## Create The Package
+## Preparing updates
 
-Run from the project root:
+Use a clean release checkout. Keep VERSION and app/version.py in sync. Run the tests, then build the core from tracked files with the command below, replacing 6.0 with the release version.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\create_shareable_package.ps1
+```sh
+git archive --format=zip -o Workbench-Core-6.0.zip HEAD VERSION requirements.txt app templates
 ```
 
-The zip is created under:
-
-```text
-releases/
-```
+Use the exact filename with the corresponding stable tag, such as `v6.0.1` and `Workbench-Core-6.0.1.zip`. GitHub must supply the SHA-256 asset digest. Keep the homepage initialization marker and test first launch, update and failure recovery. A changed requirements.txt or launcher requires a complete desktop build. Rebuild instructions for each native runtime are included in the separate build kit.
 
 ## What The Clean Package Excludes
 
@@ -32,31 +28,6 @@ The package must not include:
 - `data/.secret_key`
 
 This keeps customer data, sender passwords, send history, local backups, and machine-specific runtime files out of the shared copy.
-
-## Recipient Startup
-
-The recipient should:
-
-1. Install Python 3.12. Python 3.11 and 3.13 are also supported; avoid Python 3.14 for this release.
-2. Unzip the package into a normal Windows folder, for example:
-
-   ```text
-   C:\BD_Email_Workbench_Lite
-   ```
-
-3. Double-click:
-
-   ```text
-   start.cmd
-   ```
-
-4. Open this URL if the browser does not open automatically:
-
-   ```text
-   http://127.0.0.1:8001
-   ```
-
-On first launch, `start.cmd` creates `.env`, creates `.venv`, installs dependencies, creates a fresh SQLite database, and starts the local app.
 
 ## Safe Defaults
 
@@ -105,10 +76,10 @@ sender@example.com|display@example.com|+1 555 0100|UK & IE|Sender Name
 
 ## Verify A Package
 
-Run:
+Run the check from the source directory.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\verify_shareable_package.ps1 -Path .\releases\<package>.zip
+powershell -ExecutionPolicy Bypass -File .\scripts\verify_shareable_package.ps1 -PureEmpty -Path .\releases\<package>.zip
 ```
 
 If verification fails, do not share the package.

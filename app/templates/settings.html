@@ -17,6 +17,9 @@
             <div class="version-line">
               <span class="env-tag {{ settings.app_environment }}">{{ settings.app_instance_name }}</span>
               <span>版本 {{ app_version }}</span>
+              {% if desktop_mode|default(false) %}
+                <span>桌面版 · 在应用菜单“工作台”中检查更新</span>
+              {% endif %}
               <span>{{ "演练模式" if settings.dry_run_email else "真实发送模式" }}</span>
             </div>
           </div>
@@ -70,7 +73,7 @@
           <div class="panel-head">
             <div>
               <h2>签名模块</h2>
-              <p>导入 Word 签名模板后，系统会在草稿生成、入队和发送前自动追加签名。</p>
+              <p>导入 Word 签名模板后，新草稿会使用该签名。已入队邮件保留原签名，如需更换，请先撤销排队并重新复核。</p>
             </div>
           </div>
           <form action="/settings/signature/import-docx" method="post" enctype="multipart/form-data" class="form-grid wide">
@@ -79,8 +82,12 @@
             <a class="button secondary" href="/templates#signature-template">在邮件模板页编辑签名</a>
           </form>
           <div class="template-preview signature-import-preview">
-            <h3>导入后的效果</h3>
-            <div class="preview-body signature-preview-body">{{ signature_preview_html | safe }}</div>
+            {% if signature.enabled %}
+              <h3>导入后的效果</h3>
+              <div class="preview-body signature-preview-body">{{ signature_preview_html | safe }}</div>
+            {% else %}
+              <p>当前签名模块未启用。新草稿不会添加签名，导入或保存签名模板后会重新启用。</p>
+            {% endif %}
           </div>
         </section>
 
@@ -91,7 +98,7 @@
               <p>邮箱、额度、窗口和间隔会影响发送队列。保存窗口后，该邮箱现有待发送队列会按新窗口重新排程；窗口按每个邮箱配置的时区执行；每段须在同一天内，开始时间早于结束时间。</p>
             </div>
           </div>
-          <div class="notice">建议：常规 BD 邮件默认 30 封/天；新邮箱先按 20-30 封/天。</div>
+          <div class="notice">建议：常规 BD 邮件默认 30 封/天；新邮箱先按 20-30 封/天。旧版失败记录也可能占用额度。</div>
           <div class="table-wrap">
             <table>
               <thead><tr><th>邮箱</th><th>今日额度</th><th>建议量</th><th>设置</th><th>编辑</th></tr></thead>
@@ -101,7 +108,9 @@
                   {% set is_fixed_delay = item.sender.random_delay_min_seconds == item.sender.random_delay_max_seconds and not is_no_delay %}
                   <tr>
                     <td>{{ item.sender.email }}<br><small>{{ item.sender.name }} / {{ "启用" if item.sender.is_active else "停用" }}</small></td>
-                    <td>{{ item.sent_today }}/{{ item.sender.daily_limit }}，剩余 {{ item.remaining }}</td>
+                    <td>发送记录占用 {{ item.sent_today }}/{{ item.sender.daily_limit }}，剩余 {{ item.remaining }}
+                      {% if item.unresolved_today %}<br><small>发送中或待核验占用 {{ item.unresolved_today }}</small>{% endif %}
+                    </td>
                     <td><strong>{{ item.advice.recommended_daily_limit }}/天</strong><br><small>{{ item.advice.provider }}；警戒线 {{ item.advice.caution_daily_limit }}/天</small></td>
                     <td>
                       <small>SMTP：{{ item.sender.smtp_host }}:{{ item.sender.smtp_port }}</small><br>

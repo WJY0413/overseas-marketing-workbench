@@ -2,27 +2,36 @@ import json
 import logging
 import os
 import re
+import string
 from base64 import b64decode
-from datetime import datetime, timedelta, timezone
-from html import escape
+from datetime import datetime, time, timedelta, timezone
+from html import escape, unescape
 from pathlib import Path
+from typing import Annotated, Literal
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import delete, func
-from sqlalchemy.orm import defer
+from jinja2 import TemplateError
+from sqlalchemy import case, delete, func, insert, update
+from sqlalchemy.orm import defer, load_only
 from sqlmodel import Session, select
 
 from app.config import get_settings
 from app.db import create_db_and_tables, engine, get_session, is_unified_database
-from app.models import BounceRecord, Company, Contact, ContactRoute, DraftPrepItem, EmailDraft, EmailEvent, EmailTemplate, FollowUpRule, QueueHandoffRun, SendRecord, SenderAccount, Suppression, TemplateRotationPolicy
+from app.models import AppSetting, BounceRecord, Company, Contact, ContactRoute, DraftPrepItem, EmailDraft, EmailEvent, EmailTemplate, FollowUpRule, QueueHandoffRun, SendRecord, SenderAccount, Suppression, TemplateRotationPolicy
 from app.scheduler import scheduler, start_scheduler, stop_scheduler
 from app.seed import seed_defaults
 from app.services.docx_templates import parse_docx_email_template, parse_docx_signature_html
-from app.services.importer import import_bd_json_candidates, import_contacts, is_generic_email
+from app.services.draft_prep import PrepCC, discard_prep
+from app.services.importer import (
+    _extract_routes, _primary_email_route, email_local_key, email_match_key,
+    import_bd_json_candidates, import_contacts, is_generic_email,
+)
+from app.services.importer import sync_primary_email_route as _sync_primary_email_route
 from app.services.no_go_companies import (
     NO_GO_STATUSES,
     import_no_go_companies,
@@ -39,15 +48,18 @@ from app.services.queue import (
     audit_draft,
     apply_audit_result,
     approve_draft,
+    approve_drafts,
     cancel_queued_draft,
-    create_queue_handoff,
-    daily_sent_count,
+    create_queue_handoff_locked,
+    exclude_cancelled_handoff_drafts,
+    daily_sender_counts,
     format_sender_windows,
     next_window_start,
     next_allowed_send_time,
     parse_sender_windows_text,
     process_due_queue,
     queue_draft,
+    record_approval,
     recipient_company_domain,
     reserve_sender_day_slot,
     recent_duplicate_thread_send_records,
@@ -59,7 +71,7 @@ from app.services.queue import (
     sender_timezone,
     validate_sender_timezone,
 )
-from app.services.reports import export_sending_report
+from app.services.reports import attempt_metadata, export_sending_report, failed_activity_filter
 from app.services.bounce_scanner import bounce_log_path, scan_bounces
 from app.services.batch_planner import build_batch_plan, ensure_rotation_policies, ensure_rotation_policy, update_rotation_policy
 from app.services.template_targeting import normalize_tag_text, template_target_issues
@@ -82,6 +94,7 @@ from app.services.signatures import (
     save_signature_config,
     sender_rules_to_text,
     signature_context,
+    signature_source,
     upsert_signature_template,
 )
 from app.services.render_validation import TemplateFieldResolutionError, validate_template_source
@@ -90,15 +103,18 @@ from app.services.linkedin_connections import LinkedInConnectionError, confirmed
 from app.services.linkedin_library_config import LIBRARY_LOCK, ensure_native_library, library_info, library_token, validate_library
 from app.services.nogo_feedback import send_nogo_feedback
 from app.services.nogo_seed_library import import_internal_nogo_seed
-from app.time_utils import display_dt, local_now, utc_now
+from app.time_utils import display_dt, local_day_bounds_utc, local_now, utc_now
 from app.version import APP_VERSION
 
 app = FastAPI(title="BD Email Workbench")
 logger = logging.getLogger(__name__)
-templates = Jinja2Templates(directory="app/templates")
-app.mount("/static", StaticFiles(directory="app/static"), name="static")
+# 桌面版的工作目录保存用户数据，页面资源始终取自当前版本。
+APP_DIR = Path(__file__).resolve().parent
+templates = Jinja2Templates(directory=APP_DIR / "templates")
+app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 PIXEL = b64decode("R0lGODlhAQABAPAAAP///wAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==")
 DRAFT_GENERATE_BATCH_SIZE = 50
+BOUNCED_EMAIL_NOTICE = "This bounced address is permanently suppressed. Enter another email."
 CRM_CANDIDATE_PAGE_SIZE = 10
 CUSTOMER_LIBRARIES = {
     "terminal": "终端库",
@@ -120,9 +136,31 @@ templates.env.globals["attachment_paths_text"] = attachment_paths_text
 
 
 def _clear_startup_workspace(session: Session) -> None:
-    session.exec(delete(DraftPrepItem))
-    # EmailDraft is durable review/queue evidence.  A Workbench restart must
-    # never erase a prepared batch before the native handoff can process it.
+    # 桌面重开或升级后保留准备区，投递中断仍须按原流程核验。
+    if not getattr(app.state, "desktop", False):
+        discard_prep(session)
+    # The previous process exited after persisting intent. Before starting
+    # our scheduler, retain that evidence and require manual verification.
+    interrupted = session.exec(
+        select(EmailDraft).where(
+            (EmailDraft.status == "sending")
+            | ((EmailDraft.status == "queued") & EmailDraft.scheduled_at.is_(None))
+        ).options(load_only(EmailDraft.id, EmailDraft.status))
+    ).all()
+    for draft in interrupted:
+        draft.updated_at = utc_now()
+        if draft.status == "queued":
+            # Without an authorized time this row can neither become due nor
+            # safely be assigned the current time.
+            draft.status = "pending_review"
+            draft.approved_at = draft.sender_account_id = None
+            draft.error_message = "Queue schedule missing. Review before queueing again."
+            session.add(EmailEvent(draft_id=draft.id, event_type="queue_blocked", metadata_json=draft.error_message))
+            continue
+        draft.status = "send_unknown"
+        draft.error_message = "Delivery interrupted. Verify the sender's mailbox before any retry."
+        session.add(EmailEvent(draft_id=draft.id, event_type="delivery_requires_verification",
+                               metadata_json=json.dumps({"interrupted": True})))
 
 
 @app.on_event("startup")
@@ -182,17 +220,17 @@ def startup() -> None:
 
 @app.on_event("shutdown")
 def shutdown() -> None:
-    stop_scheduler()
+    stop_scheduler(wait=getattr(app.state, "desktop", False))
     release_system_awake()
 
 
 def _redirect(message: str) -> RedirectResponse:
-    return RedirectResponse(f"/?message={message}", status_code=303)
+    return _redirect_to("/", message)
 
 
 def _redirect_to(path: str, message: str) -> RedirectResponse:
     separator = "&" if "?" in path else "?"
-    return RedirectResponse(f"{path}{separator}message={message}", status_code=303)
+    return RedirectResponse(f"{path}{separator}message={quote(message, safe=':/(),;')}", status_code=303)
 
 
 def _update_env_value(key: str, value: str, env_path: Path = Path(".env")) -> None:
@@ -215,8 +253,8 @@ def _update_env_value(key: str, value: str, env_path: Path = Path(".env")) -> No
     get_settings.cache_clear()
 
 
-def _parse_sender_window(window_start: str, window_end: str):
-    def parse_time(value: str):
+def _parse_sender_window(window_start: str, window_end: str) -> tuple[time, time]:
+    def parse_time(value: str) -> time:
         value = value.strip()
         for fmt in ("%H:%M", "%H:%M:%S"):
             try:
@@ -225,10 +263,17 @@ def _parse_sender_window(window_start: str, window_end: str):
                 continue
         raise ValueError("Send window must use HH:MM format.")
 
-    try:
-        return parse_time(window_start), parse_time(window_end)
-    except ValueError as exc:
-        raise ValueError(str(exc)) from exc
+    return parse_time(window_start), parse_time(window_end)
+
+
+def _parse_sender_schedule(
+    window_start: str, window_end: str, send_timezone: str, send_windows: str,
+) -> tuple[time, time, str, str]:
+    """新增和修改邮箱共用时段解析。未填写多时段时沿用单时段。"""
+    start, end = _parse_sender_window(window_start, window_end)
+    zone = validate_sender_timezone(send_timezone)
+    windows = parse_sender_windows_text(send_windows, fallback_start=start, fallback_end=end)
+    return start, end, zone, windows
 
 
 def _parse_delay_settings(
@@ -251,11 +296,16 @@ def _parse_delay_settings(
     return minimum, maximum
 
 
-def _normalize_template_body(body_html: str) -> str:
+def _normalize_template_body(body_html: str, *, text_file: bool = False) -> str:
     body = body_html.strip()
     if not body:
         return ""
-    if re.search(r"<[a-zA-Z][\s\S]*>", body):
+    # Angle addresses in text files are content, not HTML tags. Keep the
+    # original body for rendering even when it contains actual markup.
+    markup = body
+    if text_file:
+        markup = re.sub(r"<(?:https?://[^\s<>]+|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)>", "", body, flags=re.I)
+    if re.search(r"<[a-zA-Z][\s\S]*>", markup):
         return body
     paragraphs = [
         f"<p>{escape(paragraph).replace(chr(10), '<br>')}</p>"
@@ -272,6 +322,14 @@ def _html_to_text(html: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
+def _editor_body_text(html: str) -> str:
+    # Enter creates divs in the rich editor. Adjacent blocks share one line break.
+    text = re.sub(r"(?i)</div>[ \t\r\n]*<div(?:\s[^>]*)?>", "\n", html)
+    text = re.sub(r"(?i)</?div(?:\s[^>]*)?>", "\n", text)
+    # Decode once after stripping markup so literal angle brackets survive.
+    return unescape(_html_to_text(text))
+
+
 def _template_name_from_upload(filename: str | None) -> str:
     return Path(filename or "").stem.strip()
 
@@ -284,13 +342,20 @@ def _signature_form(config: dict) -> dict:
     }
 
 
-def _deactivate_same_name_templates(session: Session, template_id: int | None, name: str) -> None:
-    duplicates = session.exec(select(EmailTemplate).where(EmailTemplate.name == name.strip())).all()
+def _deactivate_same_name_templates(session: Session, template_id: int | None, name: str) -> int | None:
+    """Return the unique active first-touch predecessor for rotation policy inheritance."""
+    duplicates = session.exec(
+        select(EmailTemplate).where(mail_template_filter(), EmailTemplate.name == name.strip())
+    ).all()
+    first_touch_ids = []
     for duplicate in duplicates:
         if duplicate.id != template_id:
+            if duplicate.is_active and duplicate.template_type == "first_touch":
+                first_touch_ids.append(duplicate.id)
             duplicate.is_active = False
             duplicate.updated_at = utc_now()
             session.add(duplicate)
+    return first_touch_ids[0] if len(first_touch_ids) == 1 else None
 
 
 def _create_mail_template_version(
@@ -309,6 +374,8 @@ def _create_mail_template_version(
     is_active: bool = True,
     replaces_template_id: int | None = None,
 ) -> EmailTemplate:
+    if template_type == SIGNATURE_TEMPLATE_TYPE:
+        raise TemplateFieldResolutionError("signature 是签名专用类型，请在“签名模板”区域保存或导入。")
     validate_template_source(
         subject=subject.strip(),
         body_html=body_html,
@@ -329,9 +396,10 @@ def _create_mail_template_version(
     )
     session.add(template)
     session.flush()
-    _deactivate_same_name_templates(session, template.id, template.name)
+    previous_first_touch = _deactivate_same_name_templates(session, template.id, template.name)
     if template.template_type == "first_touch":
-        ensure_rotation_policy(session, template, replaces_template_id=replaces_template_id)
+        policy_source = replaces_template_id if replaces_template_id is not None else previous_first_touch
+        ensure_rotation_policy(session, template, replaces_template_id=policy_source)
     if replaces_template_id is not None:
         previous = session.get(EmailTemplate, replaces_template_id)
         if previous is not None:
@@ -349,14 +417,21 @@ def _create_mail_template_version(
 
 
 def _dashboard_stats(session: Session) -> dict[str, int]:
-    senders = session.exec(select(SenderAccount).where(SenderAccount.email != PLACEHOLDER_SENDER_EMAIL)).all()
+    # Use one Workbench day for the total. Sender quotas keep their own local days.
+    start, end = local_day_bounds_utc()
+    sent_today = session.exec(
+        select(func.count(SendRecord.id))
+        .join(SenderAccount, SenderAccount.id == SendRecord.sender_account_id)
+        .where(SenderAccount.email != PLACEHOLDER_SENDER_EMAIL, ~failed_activity_filter(),
+               SendRecord.sent_at >= start, SendRecord.sent_at < end)
+    ).one()
     counts = dict(session.exec(
         select(EmailDraft.status, func.count(EmailDraft.id))
         .where(EmailDraft.status.in_(["queued", "approved", "pending_review"]))
         .group_by(EmailDraft.status)
     ).all())
     return {
-        "sent_today": sum(daily_sent_count(session, sender) for sender in senders),
+        "sent_today": sent_today,
         "queued": counts.get("queued", 0),
         "approved": counts.get("approved", 0),
         "audit_exceptions": counts.get("pending_review", 0),
@@ -369,17 +444,33 @@ def _sender_usage(session: Session) -> list[dict]:
         .where(SenderAccount.email != PLACEHOLDER_SENDER_EMAIL)
         .order_by(SenderAccount.email)
     ).all()
-    return [
-        {
+    usage = []
+    for sender in senders:
+        sent_today, unresolved_today = daily_sender_counts(session, sender)
+        usage.append({
             "sender": sender,
-            "sent_today": (sent_today := daily_sent_count(session, sender)),
-            "remaining": max(sender.daily_limit - sent_today, 0),
+            "sent_today": sent_today,
+            "unresolved_today": unresolved_today,
+            "remaining": max(sender.daily_limit - sent_today - unresolved_today, 0),
             "advice": get_sending_limit_advice(sender),
             "send_timezone": sender_timezone(sender).key,
             "send_windows": format_sender_windows(sender),
-        }
-        for sender in senders
-    ]
+        })
+    return usage
+
+
+def _delivery_attempts(session: Session, unresolved: list[EmailDraft]) -> dict[int, dict]:
+    """Show the attempted route even if the sender or CRM address has since changed."""
+    if not unresolved:
+        return {}
+    latest = select(func.max(EmailEvent.id)).where(
+        EmailEvent.event_type == "send_attempt_started",
+        EmailEvent.draft_id.in_([draft.id for draft in unresolved]),
+    ).group_by(EmailEvent.draft_id)
+    attempts = {}
+    for event in session.exec(select(EmailEvent).where(EmailEvent.id.in_(latest))):
+        attempts[event.draft_id] = attempt_metadata(event.metadata_json)
+    return attempts
 
 
 def _sort_queue_drafts(
@@ -434,24 +525,42 @@ def _reschedule_sender_queue(session: Session, sender: SenderAccount) -> int:
     return len(queued_drafts)
 
 
-def _set_draft_prep_contacts(session: Session, contact_ids: list[int]) -> int:
-    session.exec(delete(DraftPrepItem))
-    added = 0
-    seen: set[int] = set()
-    for contact_id in contact_ids:
-        if contact_id in seen:
-            continue
-        seen.add(contact_id)
-        contact = session.get(Contact, contact_id)
-        if contact is None or contact.status != "active":
-            continue
-        session.add(DraftPrepItem(contact_id=contact_id))
-        added += 1
+def _set_draft_prep_contacts(session: Session, contact_ids: list[int], *,
+                             protected_cc: PrepCC | None = None) -> int:
+    discard_prep(session)
+    suppression_rules = active_suppression_rules(session.exec(select(Suppression)).all())
+    ids = list(dict.fromkeys(contact_ids))
+    added: list[int] = []
+    # Stay below SQLite's parameter limit, then restore the workbook order.
+    for start in range(0, len(ids), 500):
+        batch = ids[start:start + 500]
+        contacts = session.exec(
+            select(Contact.id, Contact.email).where(Contact.status == "active", Contact.id.in_(batch))
+        )
+        eligible = {key for key, email in contacts if not email_matches_suppression_rules(suppression_rules, email)}
+        added.extend(key for key in batch if key in eligible)
+    if added:
+        session.exec(insert(DraftPrepItem), params=[{"contact_id": key} for key in added])
+    if protected_cc and protected_cc.contact_ids:
+        protected_cc.contact_ids.intersection_update(added)
+        protected_cc.save(session)
     session.commit()
-    return added
+    return len(added)
+
+
+def _crm_contact_eligible(contact: Contact, company: Company | None, suppression_rules: set[str]) -> bool:
+    return (
+        contact.status == "active"
+        and company is not None
+        and not is_no_go_company(company)
+        and bool((contact.email or "").strip())
+        and not email_matches_suppression_rules(suppression_rules, contact.email)
+    )
 
 
 def _add_draft_prep_contacts(session: Session, contact_ids: list[int]) -> int:
+    # A different page may have blocked a company or recipient since selection.
+    suppression_rules = active_suppression_rules(session.exec(select(Suppression)).all())
     added = 0
     seen: set[int] = set()
     for contact_id in contact_ids:
@@ -459,7 +568,10 @@ def _add_draft_prep_contacts(session: Session, contact_ids: list[int]) -> int:
             continue
         seen.add(contact_id)
         contact = session.get(Contact, contact_id)
-        if contact is None or contact.status != "active":
+        if contact is None:
+            continue
+        company = session.get(Company, contact.company_id)
+        if not _crm_contact_eligible(contact, company, suppression_rules):
             continue
         if session.exec(select(DraftPrepItem).where(DraftPrepItem.contact_id == contact_id)).first():
             continue
@@ -497,7 +609,7 @@ def _preferred_contact_for_company(contacts: list[Contact]) -> Contact:
     return sorted(contacts, key=lambda contact: (*_contact_send_rank(contact), contact.id or 0))[0]
 
 
-def _company_cc_emails(session: Session, company_id: int, primary_contact: Contact) -> str | None:
+def _company_cc_candidates(session: Session, company_id: str, primary_contact: Contact) -> list[str]:
     contacts = session.exec(select(Contact).where(Contact.company_id == company_id, Contact.status == "active")).all()
     contact_ids = [contact.id for contact in contacts if contact.id is not None]
     emails: list[str] = []
@@ -519,13 +631,68 @@ def _company_cc_emails(session: Session, company_id: int, primary_contact: Conta
         email = (contact.email or "").strip().lower()
         if email and email != primary_contact.email.lower() and _is_cc_contact(contact) and email not in emails:
             emails.append(email)
-    return emails[0] if emails else None
+    return emails
 
 
-def _generate_drafts_for_contacts(session: Session, template: EmailTemplate, contact_ids: list[int]) -> dict[str, int]:
+def _cc_values(value: str | None) -> list[str]:
+    return [a.strip() for a in (value or "").replace(";", ",").split(",") if a.strip()]
+
+
+def _cc_mailboxes(value: str) -> list[str]:
+    # Legacy routes can include a display name, or no longer pass today's validator.
+    return _extract_routes(value)["email"] or [value]
+
+
+def _cc_owner_companies(session: Session, candidates: set[str]) -> dict[str, str | None]:
+    # A missing address is an unclaimed alias. None means inactive or ambiguous.
+    local_parts = {email_local_key(address) for value in candidates for address in _cc_mailboxes(value)}
+    owners: dict[str, str | None] = {}
+    rows = select(Contact.email, Contact.company_id, Contact.status).execution_options(yield_per=1000)
+    for email, company_id, status in session.exec(rows):
+        if email_local_key(email) in local_parts:
+            key = email_match_key(email)
+            owners[key] = company_id if status == "active" and key not in owners else None
+    return owners
+
+
+def _company_cc_emails(
+    primary_contact: Contact, emails: list[str], fallback: str | None,
+    protected_cc: PrepCC | None, owners: dict[str, str | None],
+) -> str | None:
+    scoped = protected_cc and primary_contact.id in protected_cc.contact_ids
+
+    def allowed(value: str, *, automatic: bool = False) -> bool:
+        for address in _cc_mailboxes(value):
+            if scoped and protected_cc.digest(address) in protected_cc.hashes:
+                return False
+            owner = owners.get(email_match_key(address), primary_contact.company_id)
+            if owner is None or (automatic and owner != primary_contact.company_id):
+                return False
+        return True
+
+    for email in emails:
+        if allowed(email, automatic=True):
+            return email
+    addresses = _cc_values(fallback)
+    kept = [address for address in addresses if allowed(address)]
+    return fallback if len(kept) == len(addresses) else ", ".join(kept) or None
+
+
+def _generate_drafts_for_contacts(
+    session: Session, template: EmailTemplate, contact_ids: list[int], *, from_prep: bool = False
+) -> dict[str, int]:
     # Keep selection, rendering and commit in the same boundary as queue intake.
     with QUEUE_PROCESSING_LOCK:
-        return _generate_drafts_for_contacts_locked(session, template, contact_ids)
+        if not from_prep:
+            return _generate_drafts_for_contacts_locked(session, template, contact_ids)
+        # A retried form may refer to rows already consumed with their CC exclusions.
+        remaining = set(session.exec(
+            select(DraftPrepItem.contact_id).where(DraftPrepItem.contact_id.in_(contact_ids))
+        ))
+        selected = [key for key in contact_ids if key in remaining]
+        stats = _generate_drafts_for_contacts_locked(session, template, selected)
+        stats["skipped"] += len(set(contact_ids) - remaining)
+        return stats
 
 
 def _generate_drafts_for_contacts_locked(session: Session, template: EmailTemplate, contact_ids: list[int]) -> dict[str, int]:
@@ -552,6 +719,8 @@ def _generate_drafts_for_contacts_locked(session: Session, template: EmailTempla
             continue
         selected_contacts_by_company.setdefault(contact.company_id, []).append(contact)
 
+    protected_cc = PrepCC.load(session) if template.cc_enabled else None
+    recipients: list[tuple[Company, Contact, list[str]]] = []
     for company_id, company_contacts in selected_contacts_by_company.items():
         contact = _preferred_contact_for_company(company_contacts)
         stats["processed"] += 1
@@ -562,7 +731,18 @@ def _generate_drafts_for_contacts_locked(session: Session, template: EmailTempla
         if template_target_issues(template, company):
             stats["skipped"] += 1
             continue
-        cc_emails = _company_cc_emails(session, company.id, contact) if template.cc_enabled else None
+        emails = _company_cc_candidates(session, company.id, contact) if template.cc_enabled else []
+        recipients.append((company, contact, emails))
+
+    # Check ownership once per batch and skip unrelated internationalized domains.
+    candidates = {address for _, _, emails in recipients for address in emails}
+    if template.cc_enabled and recipients:
+        candidates.update(_cc_values(template.cc_emails))
+    cc_owners = _cc_owner_companies(session, candidates) if candidates else {}
+    for company, contact, emails in recipients:
+        cc_emails = _company_cc_emails(
+            contact, emails, template.cc_emails, protected_cc, cc_owners,
+        ) if template.cc_enabled else None
         existing = session.exec(
             select(EmailDraft).where(
                 EmailDraft.company_id == company.id,
@@ -571,19 +751,30 @@ def _generate_drafts_for_contacts_locked(session: Session, template: EmailTempla
             )
             .execution_options(populate_existing=True)
         ).first()
+        if existing and existing.status in {"queued", "sending", "send_unknown"}:
+            stats["skipped"] += 1
+            continue
+        source = signature_source(session)
         if existing:
-            if existing.status in {"queued", "sending", "send_unknown"}:
-                stats["skipped"] += 1
-                continue
             refreshed_existing = False
             try:
+                original_contact_id = existing.contact_id
                 existing.contact_id = contact.id
-                refresh_draft_from_template(session, existing, template)
-                existing.cc_emails = cc_emails or (template.cc_emails if template.cc_enabled else None)
+                try:
+                    refresh_draft_from_template(session, existing, template, source=source)
+                except Exception:
+                    # The saved message still belongs to the previous recipient.
+                    existing.contact_id = original_contact_id
+                    raise
+                existing.cc_emails = cc_emails
                 issues = audit_draft(session, existing)
+                if not issues:
+                    record_approval(session, existing, source=source)
                 refreshed_existing = True
             except Exception as exc:
                 issues = [f"Template render error: {exc}"]
+                if existing.contact_id != contact.id:
+                    issues[0] += " Previous recipient and message retained. Retry generation for the selected contact."
             if issues:
                 existing.status = "pending_review"
                 existing.sender_account_id = None
@@ -592,9 +783,6 @@ def _generate_drafts_for_contacts_locked(session: Session, template: EmailTempla
                 existing.approved_at = None
                 stats["exceptions"] += 1
             else:
-                existing.status = "approved"
-                existing.error_message = None
-                existing.approved_at = utc_now()
                 stats["auto_approved"] += 1
             existing.updated_at = utc_now()
             session.add(existing)
@@ -602,9 +790,8 @@ def _generate_drafts_for_contacts_locked(session: Session, template: EmailTempla
             if refreshed_existing:
                 generated_contact_ids.add(contact.id)
             continue
-        signature_template = get_signature_template(session)
         try:
-            subject, html, text, snapshot = render_template(template, company, contact, session=session)
+            subject, html, text, snapshot = render_template(template, company, contact, session=session, source=source)
             render_error = None
         except Exception as exc:
             subject = template.subject
@@ -616,11 +803,11 @@ def _generate_drafts_for_contacts_locked(session: Session, template: EmailTempla
             company_id=company.id,
             contact_id=contact.id,
             template_id=template.id,
-            signature_template_id=signature_template.id if signature_template else None,
+            signature_template_id=source.template.id if source.template else None,
             subject=subject,
             body_html=html,
             body_text=text,
-            cc_emails=cc_emails or (template.cc_emails if template.cc_enabled else None),
+            cc_emails=cc_emails,
             template_snapshot=snapshot,
         )
         session.add(draft)
@@ -632,7 +819,7 @@ def _generate_drafts_for_contacts_locked(session: Session, template: EmailTempla
             session.add(draft)
             stats["exceptions"] += 1
         else:
-            apply_audit_result(session, draft)
+            apply_audit_result(session, draft, source=source)
             if draft.status == "pending_review":
                 stats["exceptions"] += 1
             else:
@@ -640,8 +827,7 @@ def _generate_drafts_for_contacts_locked(session: Session, template: EmailTempla
         stats["created"] += 1
         generated_contact_ids.add(contact.id)
     if generated_contact_ids:
-        result = session.exec(delete(DraftPrepItem).where(DraftPrepItem.contact_id.in_(generated_contact_ids)))
-        stats["consumed_prep"] = result.rowcount or 0
+        stats["consumed_prep"] = discard_prep(session, generated_contact_ids)
     session.commit()
     return stats
 
@@ -661,7 +847,12 @@ def _parse_filter_date(value: str, end_of_day: bool = False) -> datetime | None:
         return None
     local_zone = ZoneInfo(get_settings().app_timezone)
     if end_of_day:
-        parsed = parsed.replace(hour=23, minute=59, second=59)
+        if parsed.date() == datetime.max.date():
+            local_end = datetime.max.replace(tzinfo=local_zone)
+            return min(local_end, datetime.max.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+        # The last local hour can repeat. Subtract only after converting midnight to UTC.
+        next_midnight = (parsed + timedelta(days=1)).replace(tzinfo=local_zone)
+        return next_midnight.astimezone(timezone.utc) - timedelta(microseconds=1)
     return parsed.replace(tzinfo=local_zone).astimezone(timezone.utc)
 
 
@@ -685,14 +876,7 @@ def _crm_candidate_contacts(
     candidates: list[Contact] = []
     for contact in contacts:
         company = company_by_id.get(contact.company_id)
-        if contact.status != "active" or company is None:
-            continue
-        contact_email = (contact.email or "").strip().lower()
-        if not contact_email:
-            continue
-        if email_matches_suppression_rules(suppression_rules, contact_email):
-            continue
-        if company.status in {"unsubscribed", "paused", "blacklisted"}:
+        if not _crm_contact_eligible(contact, company, suppression_rules):
             continue
         if customer_library != "all" and _customer_library(company.customer_library) != customer_library:
             continue
@@ -738,7 +922,15 @@ def _route_sort_key(route: ContactRoute) -> tuple[int, str]:
 
 def _primary_route(routes: list[ContactRoute], contact: Contact) -> ContactRoute | None:
     if routes:
-        return sorted(routes, key=_route_sort_key)[0]
+        preferred = min(routes, key=_route_sort_key)
+        if (preferred.route_type != "email" or contact.status != "active" or not contact.email
+                or any(route.is_primary and route.route_type != "email" for route in routes)):
+            return preferred
+        # Older imports could mark several email routes primary. Use the actual
+        # draft recipient without changing historical rows during a CRM read.
+        primary = _primary_email_route([r for r in routes if r.route_type == "email"], contact.email)
+        if primary is not None:
+            return primary
     if contact.email:
         return ContactRoute(
             contact_id=contact.id or 0,
@@ -793,33 +985,6 @@ def _crm_company_rows(
     return rows
 
 
-def _sync_primary_email_route(session: Session, contact: Contact, source: str = "manual") -> None:
-    if contact.id is None or not contact.email:
-        return
-    route = session.exec(
-        select(ContactRoute).where(
-            ContactRoute.contact_id == contact.id,
-            ContactRoute.route_type == "email",
-            ContactRoute.route_value == contact.email,
-        )
-    ).first()
-    if route is None:
-        route = ContactRoute(
-            contact_id=contact.id,
-            route_type="email",
-            route_value=contact.email,
-            source=source,
-            raw_cell=contact.email,
-            is_primary=True,
-            status="active",
-        )
-    else:
-        route.contact_id = contact.id
-        route.is_primary = True
-        route.updated_at = utc_now()
-    session.add(route)
-
-
 def _duplicate_company_batch_names(session: Session, drafts: list[EmailDraft], limit: int = 8) -> list[str]:
     labels: list[str] = []
     counts: dict[int, int] = {}
@@ -849,17 +1014,19 @@ def _dedupe_batch_drafts(session: Session, drafts: list[EmailDraft]) -> tuple[li
     exclusions: list[str] = []
     seen_company_ids: set[int] = set()
     seen_domains: set[str] = set()
+    emails = dict(session.exec(
+        select(Contact.id, Contact.email).where(Contact.id.in_([draft.contact_id for draft in drafts]))
+    ).all()) if drafts else {}
     for draft in drafts:
-        company = session.get(Company, draft.company_id)
-        company_name = company.name if company else f"Company #{draft.company_id}"
-        contact = session.get(Contact, draft.contact_id)
-        domain = recipient_company_domain(contact.email if contact else None)
+        domain = recipient_company_domain(emails.get(draft.contact_id))
         reason = None
         if draft.company_id in seen_company_ids:
             reason = "duplicate company"
         elif domain and domain in seen_domains:
             reason = f"duplicate enterprise domain {domain}"
         if reason:
+            company = session.get(Company, draft.company_id)
+            company_name = company.name if company else f"Company #{draft.company_id}"
             draft.status = "pending_review"
             draft.sender_account_id = None
             draft.scheduled_at = None
@@ -892,12 +1059,13 @@ def index(
     crm_page: int = 1,
     session: Session = Depends(get_session),
 ):
-    companies = session.exec(select(Company).order_by(Company.updated_at.desc())).all()
+    companies = session.exec(select(Company).options(defer(Company.raw_json)).order_by(Company.updated_at.desc())).all()
     # The unified database retains all raw BD contact rows, including rows that
     # have no sendable email. The dashboard only needs email-bearing contacts;
     # filtering them in SQL avoids rendering thousands of non-actionable rows.
     contacts = session.exec(
         select(Contact)
+        .options(defer(Contact.raw_json))
         .where(Contact.email.is_not(None), Contact.email != "")
         .order_by(Contact.created_at.desc())
     ).all()
@@ -929,13 +1097,10 @@ def index(
 
     company_by_id = {company.id: company for company in companies}
     contact_by_id = {contact.id: contact for contact in contacts}
-    sender_by_id = {sender.id: sender for sender in senders}
-    template_by_id = {template.id: template for template in email_templates}
     queue_drafts = _sort_queue_drafts(queue_drafts, company_by_id, contact_by_id, queue_sort, queue_dir)
     queue_state = reconcile_queue_state(session)
     queue_paused = queue_state["is_paused"]
-    prep_items = session.exec(select(DraftPrepItem).order_by(DraftPrepItem.created_at.desc())).all()
-    prep_contact_ids = [item.contact_id for item in prep_items]
+    prep_contact_ids = set(session.exec(select(DraftPrepItem.contact_id)))
     draftable_contacts = [
         contact
         for contact in contacts
@@ -971,6 +1136,7 @@ def index(
             "approved_drafts": approved_drafts,
             "exception_drafts": exception_drafts,
             "unresolved_deliveries": unresolved_deliveries,
+            "delivery_attempts": _delivery_attempts(session, unresolved_deliveries),
             "queue_drafts": queue_drafts,
             "queue_paused": queue_paused,
             "queue_state": queue_state,
@@ -990,6 +1156,7 @@ def index(
             "queue_dir": queue_dir,
             "queue_view": queue_view,
             "senders": senders,
+            "sender_by_id": {sender.id: sender for sender in senders},
             "active_templates": active_templates,
             "company_by_id": company_by_id,
             "contact_by_id": contact_by_id,
@@ -1060,7 +1227,12 @@ def senders_page(request: Request, message: str = "", session: Session = Depends
 
 @app.get("/send-records")
 def send_records_page(request: Request, message: str = "", session: Session = Depends(get_session)):
-    send_records = session.exec(select(SendRecord).order_by(SendRecord.sent_at.desc()).limit(1000)).all()
+    send_records = session.exec(
+        select(SendRecord)
+        .options(defer(SendRecord.body_html), defer(SendRecord.body_text), defer(SendRecord.raw_json))
+        .order_by(SendRecord.sent_at.desc())
+        .limit(1000)
+    ).all()
     company_ids = {record.company_id for record in send_records}
     contact_ids = {record.contact_id for record in send_records}
     template_ids = {
@@ -1069,13 +1241,24 @@ def send_records_page(request: Request, message: str = "", session: Session = De
         for template_id in (record.template_id, record.signature_template_id)
         if template_id is not None
     }
-    companies = session.exec(select(Company).where(Company.id.in_(company_ids))).all() if company_ids else []
-    contacts = session.exec(select(Contact).where(Contact.id.in_(contact_ids))).all() if contact_ids else []
+    companies = session.exec(
+        select(Company).options(defer(Company.raw_json)).where(Company.id.in_(company_ids))
+    ).all() if company_ids else []
+    contacts = session.exec(
+        select(Contact).options(defer(Contact.raw_json)).where(Contact.id.in_(contact_ids))
+    ).all() if contact_ids else []
     email_templates = (
-        session.exec(select(EmailTemplate).where(EmailTemplate.id.in_(template_ids))).all()
+        session.exec(
+            select(EmailTemplate)
+            .options(defer(EmailTemplate.body_html), defer(EmailTemplate.body_text))
+            .where(EmailTemplate.id.in_(template_ids))
+        ).all()
         if template_ids
         else []
     )
+    total, failed = session.exec(
+        select(func.count(SendRecord.id), func.count(case((failed_activity_filter(), 1))))
+    ).one()
     return templates.TemplateResponse(
         "send_records.html",
         {
@@ -1084,7 +1267,8 @@ def send_records_page(request: Request, message: str = "", session: Session = De
             "app_version": APP_VERSION,
             "message": message,
             "send_records": send_records,
-            "send_record_count": session.exec(select(func.count(SendRecord.id))).one(),
+            "send_record_count": total,
+            "failed_record_count": failed,
             "company_by_id": {company.id: company for company in companies},
             "contact_by_id": {contact.id: contact for contact in contacts},
             "template_by_id": {template.id: template for template in email_templates},
@@ -1102,7 +1286,8 @@ def scan_bounces_now(session: Session = Depends(get_session)):
             "退信扫描完成："
             f"扫描 {result['scanned_messages']} 封，"
             f"识别退信 {result['detected_bounces']} 封，"
-            f"剔除邮箱 {result['suppressed_emails']} 个，"
+            f"本次抑制 {result['suppressed_emails']} 个，"
+            f"实际剔除邮箱 {result['emails_removed']} 个，"
             f"错误 {result['errors']} 个。日志：{bounce_log_path()}"
         ),
     )
@@ -1122,7 +1307,8 @@ def update_send_mode(dry_run_email: str = Form("true")):
         return _redirect("Invalid send mode.")
     if "DRY_RUN_EMAIL" in os.environ and get_settings().dry_run_email != (dry_run_email == "true"):
         return _redirect_to("/settings", "发送模式由启动环境变量固定，本次未切换。请修改启动配置后重启对应实例。")
-    _update_env_value("DRY_RUN_EMAIL", dry_run_email)
+    with QUEUE_PROCESSING_LOCK:
+        _update_env_value("DRY_RUN_EMAIL", dry_run_email)
     if get_settings().dry_run_email != (dry_run_email == "true"):
         return _redirect_to("/settings", "发送模式未生效，请检查启动配置。")
     mode = "演练模式" if dry_run_email == "true" else "真实发送模式"
@@ -1132,13 +1318,15 @@ def update_send_mode(dry_run_email: str = Form("true")):
 @app.get("/settings")
 def settings_page(request: Request, message: str = "", session: Session = Depends(get_session)):
     signature_config = get_signature_config(session)
-    signature_preview_context = signature_context(signature_config)
-    signature_preview_html = render_signature_html(signature_config, signature_preview_context, session=session)
+    signature_preview_html = ""
+    if signature_config.get("enabled", True):
+        signature_preview_html = render_signature_html(signature_config, signature_context(signature_config), session=session)
     return templates.TemplateResponse(
         "settings.html",
         {
             "request": request,
             "settings": get_settings(),
+            "desktop_mode": getattr(app.state, "desktop", False),
             "app_version": APP_VERSION,
             "message": message,
             "sender_usage": _sender_usage(session),
@@ -1217,7 +1405,21 @@ def update_signature_settings(
         }
     )
     save_signature_config(session, config)
-    return _redirect_to("/settings", "Signature settings saved. Queued drafts will use the latest signature when refreshed before sending.")
+    return _redirect_to("/settings", "签名设置已保存。已入队邮件保留原签名，如需更换，请先撤销排队并重新复核。")
+
+
+def _save_signature_version(
+    session: Session, body_html: str, body_text: str, name: str = DEFAULT_SIGNATURE_TEMPLATE_NAME,
+) -> str | None:
+    config = get_signature_config(session)
+    config["enabled"] = True
+    config["image_html"] = ""
+    try:
+        upsert_signature_template(session, body_html, body_text, name=name, config=config)
+    except TemplateError as exc:
+        return f"签名模板预览失败，请检查变量和语法后重试。{exc}"
+    save_signature_config(session, config)
+    return None
 
 
 @app.post("/settings/signature/import-docx")
@@ -1230,12 +1432,8 @@ async def import_signature_docx(file: UploadFile, session: Session = Depends(get
     except ValueError as exc:
         return _redirect_to("/settings", str(exc))
     body_html = _normalize_template_body(body_html)
-    config = get_signature_config(session)
-    config["enabled"] = True
-    config["image_html"] = ""
-    upsert_signature_template(session, body_html, _html_to_text(body_html))
-    save_signature_config(session, config)
-    return _redirect_to("/settings", "Signature DOCX imported into the shared template store. Review the signature block before sending.")
+    error = _save_signature_version(session, body_html, _editor_body_text(body_html))
+    return _redirect_to("/settings", error or "Signature DOCX imported into the shared template store. Review the signature block before sending.")
 
 
 @app.get("/linkedin-connections")
@@ -1308,7 +1506,10 @@ def crm_page(
     session: Session = Depends(get_session),
 ):
     library = _customer_library(library)
-    no_go_status = func.lower(func.coalesce(Company.status, "")).in_(NO_GO_STATUSES)
+    # Match is_no_go_company for status text pasted with spaces, tabs or line breaks.
+    status = func.coalesce(Company.status, "")
+    trimmed = func.trim(status, string.whitespace) if session.get_bind().dialect.name == "sqlite" else func.trim(status)
+    no_go_status = func.lower(trimmed).in_(NO_GO_STATUSES)
     active_filter = (
         (Company.is_blacklisted == False)
         & ~no_go_status
@@ -1399,23 +1600,25 @@ def create_crm_company(
 async def import_no_go_company_list(
     file: UploadFile | None = None,
     session: Session = Depends(get_session),
+    library: str = Form(""),
 ):
+    return_path = f"/crm?library={library}" if library in CUSTOMER_LIBRARIES else "/crm"
     if file is None or not file.filename:
-        return _redirect_to("/crm", "请选择 NO-GO 公司文件。")
+        return _redirect_to(return_path, "请选择 NO-GO 公司文件。")
     payload = await file.read()
     if len(payload) > 5 * 1024 * 1024:
-        return _redirect_to("/crm", "NO-GO 文件超过 5 MB，请缩小后重试。")
+        return _redirect_to(return_path, "NO-GO 文件超过 5 MB，请缩小后重试。")
     try:
         names = parse_no_go_company_file(payload, file.filename)
     except ValueError as exc:
-        return _redirect_to("/crm", str(exc))
+        return _redirect_to(return_path, str(exc))
     source_label = Path(file.filename).name
     try:
         result = import_no_go_companies(session, names, source_label)
     except ValueError as exc:
-        return _redirect_to("/crm", str(exc))
+        return _redirect_to(return_path, str(exc))
     return _redirect_to(
-        "/crm",
+        return_path,
         "NO-GO 公司导入完成："
         f"输入={result['input']}，新增={result['created']}，拉黑现有={result['updated']}，"
         f"已在名单={result['already_no_go']}，重复={result['duplicates']}。",
@@ -1470,11 +1673,12 @@ def compliance_page(request: Request, message: str = "", session: Session = Depe
 @app.post("/import")
 async def import_file(file: UploadFile, session: Session = Depends(get_session)):
     payload = await file.read()
+    protected_cc = PrepCC()
     try:
-        result = import_contacts(session, payload, file.filename or "customers.xlsx")
+        result = import_contacts(session, payload, file.filename or "customers.xlsx", protected_cc=protected_cc)
     except ValueError as exc:
-        return _redirect(str(exc))
-    prep_count = _set_draft_prep_contacts(session, result["contact_ids"])
+        return _redirect(f"{exc} Previous draft prep selections are unchanged.")
+    prep_count = _set_draft_prep_contacts(session, result["contact_ids"], protected_cc=protected_cc)
     return _redirect(
         f"BD Excel imported. source={result['source_label']}, sheets={result['valid_sheets']}, "
         f"rows_with_email={result['processed_rows']}, companies+{result['created_companies']}/~{result['updated_companies']}, "
@@ -1510,14 +1714,14 @@ async def import_bd_database_json(file: UploadFile, session: Session = Depends(g
 
 @app.post("/draft-prep/clear")
 def clear_draft_prep(session: Session = Depends(get_session)):
-    session.exec(delete(DraftPrepItem))
+    discard_prep(session)
     session.commit()
     return _redirect("Draft prep list cleared.")
 
 
 @app.post("/draft-prep/{contact_id}/remove")
 def remove_draft_prep_contact(contact_id: int, session: Session = Depends(get_session)):
-    session.exec(delete(DraftPrepItem).where(DraftPrepItem.contact_id == contact_id))
+    discard_prep(session, [contact_id])
     session.commit()
     return _redirect("Removed from draft prep list. CRM record was kept.")
 
@@ -1531,17 +1735,57 @@ def add_draft_prep_from_crm(
     if not contact_ids:
         return _redirect("Please select at least one CRM contact.")
     selected_libraries = _customer_libraries_for_contacts(session, contact_ids)
-    existing_libraries = _customer_libraries_for_contacts(
-        session,
-        [item.contact_id for item in session.exec(select(DraftPrepItem)).all()],
-    )
+    existing_libraries = {
+        _customer_library(library) for library in session.exec(
+            select(Company.customer_library).select_from(DraftPrepItem)
+            .join(Contact, DraftPrepItem.contact_id == Contact.id)
+            .join(Company, Contact.company_id == Company.id)
+            .distinct()
+        )
+    }
     requested_library = crm_library if crm_library in CUSTOMER_LIBRARIES else "all"
     if len(selected_libraries) != 1 or (requested_library != "all" and selected_libraries != {requested_library}):
         return _redirect("CRM selection must contain contacts from exactly one customer library.")
     if existing_libraries and existing_libraries != selected_libraries:
         return _redirect("Draft prep already contains another customer library. Clear or finish it before switching campaigns.")
     added = _add_draft_prep_contacts(session, contact_ids)
+    skipped = len(set(contact_ids)) - added
+    if skipped:
+        return _redirect(f"已加入准备区 {added} 位 CRM 联系人，跳过 {skipped} 位（已在准备区或不再符合条件）。")
     return _redirect(f"Added {added} CRM contact(s) to draft prep.")
+
+
+def _would_remove_bounced_email(session: Session, normalized_email: str) -> bool:
+    # Match cleanup_bounced_contacts before changing the CRM or preparation list.
+    bounced = select(BounceRecord.id).where(
+        func.lower(func.trim(BounceRecord.recipient_email)) == normalized_email
+    ).exists()
+    return session.exec(select(Suppression.id).where(
+        func.lower(Suppression.email) == normalized_email,
+        Suppression.expires_at.is_(None),
+        bounced,
+    ).limit(1)).first() is not None
+
+
+def _manual_email_owners(session: Session, email: str) -> list[int]:
+    # Older CRM files can differ in case, whitespace or Unicode composition.
+    # Two matches already establish ambiguity. Only stream the identity columns.
+    key = email_match_key(email)
+    local = key.partition("@")[0]
+    owners = []
+    rows = session.exec(select(Contact.id, Contact.email).execution_options(yield_per=512))
+    try:
+        for contact_id, stored in rows:
+            # IDN validation cannot change the NFC-normalized, lowercase local part.
+            if email_local_key(stored) != local:
+                continue
+            if email_match_key(stored) == key:
+                owners.append(contact_id)
+                if len(owners) == 2:
+                    break
+    finally:
+        rows.close()
+    return owners
 
 
 @app.post("/draft-prep/add")
@@ -1561,10 +1805,20 @@ def add_draft_prep_contact(
     normalized_email = email_check.normalized_email or email.strip().lower()
     if not company_name or not full_name or email_check.is_blocking:
         return _redirect("Company, contact name and valid email are required.")
+    if _would_remove_bounced_email(session, normalized_email):
+        return _redirect(BOUNCED_EMAIL_NOTICE)
 
-    contact = session.exec(select(Contact).where(Contact.email == normalized_email)).first()
+    owners = _manual_email_owners(session, normalized_email)
+    if len(owners) > 1:
+        return _redirect("该邮箱对应多名 CRM 联系人，请先核对。未加入准备区。")
+    contact = session.get(Contact, owners[0]) if owners else None
+    if contact is not None and contact.status != "active":
+        return _redirect("该邮箱的联系人已停用，未加入准备区。")
     if contact is None:
-        company_record = session.exec(select(Company).where(Company.name == company_name)).first()
+        matches = session.exec(select(Company).where(Company.name == company_name).limit(2)).all()
+        if len(matches) > 1:
+            return _redirect("CRM 中有多家同名公司，未加入准备区。请先核对公司名称。")
+        company_record = matches[0] if matches else None
         if company_record is None:
             company_record = Company(
                 name=company_name,
@@ -1585,7 +1839,7 @@ def add_draft_prep_contact(
             first_name=full_name.split(" ")[0],
             position=position.strip() or None,
             email=normalized_email,
-            is_primary=session.exec(select(Contact).where(Contact.company_id == company_record.id)).first() is None,
+            is_primary=session.exec(select(Contact.id).where(Contact.company_id == company_record.id).limit(1)).first() is None,
             status="active",
         )
         company_record.updated_at = utc_now()
@@ -1623,43 +1877,60 @@ def update_draft_prep_contact(
         normalized_email = email_check.normalized_email or email.strip().lower()
         if email_check.is_blocking:
             return _redirect("Please enter a valid email before saving.")
-        if normalized_email.casefold() != (contact.email or "").strip().casefold():
+        email_to_save = normalized_email
+        if normalized_email != contact.email:
             protected_draft = session.exec(select(EmailDraft.id).where(
                 EmailDraft.contact_id == contact.id,
                 EmailDraft.status.in_(("queued", "sending", "send_unknown")),
             ).limit(1)).first()
             if protected_draft is not None:
-                return _redirect("Contact has queued or unresolved delivery. Cancel queued drafts and verify in-flight delivery before changing this email.")
-        existing = session.exec(select(Contact).where(Contact.email == normalized_email, Contact.id != contact_id)).first()
-        if existing:
+                if email_match_key(normalized_email) != email_match_key(contact.email):
+                    return _redirect("Contact has queued or unresolved delivery. Cancel queued drafts and verify in-flight delivery before changing this email.")
+                # The queue snapshot stores the original spelling of the recipient.
+                email_to_save = contact.email
+        if _would_remove_bounced_email(session, normalized_email):
+            return _redirect(BOUNCED_EMAIL_NOTICE)
+        if any(owner != contact_id for owner in _manual_email_owners(session, normalized_email)):
             return _redirect("Another CRM contact already uses this email.")
         company_name = company.strip()
         previous_company = session.get(Company, contact.company_id)
-        if previous_company and previous_company.name != company_name:
+        same_company = previous_company is not None and (previous_company.name or "").strip() == company_name
+        if previous_company and not same_company:
             has_history = session.exec(select(EmailDraft.id).where(EmailDraft.contact_id == contact.id).limit(1)).first() is not None
             has_history = has_history or session.exec(select(SendRecord.id).where(SendRecord.contact_id == contact.id).limit(1)).first() is not None
             if has_history:
                 return _redirect("Contact has draft/send history; resolve company reassignment separately.")
         if not company_name or not full_name.strip():
             return _redirect("Company and contact name are required.")
-        company_record = session.exec(select(Company).where(Company.name == company_name)).first()
+        # The edit form carries a name, but different libraries can share it.
+        if same_company:
+            company_record = previous_company
+        else:
+            matches = session.exec(select(Company).where(Company.name == company_name).limit(2)).all()
+            if len(matches) > 1:
+                return _redirect("CRM 中有多家同名公司，本次修改未保存。请先核对公司名称。")
+            company_record = matches[0] if matches else None
         if company_record is None:
             company_record = Company(name=company_name)
             session.add(company_record)
-            session.commit()
-            session.refresh(company_record)
+            session.flush()
         company_record.country = country.strip() or company_record.country
         company_record.region = region.strip() or company_record.region
         company_record.priority = priority.strip() or company_record.priority
         company_record.updated_at = utc_now()
-        contact.company_id = company_record.id
-        contact.full_name = full_name.strip()
-        contact.first_name = contact.full_name.split(" ")[0]
-        contact.position = position.strip() or None
-        contact.email = normalized_email
-        contact.updated_at = utc_now()
-        session.add(company_record)
-        session.add(contact)
+        # The scan commits "bounced" before cleanup. Check both states in the
+        # write itself, without excluding legacy rows with a NULL status.
+        name = full_name.strip()
+        changed = session.exec(update(Contact).where(
+            Contact.id == contact_id,
+            func.coalesce(Contact.status, "").not_in(("bounced", "bounced_email_removed")),
+        ).values(
+            company_id=company_record.id, full_name=name, first_name=name.split(" ")[0],
+            position=position.strip() or None, email=email_to_save, updated_at=utc_now(),
+        ))
+        if changed.rowcount != 1:
+            session.rollback()
+            return _redirect("原邮箱已因退信停用。请通过「手动添加客户」录入新邮箱。")
         _sync_primary_email_route(session, contact)
         session.commit()
     return _redirect("Draft prep customer updated.")
@@ -1767,7 +2038,7 @@ def create_template(
     session: Session = Depends(get_session),
 ):
     body_html = _normalize_template_body(body_html)
-    body_text = body_text or _html_to_text(body_html)
+    body_text = body_text or _editor_body_text(body_html)
     try:
         _create_mail_template_version(
             session,
@@ -1798,13 +2069,9 @@ def save_signature_template(
     body_html = _normalize_template_body(body_html)
     if not body_html:
         return _redirect_to("/templates", "Signature body is empty.")
-    body_text = body_text or _html_to_text(body_html)
-    config = get_signature_config(session)
-    config["enabled"] = True
-    config["image_html"] = ""
-    upsert_signature_template(session, body_html, body_text, name=name)
-    save_signature_config(session, config)
-    return _redirect_to("/templates", "Signature template saved.")
+    body_text = body_text or _editor_body_text(body_html)
+    error = _save_signature_version(session, body_html, body_text, name)
+    return _redirect_to("/templates", error or "Signature template saved.")
 
 
 @app.post("/templates/signature/import-docx")
@@ -1821,13 +2088,21 @@ async def import_signature_template_file(
     except ValueError as exc:
         return _redirect_to("/templates", str(exc))
     body_html = _normalize_template_body(body_html)
-    body_text = _html_to_text(body_html)
-    config = get_signature_config(session)
-    config["enabled"] = True
-    config["image_html"] = ""
-    upsert_signature_template(session, body_html, body_text, name=name)
-    save_signature_config(session, config)
-    return _redirect_to("/templates", "Signature DOCX imported into the shared template store.")
+    body_text = _editor_body_text(body_html)
+    error = _save_signature_version(session, body_html, body_text, name)
+    return _redirect_to("/templates", error or "Signature DOCX imported into the shared template store.")
+
+
+def _editable_mail_template(session: Session, template_id: int, source_created_at: str | None) -> EmailTemplate | None:
+    template = session.get(EmailTemplate, template_id, populate_existing=True)
+    if template is None or not template.is_active or is_signature_template(template):
+        return None
+    # An unused template may be deleted and its numeric ID reused while a form is open.
+    if source_created_at is not None:
+        created_at = template.created_at.isoformat() if template.created_at else "unknown"
+        if source_created_at != created_at:
+            return None
+    return template
 
 
 @app.post("/templates/{template_id}/settings")
@@ -1845,12 +2120,13 @@ def update_template(
     product_tags: str = Form("通用"),
     is_active: bool = Form(False),
     session: Session = Depends(get_session),
+    source_created_at: Annotated[str | None, Form()] = None,
 ):
-    template = session.get(EmailTemplate, template_id)
+    template = _editable_mail_template(session, template_id, source_created_at)
     if template is None:
-        return _redirect_to("/templates", "Template not found.")
+        return _redirect_to("/templates", "Template changed or unavailable. Refresh the template list and try again.")
     body_html = _normalize_template_body(body_html)
-    body_text = body_text or _html_to_text(body_html)
+    body_text = body_text or _editor_body_text(body_html)
     try:
         new_template = _create_mail_template_version(
             session,
@@ -1877,10 +2153,14 @@ def update_template(
 
 
 @app.post("/templates/{template_id}/delete")
-def delete_template(template_id: int, session: Session = Depends(get_session)):
-    template = session.get(EmailTemplate, template_id)
+def delete_template(
+    template_id: int,
+    session: Session = Depends(get_session),
+    source_created_at: Annotated[str | None, Form()] = None,
+):
+    template = _editable_mail_template(session, template_id, source_created_at)
     if template is None:
-        return _redirect_to("/templates", "Template not found.")
+        return _redirect_to("/templates", "Template changed or unavailable. Refresh the template list and try again.")
 
     draft_count = session.exec(select(func.count(EmailDraft.id)).where(EmailDraft.template_id == template_id)).one()
     send_count = session.exec(
@@ -1890,15 +2170,25 @@ def delete_template(template_id: int, session: Session = Depends(get_session)):
         )
     ).one()
     rule_count = session.exec(select(func.count(FollowUpRule.id)).where(FollowUpRule.template_id == template_id)).one()
-    if draft_count or send_count or rule_count:
+    # Keep the saved cadence's template ID reserved even before its first draft.
+    if get_followup_cadence(session).template_id == template_id:
+        rule_count += 1
+    policy_count = session.exec(
+        select(func.count(TemplateRotationPolicy.id)).where(TemplateRotationPolicy.template_id == template_id)
+    ).one()
+    handoff_count = session.exec(
+        select(func.count(QueueHandoffRun.id)).where(QueueHandoffRun.template_id == template_id)
+    ).one()
+    if draft_count or send_count or rule_count or policy_count or handoff_count:
         template.is_active = False
         template.updated_at = utc_now()
         session.add(template)
         session.commit()
         return _redirect_to(
             "/templates",
-            f"Template is used by {draft_count} draft(s), {send_count} send record(s), and "
-            f"{rule_count} follow-up rule(s), so it was deactivated instead of deleted.",
+            f"Template is used by {draft_count} draft(s), {send_count} send record(s), "
+            f"{rule_count} follow-up rule(s), {policy_count} rotation policy record(s), and "
+            f"{handoff_count} queue handoff(s), so it was deactivated instead of deleted.",
         )
 
     template_name = template.name
@@ -1926,8 +2216,9 @@ async def import_template_file(
         return _redirect_to("/templates", "Template file must be UTF-8 encoded.")
     if not body_html.strip():
         return _redirect_to("/templates", "Template file is empty.")
-    body_html = _normalize_template_body(body_html)
-    body_text = body_text or _html_to_text(body_html)
+    text_file = (file.filename or "").lower().endswith((".txt", ".md", ".markdown"))
+    body_html = _normalize_template_body(body_html, text_file=text_file)
+    body_text = body_text or _editor_body_text(body_html)
     try:
         _create_mail_template_version(
             session,
@@ -2011,34 +2302,26 @@ def create_sender(
     session: Session = Depends(get_session),
 ):
     try:
-        parsed_window_start, parsed_window_end = _parse_sender_window(window_start, window_end)
-        parsed_send_timezone = validate_sender_timezone(send_timezone)
-        parsed_send_windows = parse_sender_windows_text(
-            send_windows,
-            fallback_start=parsed_window_start,
-            fallback_end=parsed_window_end,
-        )
+        start, end, zone, windows = _parse_sender_schedule(window_start, window_end, send_timezone, send_windows)
         delay_min, delay_max = _parse_delay_settings(
-            interval_mode,
-            random_delay_min_seconds,
-            random_delay_max_seconds,
-            fixed_delay_seconds,
+            interval_mode, random_delay_min_seconds, random_delay_max_seconds, fixed_delay_seconds,
         )
     except ValueError as exc:
         return _redirect_to("/settings", str(exc))
+    address = email.strip().lower()
     sender = SenderAccount(
         name=name,
-        email=email.strip().lower(),
+        email=address,
         smtp_host=smtp_host,
         smtp_port=smtp_port,
-        smtp_username=smtp_username or email.strip().lower(),
+        smtp_username=smtp_username or address,
         password_env=password_env or None,
         smtp_password_encrypted=encrypt_secret(smtp_password) if smtp_password else None,
         daily_limit=daily_limit,
-        window_start=parsed_window_start,
-        window_end=parsed_window_end,
-        send_timezone=parsed_send_timezone,
-        send_windows_json=parsed_send_windows,
+        window_start=start,
+        window_end=end,
+        send_timezone=zone,
+        send_windows_json=windows,
         random_delay_min_seconds=delay_min,
         random_delay_max_seconds=delay_max,
         enable_open_tracking=enable_open_tracking,
@@ -2131,35 +2414,32 @@ def update_sender_settings(
     if daily_limit < 1:
         return _redirect_to("/settings", "Daily max must be at least 1.")
     try:
-        parsed_window_start, parsed_window_end = _parse_sender_window(window_start, window_end)
-        parsed_send_timezone = validate_sender_timezone(send_timezone if isinstance(send_timezone, str) else sender.send_timezone or get_settings().app_timezone)
-        parsed_send_windows = parse_sender_windows_text(
+        # 旧客户端可能不传多时段和时区。缺少字段时保留当前设置，显式留空则按表单解析。
+        start, end, zone, windows = _parse_sender_schedule(
+            window_start, window_end,
+            send_timezone if isinstance(send_timezone, str) else sender.send_timezone or get_settings().app_timezone,
             send_windows if isinstance(send_windows, str) else format_sender_windows(sender),
-            fallback_start=parsed_window_start,
-            fallback_end=parsed_window_end,
         )
         delay_min, delay_max = _parse_delay_settings(
-            interval_mode,
-            random_delay_min_seconds,
-            random_delay_max_seconds,
-            fixed_delay_seconds,
+            interval_mode, random_delay_min_seconds, random_delay_max_seconds, fixed_delay_seconds,
         )
     except ValueError as exc:
         return _redirect_to("/settings", str(exc))
 
+    address = email.strip().lower()
     sender.name = name
-    sender.email = email.strip().lower()
+    sender.email = address
     sender.smtp_host = smtp_host
     sender.smtp_port = smtp_port
-    sender.smtp_username = smtp_username or email.strip().lower()
+    sender.smtp_username = smtp_username or address
     if smtp_password:
         sender.smtp_password_encrypted = encrypt_secret(smtp_password)
     sender.password_env = password_env or None
     sender.daily_limit = daily_limit
-    sender.window_start = parsed_window_start
-    sender.window_end = parsed_window_end
-    sender.send_timezone = parsed_send_timezone
-    sender.send_windows_json = parsed_send_windows
+    sender.window_start = start
+    sender.window_end = end
+    sender.send_timezone = zone
+    sender.send_windows_json = windows
     sender.random_delay_min_seconds = delay_min
     sender.random_delay_max_seconds = delay_max
     sender.enable_open_tracking = enable_open_tracking
@@ -2170,12 +2450,12 @@ def update_sender_settings(
     rescheduled = _reschedule_sender_queue(session, sender)
     session.commit()
     session.refresh(sender)
-    if sender.send_timezone != parsed_send_timezone or format_sender_windows(sender) != format_sender_windows(
+    if sender.send_timezone != zone or format_sender_windows(sender) != format_sender_windows(
         SenderAccount(
             name="verification",
             email="verification@example.com",
             smtp_host="localhost",
-            send_windows_json=parsed_send_windows,
+            send_windows_json=windows,
         )
     ):
         return _redirect_to("/settings", "Sender settings saved, but send-window verification failed. Please retry after restarting the app.")
@@ -2203,7 +2483,7 @@ def generate_drafts(
     stats = {"processed": 0, "created": 0, "updated": 0, "auto_approved": 0, "exceptions": 0, "skipped": 0}
     for index in range(0, len(contact_ids), DRAFT_GENERATE_BATCH_SIZE):
         batch = contact_ids[index : index + DRAFT_GENERATE_BATCH_SIZE]
-        _merge_generate_stats(stats, _generate_drafts_for_contacts(session, template, batch))
+        _merge_generate_stats(stats, _generate_drafts_for_contacts(session, template, batch, from_prep=True))
     return _redirect(
         f"Generated/updated {stats['created'] + stats['updated']} draft(s) in batches. "
         f"Auto-approved {stats['auto_approved']}, exceptions {stats['exceptions']}, skipped {stats['skipped']}."
@@ -2224,7 +2504,7 @@ def generate_drafts_batch(
     if not contact_ids:
         return {"ok": False, "message": "Please select at least one contact before generating drafts."}
     batch = contact_ids[:DRAFT_GENERATE_BATCH_SIZE]
-    stats = _generate_drafts_for_contacts(session, template, batch)
+    stats = _generate_drafts_for_contacts(session, template, batch, from_prep=True)
     return {
         "ok": True,
         "batch_size": DRAFT_GENERATE_BATCH_SIZE,
@@ -2246,13 +2526,7 @@ def approve(draft_id: int, session: Session = Depends(get_session)):
 def bulk_approve_drafts(draft_ids: list[int] = Form(default=[]), session: Session = Depends(get_session)):
     if not draft_ids:
         return _redirect("Please select at least one audit exception.")
-    approved = 0
-    for draft_id in draft_ids:
-        try:
-            approve_draft(session, draft_id)
-            approved += 1
-        except ValueError:
-            continue
+    approved = approve_drafts(session, draft_ids)
     return _redirect(f"Marked {approved} exception draft(s) as sendable.")
 
 
@@ -2261,13 +2535,14 @@ def bulk_delete_drafts(draft_ids: list[int] = Form(default=[]), session: Session
     if not draft_ids:
         return _redirect("Please select at least one draft to delete.")
     deleted = 0
-    for draft_id in draft_ids:
-        draft = session.get(EmailDraft, draft_id)
-        if draft is None or draft.status in {"queued", "sent", "sending", "send_unknown"}:
-            continue
-        session.delete(draft)
-        deleted += 1
-    session.commit()
+    with QUEUE_PROCESSING_LOCK:
+        for draft_id in dict.fromkeys(draft_ids):
+            draft = session.get(EmailDraft, draft_id, populate_existing=True)
+            if draft is None or draft.status in {"queued", "sent", "sending", "send_unknown"}:
+                continue
+            session.delete(draft)
+            deleted += 1
+        session.commit()
     return _redirect(f"Deleted {deleted} draft(s).")
 
 
@@ -2277,19 +2552,19 @@ def update_draft_attachments(
     attachment_paths: str = Form(""),
     session: Session = Depends(get_session),
 ):
-    draft = session.get(EmailDraft, draft_id)
-    if draft is None or draft.status in {"sent", "simulated", "sending", "send_unknown"}:
-        return _redirect("Draft not found or already sent.")
+    with QUEUE_PROCESSING_LOCK:
+        return _update_attachments_locked(session, draft_id, attachment_paths)
+
+
+def _update_attachments_locked(session: Session, draft_id: int, attachment_paths: str):
+    draft = session.get(EmailDraft, draft_id, populate_existing=True)
+    if draft is None or draft.status not in {"approved", "pending_review"}:
+        return _redirect("Attachments can only be edited before queueing.")
     draft.attachment_paths = serialize_attachment_paths(attachment_paths)
     issues = audit_draft(session, draft)
-    if issues:
-        draft.status = "pending_review"
-        draft.error_message = "; ".join(issues)
-        draft.approved_at = None
-    elif draft.status == "pending_review":
-        draft.status = "approved"
-        draft.error_message = None
-        draft.approved_at = utc_now()
+    draft.status = "pending_review"
+    draft.error_message = "; ".join(issues) or "Attachments updated. Review and approve before queueing."
+    draft.approved_at = None
     draft.updated_at = utc_now()
     session.add(draft)
     session.add(
@@ -2328,6 +2603,14 @@ def start_send_batch(
     force_recent_send: bool = Form(False),
     session: Session = Depends(get_session),
 ):
+    with QUEUE_PROCESSING_LOCK:
+        return _start_send_batch_locked(
+            session, sender_id, sender_ids, send_template_id, send_mode, draft_ids, force_recent_send,
+        )
+
+
+def _start_send_batch_locked(session: Session, sender_id: int | None, sender_ids: list[int],
+                             send_template_id: str, send_mode: str, draft_ids: list[int], force_recent_send: bool):
     # Direct Python callers see FastAPI's Form default object; HTTP callers
     # receive a real bool. Only an explicit True is an override.
     force_recent_send = force_recent_send is True
@@ -2348,7 +2631,16 @@ def start_send_batch(
     if send_mode == "single":
         senders = senders[:1]
     local_exclusions: list[str] = []
-    selected_drafts = [session.get(EmailDraft, draft_id) for draft_id in draft_ids]
+    draft_ids = list(dict.fromkeys(draft_ids))
+    # The roster only needs identifiers and status. Keep the user's order
+    # for domain deduplication and sender rotation. Intake rereads each payload.
+    roster = session.exec(
+        select(EmailDraft).where(EmailDraft.id.in_(draft_ids))
+        .options(load_only(EmailDraft.id, EmailDraft.contact_id, EmailDraft.company_id, EmailDraft.status))
+        .execution_options(populate_existing=True)
+    ).all()
+    by_id = {draft.id: draft for draft in roster}
+    selected_drafts = [by_id.get(draft_id) for draft_id in draft_ids]
     missing_draft_ids = [draft_id for draft_id, draft in zip(draft_ids, selected_drafts) if draft is None]
     if missing_draft_ids:
         local_exclusions.extend(f"Draft #{draft_id}: missing before handoff" for draft_id in missing_draft_ids)
@@ -2366,7 +2658,7 @@ def start_send_batch(
         if is_signature_template(send_template):
             return _redirect("Signature templates cannot be used as send templates.")
     try:
-        handoff = create_queue_handoff(
+        handoff = create_queue_handoff_locked(
             session,
             [draft.id for draft in selected_drafts],
             [sender.id for sender in senders],
@@ -2389,7 +2681,7 @@ def start_send_batch(
 def cancel_queue_items(draft_ids: list[int] = Form(default=[]), session: Session = Depends(get_session)):
     if not draft_ids:
         return _redirect("Please select at least one queued draft to cancel.")
-    cancelled = 0
+    cancelled_ids = set()
     skipped = 0
     with QUEUE_PROCESSING_LOCK:
         for draft_id in dict.fromkeys(draft_ids):
@@ -2400,12 +2692,14 @@ def cancel_queue_items(draft_ids: list[int] = Form(default=[]), session: Session
                 continue
             try:
                 cancel_queued_draft(session, draft)
-                cancelled += 1
+                cancelled_ids.add(draft_id)
             except ValueError:
                 skipped += 1
+        if cancelled_ids:
+            exclude_cancelled_handoff_drafts(session, cancelled_ids)
         session.commit()
     sync_power_awake(session)
-    return _redirect(f"Cancelled queued draft(s): {cancelled}. Skipped: {skipped}.")
+    return _redirect(f"Cancelled queued draft(s): {len(cancelled_ids)}. Skipped: {skipped}.")
 
 
 @app.post("/queue/cancel-all")
@@ -2415,7 +2709,8 @@ def cancel_all_queue(session: Session = Depends(get_session)):
                               .execution_options(populate_existing=True)).all()
         for draft in drafts:
             cancel_queued_draft(session, draft)
-        handoffs = session.exec(select(QueueHandoffRun).where(QueueHandoffRun.status.in_(("pending", "running")))).all()
+        handoffs = session.exec(select(QueueHandoffRun).where(QueueHandoffRun.status.in_(("pending", "running")))
+                                .execution_options(populate_existing=True)).all()
         for handoff in handoffs:
             handoff.status = "cancelled"
             handoff.updated_at = utc_now()
@@ -2427,10 +2722,10 @@ def cancel_all_queue(session: Session = Depends(get_session)):
 
 @app.post("/queue/pause")
 def pause_queue(session: Session = Depends(get_session)):
-    queue_state = reconcile_queue_state(session)
-    if not queue_state["has_queue"]:
-        return _redirect("当前没有待发送队列。")
     with QUEUE_PROCESSING_LOCK:
+        # The last delivery may have finished while this request waited.
+        if not reconcile_queue_state(session)["has_queue"]:
+            return _redirect("当前没有待发送队列。")
         set_app_setting(session, "queue_paused", "true")
     sync_power_awake(session)
     return _redirect("发送队列已暂停。")
@@ -2438,12 +2733,20 @@ def pause_queue(session: Session = Depends(get_session)):
 
 @app.post("/queue/resume")
 def resume_queue(session: Session = Depends(get_session)):
+    # Start the write transaction before inspecting the queue so a delayed
+    # resume cannot overwrite a pause committed after that inspection.
+    session.exec(update(AppSetting).where(
+        AppSetting.key == "queue_paused", func.lower(AppSetting.value) == "true"
+    ).values(value="false", updated_at=utc_now()))
     queue_state = reconcile_queue_state(session)
     if not queue_state["has_queue"]:
+        session.rollback()
         return _redirect("当前没有待发送队列，已回到开始发送。")
-    set_app_setting(session, "queue_paused", "false")
+    session.commit()
     result = process_due_queue(session, limit=1)
     sync_power_awake(session)
+    if result.get("paused"):
+        return _redirect("发送队列已暂停，点击继续发送后再处理。")
     return _redirect(
         f"发送队列已继续。立即处理：sent={result['sent']}, failed={result['failed']}, skipped={result['skipped']}。"
     )
@@ -2538,7 +2841,7 @@ def create_followup_rule(
 @app.post("/followup-cadence")
 def update_followup_cadence(
     enabled: bool = Form(False),
-    template_id: int | None = Form(None),
+    template_id: int | Literal[""] | None = Form(None),
     priorities: str = Form("A,B,C"),
     session: Session = Depends(get_session),
 ):
@@ -2546,7 +2849,7 @@ def update_followup_cadence(
         cadence = save_followup_cadence(
             session,
             enabled=enabled,
-            template_id=template_id,
+            template_id=None if template_id == "" else template_id,
             priorities=priorities,
         )
     except ValueError as exc:

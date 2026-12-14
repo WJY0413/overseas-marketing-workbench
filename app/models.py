@@ -215,6 +215,7 @@ class QueueHandoffRun(SQLModel, table=True):
     sender_ids_json: str = Field(default="[]", sa_column=Column(Text, nullable=False))
     template_id: int | None = Field(default=None, foreign_key="email_templates.template_id", index=True)
     send_mode: str = Field(default="single")
+    approval_snapshot: str | None = Field(default=None, sa_column=Column(Text))
     allow_recent_duplicate: bool = False
     batch_size: int = 50
     cursor: int = 0

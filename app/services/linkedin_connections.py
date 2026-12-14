@@ -293,9 +293,9 @@ def _library_page(path: Path, *, query: str, page: int, page_size: int, confirme
         filters.append("status IN ('connection_attempted','invitation_sent','connected','message_sent')")
     needle = query.strip().lower()
     if needle:
-        search_fields = "name || ' ' || position || ' ' || company"
+        search_fields = "name || ' ' || position || ' ' || company || ' ' || source"
         if not confirmed_only:
-            search_fields += " || ' ' || source || ' ' || coalesce(nullif(status,''),'待建联')"
+            search_fields += " || ' ' || coalesce(nullif(status,''),'待建联')"
         filters.append(f"instr(text_lower({search_fields}), ?) > 0")
         params.append(needle)
     where = " WHERE " + " AND ".join(filters) if filters else ""

@@ -1,5 +1,8 @@
 import ctypes
+import os
 import platform
+import subprocess
+from threading import Lock
 from typing import TypedDict
 
 from sqlalchemy import func
@@ -24,13 +27,29 @@ class PowerAwakeState(TypedDict):
 _last_active = False
 
 
+_mac_lock = Lock()
+_caffeinate: subprocess.Popen | None = None
+
+
 def _set_thread_execution_state(flags: int) -> bool:
-    result = ctypes.windll.kernel32.SetThreadExecutionState(flags)
-    return result != 0
+    if platform.system() == "Windows":
+        return ctypes.windll.kernel32.SetThreadExecutionState(flags) != 0
+    # 调度器每秒同步一次。Mac 仅在队列活跃期间保留一个系统防休眠进程。
+    global _caffeinate
+    with _mac_lock:
+        running = _caffeinate is not None and _caffeinate.poll() is None
+        if flags & ES_SYSTEM_REQUIRED:
+            if not running:
+                _caffeinate = subprocess.Popen(["/usr/bin/caffeinate", "-i", "-w", str(os.getpid())])
+        elif running:
+            _caffeinate.terminate()
+            _caffeinate.wait(timeout=3)
+            _caffeinate = None
+    return True
 
 
 def _is_supported() -> bool:
-    return platform.system().lower() == "windows"
+    return platform.system() in {"Windows", "Darwin"}
 
 
 def keep_system_awake() -> PowerAwakeState:

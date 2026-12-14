@@ -54,6 +54,6 @@ def start_scheduler() -> None:
     scheduler.start()
 
 
-def stop_scheduler() -> None:
+def stop_scheduler(*, wait: bool = False) -> None:
     if scheduler.running:
-        scheduler.shutdown(wait=False)
+        scheduler.shutdown(wait=wait)

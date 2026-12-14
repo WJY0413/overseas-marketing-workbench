@@ -12,13 +12,25 @@ import re
 import sqlite3
 import time
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
-EMAIL_RE = re.compile(r"[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}", re.I)
+# Accept apostrophes and ampersands inside the local part, keeping outer quotes
+# and labels separate. Guard against partial domains and chained @ signs.
+EMAIL_RE = re.compile(
+    r"(?<![A-Z0-9._%+@-])[A-Z0-9._%+-]+(?:['&]+[A-Z0-9._%+-]+)*"
+    r"@[A-Z0-9.-]+\.[A-Z]{2,}(?![A-Z0-9_@-]|\.[A-Z0-9-])",
+    re.I,
+)
+# A match after an accented letter, combining mark, or internal separator
+# can be the suffix of an unsupported local part.
+PARTIAL_LOCAL_PREFIX = re.compile(
+    r"(?<=[\u00c0-\u024f\u0300-\u036f])|(?<=[A-Z0-9._%+\u00c0-\u024f\u0300-\u036f-][’'&!])",
+    re.I,
+)
 PUBLIC_RE = re.compile(
     r"(^|[._+-])(admin|accounts?|after[.-]?sales|business|commercial|contact|customer|"
     r"enquiries|enquiry|hello|info|mail|marketing|office|orders?|parts?|reception|"
@@ -53,7 +65,7 @@ RATING_ORDER = {"A+": 0, "A": 1, "A-": 2, "B+": 3, "B": 4, "B-": 5, "C": 6}
 def connect_ro(path: Path) -> sqlite3.Connection:
     if not path.is_file():
         raise FileNotFoundError(path)
-    con = sqlite3.connect(f"file:{path.resolve().as_posix()}?mode=ro", uri=True)
+    con = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA query_only=ON")
     return con
@@ -63,6 +75,10 @@ def table_exists(con: sqlite3.Connection, name: str) -> bool:
     return con.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)
     ).fetchone() is not None
+
+
+def has_column(con: sqlite3.Connection, table: str, name: str) -> bool:
+    return any(r[1].casefold() == name for r in con.execute(f"PRAGMA table_info({table})"))
 
 
 def norm(value: object) -> str:
@@ -82,8 +98,12 @@ def norm_domain(value: object) -> str:
     return host[4:] if host.startswith("www.") else host
 
 
+def matched_email(match: re.Match[str]) -> str:
+    return match.group(0).lower().strip(".,;:")
+
+
 def extract_emails(value: object) -> set[str]:
-    return {m.group(0).lower().strip(".,;:") for m in EMAIL_RE.finditer(str(value or ""))}
+    return {matched_email(m) for m in EMAIL_RE.finditer(str(value or ""))}
 
 
 def valid_outreach_email(email: str) -> bool:
@@ -91,7 +111,7 @@ def valid_outreach_email(email: str) -> bool:
     return bool(domain and not EXCLUDED_LOCAL_RE.search(local) and not domain.endswith(".invalid"))
 
 
-def parse_dt(value: object, assume_tz: timezone = timezone.utc) -> datetime | None:
+def parse_dt(value: object, assume_tz: tzinfo = timezone.utc) -> datetime | None:
     text = str(value or "").strip().replace("Z", "+00:00")
     if not text:
         return None
@@ -202,6 +222,14 @@ def resolve_timezone(name: str, reference_utc: datetime | None = None):
         raise
 
 
+def utc_day_boundary(midnight: datetime, zone_name: str) -> str:
+    # London's fallback changes at 01:00 UTC, so 00:00 UTC selects the offset
+    # for this local midnight. A repeated midnight starts at its first occurrence.
+    zone = resolve_timezone(zone_name, midnight.replace(tzinfo=timezone.utc))
+    utc = midnight.replace(tzinfo=zone, fold=0).astimezone(timezone.utc)
+    return utc.replace(tzinfo=None).isoformat(sep=" ")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bd-db", type=Path, required=True)
@@ -251,8 +279,13 @@ def main() -> int:
                 rank = int(float(str(r["priority_contact_rank"]))) if str(r["priority_contact_rank"] or "").strip() else None
             except ValueError:
                 rank = None
-            for email in extract_emails(r["contact_route"]) - excluded:
-                if not valid_outreach_email(email):
+            for match in EMAIL_RE.finditer(str(r["contact_route"] or "")):
+                email = matched_email(match)
+                if email in excluded or not valid_outreach_email(email):
+                    continue
+                # Preserve owner conflicts even when a fragment cannot be a candidate.
+                source_email_owners[email].add(r["company_id"])
+                if PARTIAL_LOCAL_PREFIX.match(match.string, match.start()):
                     continue
                 is_public = bool(PUBLIC_RE.search(email.split("@", 1)[0])) or norm(r["contact_name"]) in {"team", "general", "public", "info", "contact"} or rank == 999
                 route = {
@@ -266,13 +299,11 @@ def main() -> int:
                 old = routes_by_company[r["company_id"]].get(email)
                 if old is None or route_sort(route) < route_sort(old):
                     routes_by_company[r["company_id"]][email] = route
-                source_email_owners[email].add(r["company_id"])
 
-        company_query = (
-            "SELECT company_id AS id,standard_company_name AS name,status FROM companies"
-            if unified_workbench
-            else "SELECT id,name,status FROM company"
-        )
+        company_table = "companies" if unified_workbench else "company"
+        identity = "company_id AS id,standard_company_name AS name" if unified_workbench else "id,name"
+        blacklist = "is_blacklisted" if has_column(wb, company_table, "is_blacklisted") else "0"
+        company_query = f"SELECT {identity},status,{blacklist} AS is_blacklisted FROM {company_table}"
         wb_companies = {r["id"]: dict(r) for r in wb.execute(company_query)}
         wb_names: dict[str, set[int]] = defaultdict(set)
         for wid, company in wb_companies.items():
@@ -387,7 +418,19 @@ def main() -> int:
                 used_templates_wb[r["company_id"]].add(int(r["template_id"]))
 
         suppression_table = "suppressions" if unified_workbench else "suppression"
-        suppressions = {norm(r[0]) for r in wb.execute(f"SELECT email FROM {suppression_table}") if r[0]}
+        expiry = "expires_at" if has_column(wb, suppression_table, "expires_at") else "NULL"
+        suppressions = set()
+        for address, expires_at in wb.execute(f"SELECT email,{expiry} FROM {suppression_table}"):
+            rule = norm(address)
+            # Preserve legacy exact blocks. For domain rules, never release an
+            # unmarked expiry before both UTC and local interpretations pass.
+            if rule.startswith("@") and expires_at:
+                utc_expiry = parse_dt(expires_at)
+                local_expiry = parse_dt(expires_at, now_local.tzinfo)
+                if utc_expiry and local_expiry and max(utc_expiry, local_expiry) <= now_utc:
+                    continue
+            if rule:
+                suppressions.add(rule)
         bounce_rows: dict[str, list[sqlite3.Row]] = defaultdict(list)
         bounce_table = "bounce_records" if unified_workbench else "bouncerecord"
         for r in wb.execute(f"SELECT recipient_email,bounce_reason,detected_at FROM {bounce_table}"):
@@ -485,14 +528,19 @@ def main() -> int:
         previous = snapshot(records, "x")
         for cid in list(records):
             rec = records[cid]
-            wstatuses = [wb_companies[wid]["status"] for wid in mapping[cid]["wb_ids"] if wid in wb_companies]
+            mapped = [wb_companies[wid] for wid in mapping[cid]["wb_ids"] if wid in wb_companies]
+            wstatuses = [company["status"] for company in mapped]
+            if any(company["is_blacklisted"] for company in mapped):
+                wstatuses.append("blacklisted")
             if rec["is_blacklisted"] or blocked_status(rec["status"]) or any(blocked_status(x) for x in wstatuses):
                 exclude_company(cid, "no_go_or_protected_company_status", [rec["status"], *wstatuses])
                 continue
             blocked_routes = []
             kept = []
             for route in rec["routes"]:
-                reason = "suppression" if route["email"] in suppressions else bounce_reason(route["email"])
+                email = route["email"]
+                suppressed = email in suppressions or "@" + email.rsplit("@", 1)[1] in suppressions
+                reason = "suppression" if suppressed else bounce_reason(email)
                 if len(source_email_owners[route["email"]]) > 1:
                     reason = reason or "source_email_owner_conflict"
                 if reason:
@@ -591,8 +639,8 @@ def main() -> int:
             sender_timezone = r["send_timezone"] or args.timezone
             sender_now = now_utc.astimezone(resolve_timezone(sender_timezone, now_utc))
             sender_local_start = sender_now.replace(hour=0, minute=0, second=0, microsecond=0)
-            utc_start = sender_local_start.astimezone(timezone.utc).replace(tzinfo=None).isoformat(sep=" ")
-            utc_end = (sender_local_start + timedelta(days=1)).astimezone(timezone.utc).replace(tzinfo=None).isoformat(sep=" ")
+            utc_start = utc_day_boundary(sender_local_start, sender_timezone)
+            utc_end = utc_day_boundary(sender_local_start + timedelta(days=1), sender_timezone)
             sent = wb.execute(
                 f"SELECT COUNT(*) FROM {send_table} WHERE {sender_column}=? AND lower(smtp_status) IN ('sent','delivered','accepted') AND {sent_time_column}>=? AND {sent_time_column}<?",
                 (r["id"], utc_start, utc_end),
@@ -638,7 +686,7 @@ def main() -> int:
                 "newly_queueable": not already_arranged,
                 "policy_eligible_today": True,
                 "directly_draft_generatable_now": direct,
-                "blocked_by_legacy_active_status": not direct and len(mapping_row["wb_ids"]) == 1,
+                "blocked_by_legacy_active_status": not already_arranged and not direct and len(mapping_row["wb_ids"]) == 1,
                 "within_today_capacity": within_today_capacity,
             }
             if direct:
@@ -665,7 +713,7 @@ def main() -> int:
                 "safe_after_enterprise_dedupe": len(main_rows), "already_arranged": already_arranged_count,
                 "newly_queueable": len(main_rows) - already_arranged_count,
                 "today_main_count": min(len(main_rows) - already_arranged_count, capacity),
-                "capacity_overflow_count": max(len(main_rows) - capacity, 0), "enterprise_alternate_count": len(domain_alternates),
+                "capacity_overflow_count": len(capacity_alternates), "enterprise_alternate_count": len(domain_alternates),
                 "personal_to": sum(x["to_type"] == "personal" for x in main_rows), "public_fallback_to": sum(x["to_type"] == "public_fallback" for x in main_rows),
                 "selected_roll_ready": sum(bool(x["selected_roll_ready"]) for x in main_rows),
                 "needs_roll_activation": sum(bool(x["needs_roll_activation"]) for x in main_rows),

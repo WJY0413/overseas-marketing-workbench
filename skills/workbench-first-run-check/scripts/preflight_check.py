@@ -9,19 +9,11 @@ import subprocess
 import sys
 import urllib.request
 from dataclasses import asdict, dataclass
+from html import unescape
 from pathlib import Path
 from typing import Iterable
 
 
-EXPECTED_SKILLS = (
-    "workbench-first-run-check",
-    "workbench-email-daily-runbook",
-    "workbench-send-mail",
-    "workbench-inbox-check",
-    "email-bounce-suppressions",
-    "workbench-queue-builder",
-    "workbench-parameter-tuner",
-)
 ARCHIVE_PARTS = {
     "backup",
     "backups",
@@ -87,10 +79,14 @@ def has_local_state(path: Path) -> bool:
 
 
 def installation_role(path: Path) -> str:
-    database_url = parse_env_file(path / ".env").get("DATABASE_URL", "").lower()
-    lowered_name = path.name.lower()
-    if "test" in database_url or lowered_name in {"test", "testing", "dev", "development"}:
+    if path.name.lower() in {"test", "testing", "dev", "development"}:
         return "test"
+    database = configured_database_path(path)
+    if database is not None:
+        # Match test directories and filename markers, not substrings such as "latest".
+        *folders, filename = re.split(r"[\\/]", str(database).lower())
+        if {"test", "testing"}.intersection(folders) or re.search(r"(?:^|[._ -])test(?:ing)?(?:$|[._ -])", filename):
+            return "test"
     return "production"
 
 
@@ -178,38 +174,39 @@ def parse_env_file(path: Path) -> dict[str, str]:
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
-        values[key.strip()] = value.strip().strip('"').strip("'")
+        key = key.strip()
+        if key.upper() in {"DATABASE_URL", "WORKBENCH_DATA_DIR"}:
+            value = value.strip()
+            quoted = re.fullmatch(r"""(["'])(.*?)\1\s*(?:#.*)?""", value)
+            values[key.upper()] = quoted[2] if quoted else re.split(r"\s+#", value, maxsplit=1)[0]
+        else:
+            values[key] = value.strip().strip('"').strip("'")
     return values
 
 
-def find_database(root: Path) -> Path | None:
+def configured_database_path(root: Path) -> Path | None:
+    """Match Settings.resolved_database_url without importing the app or creating a database."""
     env_values = parse_env_file(root / ".env")
-    database_url = env_values.get("DATABASE_URL", "")
-    match = re.match(r"sqlite:///([^?]+)", database_url)
-    if match:
-        candidate = Path(match.group(1))
-        if not candidate.is_absolute():
-            candidate = root / candidate
-        if candidate.is_file():
-            return candidate.resolve()
-    data_dir = root / "data"
-    for name in ("workbench.db", "workbench_prod.db", "workbench_test.db"):
-        candidate = data_dir / name
-        if candidate.is_file():
-            return candidate.resolve()
-    if data_dir.is_dir():
-        candidates = sorted(
-            [*data_dir.glob("*.db"), *data_dir.glob("*.sqlite")],
-            key=lambda item: item.stat().st_mtime,
-            reverse=True,
-        )
-        if candidates:
-            return candidates[0].resolve()
-    return None
+    database_url = os.environ.get("DATABASE_URL", env_values.get("DATABASE_URL", ""))
+    if database_url:
+        match = re.match(r"sqlite(?:\+pysqlite)?:///([^?]+)", database_url)
+        if not match or match.group(1) == ":memory:":
+            return None
+        return Path(match.group(1))
+    data_dir = os.environ.get("WORKBENCH_DATA_DIR", env_values.get("WORKBENCH_DATA_DIR", ""))
+    return Path(data_dir or "data") / "workbench.db"
+
+
+def find_database(root: Path) -> Path | None:
+    candidate = configured_database_path(root)
+    if candidate is None:
+        return None
+    candidate = root / candidate
+    return candidate.resolve() if candidate.is_file() else None
 
 
 def open_read_only(database: Path) -> sqlite3.Connection:
-    return sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True)
+    return sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)
 
 
 def table_exists(connection: sqlite3.Connection, name: str) -> bool:
@@ -279,25 +276,45 @@ def signature_status(root: Path) -> tuple[bool, str]:
         row = connection.execute(
             f"SELECT value FROM {settings_table} WHERE key='email_signature_config' LIMIT 1"
         ).fetchone()
-        active_template = False
+        template = None
         template_table = "email_templates" if table_exists(connection, "email_templates") else "emailtemplate"
         if table_exists(connection, template_table):
-            active_template = connection.execute(
-                f"SELECT 1 FROM {template_table} "
-                "WHERE template_type='signature' AND COALESCE(is_active, 1)=1 "
-                "AND LENGTH(TRIM(COALESCE(body_html, ''))) > 0 LIMIT 1"
-            ).fetchone() is not None
+            # Match get_signature_template before inspecting the selected body.
+            columns = {item[1] for item in connection.execute(f"PRAGMA table_info({template_table})")}
+            plain = "body_text" if "body_text" in columns else "NULL"
+            latest = "updated_at" if "updated_at" in columns else "rowid"
+            template = connection.execute(
+                f"SELECT body_html, {plain} FROM {template_table} "
+                f"WHERE template_type='signature' AND is_active=1 ORDER BY {latest} DESC LIMIT 1"
+            ).fetchone()
     except sqlite3.Error as exc:
         return False, f"database read failed: {exc}"
     finally:
         if "connection" in locals():
             connection.close()
-    if row is None:
-        return False, "personalized signature not saved"
     try:
-        config = json.loads(row[0])
+        config = json.loads(row[0]) if row else {}
     except (TypeError, json.JSONDecodeError):
         return False, "signature configuration is invalid"
+    if not isinstance(config, dict):
+        return False, "signature configuration is invalid"
+    if not config.get("enabled", True):
+        return False, "signature is disabled"
+    if template is not None:
+        markup, plain_text = template[0] or "", template[1] or ""
+        visible = unescape(re.sub(r"<[^>]*>", " ", markup))
+        if not visible.strip():
+            return False, "active signature template is empty"
+        identity = " ".join(f"{visible} {plain_text}".lower().split())
+        # A mailto link can still point to a placeholder behind a personalized label.
+        raw = unescape(markup).lower()
+        if any(value in identity or value in raw for value in PLACEHOLDER_TEXT | PLACEHOLDER_EMAILS):
+            return False, "signature template still contains placeholder identity"
+        # Never execute stored templates. Dynamic signatures still need configured identity fields.
+        if not any(token in markup or token in plain_text for token in ("{{", "{%", "{#")):
+            return True, "personalized static signature template saved"
+    if row is None:
+        return False, "personalized signature not saved"
     required = [
         str(config.get("sender_name") or "").strip(),
         str(config.get("company_name") or "").strip(),
@@ -306,7 +323,7 @@ def signature_status(root: Path) -> tuple[bool, str]:
     lowered = {item.lower() for item in required}
     if not all(required) or lowered.intersection(PLACEHOLDER_TEXT | PLACEHOLDER_EMAILS):
         return False, "signature still contains placeholder identity"
-    return True, "personalized signature saved" + (" with template" if active_template else "")
+    return True, "personalized signature saved" + (" with template" if template else "")
 
 
 def environment_status(root: Path, health_url: str) -> tuple[bool, str]:
@@ -360,18 +377,40 @@ def duplicate_skill_dirs(skills_root: Path, skill_name: str) -> list[str]:
     )
 
 
-def skills_status(skills_root: Path) -> tuple[str, list[str], list[str]]:
-    missing = [
-        name for name in EXPECTED_SKILLS if not (skills_root / name / "SKILL.md").is_file()
-    ]
-    duplicates = [
-        path for name in EXPECTED_SKILLS for path in duplicate_skill_dirs(skills_root, name)
-    ]
-    if duplicates:
-        return "FAIL", missing, duplicates
-    if missing:
-        return "WARN", missing, []
-    return "PASS", [], []
+def compare_program_files(source: Path, target: Path) -> tuple[list[str], list[str]]:
+    """Compare only shipped code and templates. Ignore local-only files and line endings."""
+    missing, different = [], []
+    for path in sorted(source.rglob("*")):
+        if path.suffix.lower() not in {".py", ".html", ".css", ".md", ".yaml"} or not path.is_file():
+            continue
+        relative = path.relative_to(source)
+        installed = target / relative
+        if not installed.is_file():
+            missing.append(relative.as_posix())
+            continue
+        try:
+            if path.read_text(encoding="utf-8-sig") == installed.read_text(encoding="utf-8-sig"):
+                continue
+        except (OSError, UnicodeError):
+            pass
+        different.append(relative.as_posix())
+    return missing, different
+
+
+def skills_status(bundle: Path, skills_root: Path) -> tuple[str, list[str], list[str], list[str]]:
+    names = sorted(marker.parent.name for marker in bundle.glob("*/SKILL.md") if marker.is_file())
+    duplicates = [path for name in names for path in duplicate_skill_dirs(skills_root, name)]
+    missing, different = [], []
+    for name in names:
+        installed = skills_root / name
+        if not (installed / "SKILL.md").is_file():
+            missing.append(name)
+            continue
+        absent, changed = compare_program_files(bundle / name, installed)
+        missing.extend(f"{name}/{item}" for item in absent)
+        different.extend(f"{name}/{item}" for item in changed)
+    status = "WARN" if not names or missing or different else "PASS"
+    return "FAIL" if duplicates else status, missing, duplicates, different
 
 
 def build_result(args: argparse.Namespace) -> dict:
@@ -387,18 +426,31 @@ def build_result(args: argparse.Namespace) -> dict:
     ]
     package_version = read_text(package_dir / "VERSION") or "unknown"
     skills_root = Path(args.skills_root).resolve()
-    skill_state, missing_skills, duplicate_skills = skills_status(skills_root)
+    bundle = package_dir / "skills"
+    # A generic skills repository or the user's installation is not a package manifest.
+    package_ok = is_workbench_root(package_dir) and bundle.resolve() != skills_root
+    if package_ok:
+        skill_state, missing_skills, duplicate_skills, changed_skills = skills_status(bundle, skills_root)
+    else:
+        skill_state, missing_skills, duplicate_skills, changed_skills = "WARN", [], [], []
+    compared = False
+    missing_app, changed_app = [], []
 
     if len(active_installations) > 1 or duplicate_skills:
         mode = "blocked"
         target = Path(active_installations[0].path) if len(active_installations) == 1 else package_dir
     elif len(active_installations) == 1:
         target = Path(active_installations[0].path)
-        mode = (
-            "upgrade"
-            if version_tuple(active_installations[0].version) < version_tuple(package_version)
-            else "current"
-        )
+        installed_version = version_tuple(active_installations[0].version)
+        bundled_version = version_tuple(package_version)
+        mode = "upgrade" if installed_version < bundled_version else "current"
+        if package_ok and installed_version == bundled_version and target != package_dir:
+            compared = True
+            missing_app, changed_app = compare_program_files(package_dir / "app", target / "app")
+            if missing_app:
+                mode = "upgrade"
+            elif changed_app:
+                mode = "blocked"
     else:
         target = package_dir
         mode = "new"
@@ -410,9 +462,21 @@ def build_result(args: argparse.Namespace) -> dict:
     if len(active_installations) > 1 or duplicate_skills:
         overall = "MULTIPLE_INSTALLS"
         next_action = "选择唯一主安装或移除重复 Skill 后重新检查；不要自动合并或删除。"
+    elif not package_ok or (skill_state == "WARN" and not missing_skills and not changed_skills):
+        overall = "NEEDS_SETUP"
+        next_action = "请用 --package-dir 指定完整的 Workbench 安装包目录，勿使用个人技能目录。"
+    elif mode == "upgrade":
+        overall = "NEEDS_SETUP"
+        next_action = "先核对本地改动并备份，再预览原地升级。确认目标后更新并重新检查。"
+    elif changed_app:
+        overall = "NEEDS_SETUP"
+        next_action = "同版本程序内容不同。先复核本地定制和安装包来源，保留本地改动，勿直接覆盖。"
     elif not environment_ok:
         overall = "NEEDS_SETUP"
         next_action = "先修复 Python 或启动文件，再重新检查。"
+    elif changed_skills:
+        overall = "NEEDS_SETUP"
+        next_action = "已安装技能和随包文件不同。先核对并备份本地改动，再预览技能更新。"
     elif skill_state != "PASS":
         overall = "NEEDS_SETUP"
         next_action = "运行安装包中的 install_skills.cmd，然后重启 Codex。"
@@ -430,6 +494,7 @@ def build_result(args: argparse.Namespace) -> dict:
         "workbench_setup": overall,
         "install_mode": mode,
         "package_version": package_version,
+        "app_files": {"compared": compared, "missing": missing_app, "different": changed_app},
         "target": str(target),
         "installations": [asdict(item) for item in installations],
         "active_installations": [asdict(item) for item in active_installations],
@@ -444,6 +509,7 @@ def build_result(args: argparse.Namespace) -> dict:
             "status": skill_state,
             "root": str(skills_root),
             "missing": missing_skills,
+            "different": changed_skills,
             "duplicates": duplicate_skills,
         },
         "next_action": next_action,
@@ -470,8 +536,14 @@ def print_summary(result: dict) -> None:
             print(f"邮箱详情: {result['sender']['note']}")
         if result["signature"]["status"] == "FAIL":
             print(f"签名详情: {result['signature']['note']}")
-        if result["skills"]["status"] != "PASS":
-            print("缺少 Skills: " + ", ".join(result["skills"]["missing"]))
+        for kind, key, label in (
+            ("app_files", "missing", "缺少程序文件"),
+            ("app_files", "different", "同版程序差异"),
+            ("skills", "missing", "缺少技能或文件"),
+            ("skills", "different", "技能文件差异"),
+        ):
+            if result[kind][key]:
+                print(label + ": " + ", ".join(result[kind][key]))
 
 
 def main() -> int:

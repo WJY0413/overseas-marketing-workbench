@@ -4,14 +4,14 @@ import json
 import logging
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from email import message_from_bytes
 from email.header import decode_header, make_header
 from email.message import Message
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-from sqlalchemy import and_, delete, func, or_
+from sqlalchemy import delete, func, or_, update
 from sqlmodel import Session, select
 
 from app.config import get_settings
@@ -20,17 +20,17 @@ from app.models import (
     Company,
     Contact,
     ContactRoute,
-    DraftPrepItem,
     EmailDraft,
     EmailEvent,
     SendRecord,
     SenderAccount,
     Suppression,
 )
+from app.services.draft_prep import discard_prep
 from app.services.mailer import _read_env_value
+from app.services.no_go_companies import is_no_go_company
 from app.services.secrets import decrypt_secret
-from app.services.suppression import is_active_suppression
-from app.time_utils import utc_now
+from app.time_utils import persisted_utc, utc_now
 
 REMOVED_EMAIL_DOMAIN = "invalid.invalid"
 BOUNCE_FROM_RE = re.compile(r"(mailer-daemon|postmaster|mail delivery|delivery subsystem)", re.IGNORECASE)
@@ -119,9 +119,11 @@ def _extract_failed_recipients(body: str) -> set[str]:
     return recipients
 
 
-def _failed_recipient_reports(message: Message, body: str) -> list[tuple[str, str]]:
-    reports: list[tuple[str, str]] = []
+def _failed_recipient_reports(message: Message, body: str) -> list[tuple[str, str, str | None]] | None:
+    """Return None for delivery or delay notices, [] for missing failure evidence."""
+    reports: list[tuple[str, str, str | None]] = []
     has_dsn = False
+    notices = recipient_blocks = 0
     for part in message.walk():
         if part.get_content_type() != "message/delivery-status":
             continue
@@ -132,13 +134,23 @@ def _failed_recipient_reports(message: Message, body: str) -> list[tuple[str, st
         for block in blocks:
             action = (block.get("Action") or "").strip().casefold()
             status = (block.get("Status") or "").strip()
-            if action not in {"failed", "delayed"} or not status.startswith(("4.", "5.")):
+            if not (action or status or block.get("Final-Recipient")):
+                continue  # Per-message fields, before the individual recipient reports.
+            recipient_blocks += 1
+            if not re.fullmatch(r"[245]\.\d{1,3}\.\d{1,3}", status):
+                continue
+            if (action, status[0]) in {("delivered", "2"), ("delayed", "4")}:
+                notices += 1
+                continue
+            if action != "failed" or not status.startswith(("4.", "5.")):
                 continue
             section = block.as_string()
-            reports.extend((recipient, section) for recipient in sorted(_extract_failed_recipients(section)))
+            reports.extend((recipient, section, status) for recipient in sorted(_extract_failed_recipients(section)))
     if has_dsn:
+        if notices and notices == recipient_blocks:
+            return None
         return reports
-    return [(recipient, body) for recipient in sorted(_extract_failed_recipients(body))]
+    return [(recipient, body, None) for recipient in sorted(_extract_failed_recipients(body))]
 
 
 def _extract_reason(body: str) -> str:
@@ -201,45 +213,113 @@ def _is_inside_lookback(message: Message, lookback_days: int | None) -> bool:
     return _message_date(message) >= utc_now() - timedelta(days=lookback_days)
 
 
-def _latest_send_for_recipient(session: Session, recipient: str, sender: SenderAccount) -> SendRecord | None:
-    return session.exec(
-        select(SendRecord)
-        .where(
-            func.lower(SendRecord.recipient_email) == recipient.lower(),
-            SendRecord.sender_account_id == sender.id,
-        )
-        .order_by(SendRecord.sent_at.desc(), SendRecord.id.desc())
-    ).first()
+def _notice_time(message: Message) -> datetime | None:
+    try:
+        raw = message.get("Date", "")
+        value = parsedate_to_datetime(raw)
+        # RFC 5322 -0000 denotes UTC despite the parser returning a naive value.
+        if value.tzinfo is None and re.search(r"\s-0000(?:\s*\([^()]*\))?\s*$", raw):
+            return value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc) if value.tzinfo is not None else None
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
-def _previous_send_was_bounced(session: Session, recipient: str, current: SendRecord) -> bool:
-    if current.id is None:
-        return False
-    previous = session.exec(
-        select(SendRecord)
-        .where(
-            func.lower(SendRecord.recipient_email) == recipient.lower(),
-            SendRecord.id != current.id,
-            or_(
-                SendRecord.sent_at < current.sent_at,
-                and_(SendRecord.sent_at == current.sent_at, SendRecord.id < current.id),
-            ),
-        )
+def _last_attempt(column, draft_id):
+    # A blocked login may have left earlier attempts on the same draft.
+    return (
+        select(column)
+        .where(EmailEvent.draft_id == draft_id, EmailEvent.event_type == "send_attempt_started")
+        .order_by(EmailEvent.id.desc()).limit(1).correlate_except(EmailEvent).scalar_subquery()
+    )
+
+
+def _pending_attempt_time(
+    session: Session, recipient: str, sender: SenderAccount, cutoff: datetime | None = None
+) -> datetime | None:
+    attempts = (
+        select(EmailEvent.occurred_at, EmailEvent.metadata_json)
+        .select_from(EmailDraft)
+        .join(EmailEvent, EmailEvent.id == _last_attempt(EmailEvent.id, EmailDraft.id))
+        .where(EmailDraft.sender_account_id == sender.id, EmailDraft.status.in_(("sending", "send_unknown")))
+        .order_by(EmailEvent.occurred_at.desc())
+    )
+    if cutoff is not None:
+        attempts = attempts.where(EmailEvent.occurred_at <= cutoff)
+    for stamp, raw in session.exec(attempts):
+        try:
+            data = json.loads(raw or "{}")
+        except (TypeError, ValueError):
+            continue
+        if isinstance(data, dict) and str(data.get("recipient_email", "")).strip().lower() == recipient.lower():
+            return stamp
+    return None
+
+
+def _latest_send_for_recipient(
+    session: Session, recipient: str, sender: SenderAccount, notice_at: datetime | None = None
+) -> SendRecord | None:
+    """Estimate the latest possible send. A notice date cannot identify the original message."""
+    statement = select(SendRecord).where(
+        func.lower(SendRecord.recipient_email) == recipient.lower(),
+        SendRecord.sender_account_id == sender.id,
+    )
+    cutoff = None
+    if notice_at is not None:
+        # Receipt dates have second precision. sent_at records the SMTP return,
+        # so a matching attempt can legitimately have started a little earlier.
+        cutoff = notice_at.replace(microsecond=999999)
+        statement = statement.where(or_(
+            SendRecord.sent_at <= cutoff,
+            _last_attempt(EmailEvent.occurred_at, SendRecord.draft_id) <= cutoff,
+        ))
+    # An undated notice can also belong to an attempt that has not returned.
+    pending_at = _pending_attempt_time(session, recipient, sender, cutoff)
+    record = session.exec(statement.order_by(SendRecord.sent_at.desc(), SendRecord.id.desc()).limit(1)).first()
+    if record and pending_at and persisted_utc(pending_at) >= persisted_utc(record.sent_at):
+        return None
+    return record
+
+
+def _is_consecutive_bounce(session: Session, recipient: str, current: SendRecord) -> bool:
+    # Suppression is per address across senders. A late notice counts only
+    # if it completes the latest two sends, in either order.
+    recent = session.exec(
+        select(SendRecord.id, SendRecord.smtp_status)
+        .where(func.lower(SendRecord.recipient_email) == recipient.lower())
         .order_by(SendRecord.sent_at.desc(), SendRecord.id.desc())
-    ).first()
-    return previous is not None and previous.smtp_status == "bounced"
+        .limit(2)
+    ).all()
+    return any(key == current.id for key, _ in recent) and any(
+        key != current.id and status == "bounced" for key, status in recent
+    )
 
 
 def _removed_email_for_contact(contact_id: int) -> str:
     return f"removed-bounce-contact-{contact_id}@{REMOVED_EMAIL_DOMAIN}"
 
 
-def _remove_bounced_contact_info(session: Session, contact: Contact, bounced_email: str) -> dict[str, int]:
+def _remove_bounced_contact_info(session: Session, contact_id: int, bounced_email: str) -> dict[str, int]:
     stats = {"contacts_preserved": 0, "emails_removed": 0, "drafts_deleted": 0, "send_records_deleted": 0, "routes_deleted": 0}
+    # Recheck the failed route and its permanent suppression in the first write.
+    # A replacement address may have been approved since the cleanup scan.
+    removed = session.exec(
+        update(Contact).where(
+            Contact.id == contact_id,
+            func.lower(Contact.email) == bounced_email,
+            select(Suppression.id).where(
+                func.lower(Suppression.email) == bounced_email,
+                Suppression.expires_at.is_(None),
+            ).exists(),
+        ).values(email=_removed_email_for_contact(contact_id), status="bounced_email_removed", updated_at=utc_now())
+    )
+    if removed.rowcount != 1:
+        return stats
+    stats["emails_removed"] = 1
     # Keep all historic bodies, send records and bounce associations auditable.
     # Only unsent work using this currently failed route loses approval.
     drafts = session.exec(select(EmailDraft).where(
-        EmailDraft.contact_id == contact.id,
+        EmailDraft.contact_id == contact_id,
         EmailDraft.status.in_(("pending_review", "approved", "queued")),
     )).all()
     for draft in drafts:
@@ -251,18 +331,12 @@ def _remove_bounced_contact_info(session: Session, contact: Contact, bounced_ema
         session.add(draft)
     stats["routes_deleted"] += session.exec(
         delete(ContactRoute).where(
-            ContactRoute.contact_id == contact.id,
+            ContactRoute.contact_id == contact_id,
             ContactRoute.route_type == "email",
             func.lower(ContactRoute.route_value) == bounced_email.lower(),
         )
     ).rowcount or 0
-    session.exec(delete(DraftPrepItem).where(DraftPrepItem.contact_id == contact.id))
-    if contact.email.lower() == bounced_email.lower():
-        contact.email = _removed_email_for_contact(contact.id)
-        contact.status = "bounced_email_removed"
-        contact.updated_at = utc_now()
-        session.add(contact)
-        stats["emails_removed"] += 1
+    discard_prep(session, [contact_id])
     stats["contacts_preserved"] += 1
     return stats
 
@@ -276,36 +350,29 @@ def cleanup_bounced_contacts(session: Session) -> dict[str, int]:
         "send_records_deleted": 0,
         "routes_deleted": 0,
     }
-    bounced_emails = [
-        email
-        for email in session.exec(select(BounceRecord.recipient_email).distinct().order_by(BounceRecord.recipient_email)).all()
-        if email
-    ]
-    for email in bounced_emails:
-        normalized = email.strip().lower()
-        suppression = session.exec(
-            select(Suppression).where(func.lower(Suppression.email) == normalized)
-        ).first()
-        if suppression is None or not is_active_suppression(suppression):
-            # First non-hard bounce remains retry-eligible. BounceRecord is audit
-            # evidence only until a hard bounce or consecutive second bounce.
-            continue
-        contact = session.exec(select(Contact).where(func.lower(Contact.email) == normalized)).first()
-        if contact is None:
-            continue
-        stats["emails_processed"] += 1
+    # Most historical failures no longer have a matching contact. Find the
+    # remaining routes in batches, retaining the first match per address.
+    bounced_emails = sorted({
+        email.strip().lower()
+        for email in session.exec(select(BounceRecord.recipient_email).distinct())
+        if email and email.strip()
+    })
+    permanent = select(func.lower(Suppression.email)).where(Suppression.expires_at.is_(None))
+    address = func.lower(Contact.email)
+    for start in range(0, len(bounced_emails), 500):
+        routes = session.exec(
+            select(func.min(Contact.id), address)
+            .where(address.in_(bounced_emails[start:start + 500]), address.in_(permanent))
+            .group_by(address)
+        ).all()
+        for contact_id, normalized in routes:
+            delete_stats = _remove_bounced_contact_info(session, contact_id, normalized)
+            stats["emails_processed"] += delete_stats["emails_removed"]
+            for key, value in delete_stats.items():
+                stats[key] += value
 
-        company = session.get(Company, contact.company_id)
-        delete_stats = _remove_bounced_contact_info(session, contact, normalized)
-        if company is not None and company.status == "bounced":
-            company.status = "new"
-            session.add(company)
-        for key, value in delete_stats.items():
-            stats[key] += value
-
-    for company in session.exec(select(Company).where(Company.status == "bounced")).all():
-        company.status = "new"
-        session.add(company)
+    # Do not clear an unsubscribe or NO-GO status committed during cleanup.
+    session.exec(update(Company).where(Company.status == "bounced").values(status="new"))
     session.commit()
     return stats
 
@@ -318,6 +385,7 @@ def _record_bounce(
     recipient: str,
     send_record: SendRecord,
     body: str,
+    dsn_status: str | None = None,
 ) -> str | None:
     existing = session.exec(
         select(BounceRecord).where(
@@ -333,8 +401,9 @@ def _record_bounce(
     subject = _decode_header_value(message.get("Subject"))
     message_from = _decode_header_value(message.get("From"))
     reason = _extract_reason(body)
-    hard_bounce = _is_hard_bounce(reason, body)
-    consecutive_second_bounce = not hard_bounce and _previous_send_was_bounced(
+    # Only free-text returns need a heuristic. A DSN supplies the exact recipient status.
+    hard_bounce = dsn_status.startswith("5.") if dsn_status else _is_hard_bounce(reason, body)
+    consecutive_second_bounce = not hard_bounce and _is_consecutive_bounce(
         session, recipient, send_record
     )
     should_suppress = hard_bounce or consecutive_second_bounce
@@ -367,18 +436,20 @@ def _record_bounce(
     session.add(send_record)
 
     if should_suppress:
-        contact = session.get(Contact, send_record.contact_id)
-        if contact:
+        # A late receipt still belongs to the old address, even if the contact
+        # now has another primary route.
+        contact = session.get(Contact, send_record.contact_id, populate_existing=True)
+        if contact and contact.email.strip().casefold() == recipient.strip().casefold():
             contact.status = "bounced"
             contact.updated_at = now
             session.add(contact)
 
-        company = session.get(Company, send_record.company_id)
-        if company and company.status not in {"replied", "unsubscribed", "blacklisted"}:
-            company.status = "bounced"
-            company.next_follow_up_at = None
-            company.updated_at = now
-            session.add(company)
+            company = session.get(Company, send_record.company_id, populate_existing=True)
+            if company and not is_no_go_company(company):
+                company.status = "bounced"
+                company.next_follow_up_at = None
+                company.updated_at = now
+                session.add(company)
 
         existing_suppression = session.exec(
             select(Suppression).where(func.lower(Suppression.email) == recipient.lower())
@@ -386,7 +457,7 @@ def _record_bounce(
         if existing_suppression is None:
             prefix = "hard bounce" if hard_bounce else "consecutive second bounce"
             session.add(Suppression(email=recipient, reason=f"{prefix}: {reason[:160]}"))
-        elif not is_active_suppression(existing_suppression):
+        elif existing_suppression.expires_at is not None:
             prefix = "hard bounce" if hard_bounce else "consecutive second bounce"
             existing_suppression.reason = f"{prefix}: {reason[:160]}"
             existing_suppression.expires_at = None
@@ -450,16 +521,23 @@ def scan_sender_bounces(session: Session, sender: SenderAccount, lookback_days: 
                     continue
                 if not _is_bounce(message_from, subject, body):
                     continue
-                result.detected_bounces += 1
                 reports = _failed_recipient_reports(message, body)
+                if reports is None:
+                    continue
+                result.detected_bounces += 1
                 if not reports:
                     result.errors += 1
                     logger.warning("bounce needs review sender=%s uid=%s: no explicit failed-recipient evidence", sender.email, uid)
-                for recipient, recipient_body in reports:
-                    send_record = _latest_send_for_recipient(session, recipient, sender)
+                notice_at = _notice_time(message)
+                for recipient, recipient_body, dsn_status in reports:
+                    send_record = _latest_send_for_recipient(session, recipient, sender, notice_at)
                     if send_record is None:
+                        if notice_at is not None or _pending_attempt_time(session, recipient, sender) is not None:
+                            result.errors += 1
+                            logger.warning("bounce needs review sender=%s uid=%s: no matching send", sender.email, uid)
                         continue
-                    decision = _record_bounce(session, sender, uid, message, recipient, send_record, recipient_body)
+                    decision = _record_bounce(session, sender, uid, message, recipient, send_record, recipient_body,
+                                              dsn_status)
                     if decision:
                         if decision == "soft_retry":
                             result.retry_eligible_bounces += 1

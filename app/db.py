@@ -76,7 +76,7 @@ def _refuse_raw_bddb_shadow(target_engine: Engine) -> None:
     database_path = Path(database_value)
     if not database_path.is_file():
         return
-    connection = sqlite3.connect(f"file:{database_path.resolve().as_posix()}?mode=ro", uri=True)
+    connection = sqlite3.connect(database_path.resolve().as_uri() + "?mode=ro", uri=True)
     try:
         tables = {
             row[0]
@@ -102,6 +102,26 @@ def _migrate_sqlite_columns(target_engine: Engine) -> None:
     inspector = inspect(target_engine)
     tables = set(inspector.get_table_names())
     with target_engine.begin() as conn:
+        if "queue_handoff_runs" in tables:
+            columns = {column["name"] for column in inspector.get_columns("queue_handoff_runs")}
+            if "approval_snapshot" not in columns:
+                # Leave old requests unbound. The worker must not infer their mode.
+                conn.execute(text("ALTER TABLE queue_handoff_runs ADD COLUMN approval_snapshot TEXT"))
+        if {"email_drafts", "app_settings"} <= tables:
+            # A unified database may predate the entire handoff table. Its
+            # presence after create_all cannot identify migrated approvals.
+            inserted = conn.execute(text("""
+                INSERT INTO app_settings ("key", "value", updated_at)
+                VALUES ('queue_approval_migration_v1', 'done', CURRENT_TIMESTAMP)
+                ON CONFLICT("key") DO NOTHING
+            """))
+            if inserted.rowcount:
+                conn.execute(text("""
+                    UPDATE email_drafts SET status='pending_review', approved_at=NULL,
+                        scheduled_at=NULL, sender_account_id=NULL,
+                        error_message='Legacy approval. Review and approve again.'
+                    WHERE status='approved'
+                """))
         if "companies" in tables:
             columns = {column["name"] for column in inspector.get_columns("companies")}
             if "customer_library" not in columns:

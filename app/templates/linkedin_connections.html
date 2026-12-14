@@ -11,7 +11,9 @@
             <label>搜索<input id="candidate-query" name="query" value="{{ query }}" placeholder="姓名、来源或公司" /></label>
             <button class="secondary" type="submit">刷新列表</button>
           </form>
-          <div class="bulk-actions"><button id="confirm-batch" type="button">本批一键确认建联</button><small>当前批次已按综合排名筛选；确认仅记录你已手工完成的建联。</small></div>
+          <div class="bulk-actions"><button id="confirm-batch" type="button">本批一键确认建联</button><small>当前批次已按综合排名筛选；确认仅记录你已手工完成的建联。</small>
+            <small id="batch-filter-warning" role="status" hidden>筛选条件已更改，请先刷新列表再确认本批。</small>
+          </div>
           <div id="linkedin-feedback" class="notice" hidden></div>
           <div class="table-wrap"><table><thead><tr><th>确认</th><th>序号</th><th>人名</th><th style="width:160px">职位</th><th>公司名</th><th>公司评级</th><th>综合排名</th><th>打招呼信息</th><th>领英链接</th></tr></thead><tbody>
           {% for person in candidates %}<tr id="candidate-{{ person.source_record_id }}" data-source-record-id="{{ person.source_record_id }}"><td><input class="single-confirm" type="checkbox" aria-label="确认 {{ person.name }} 已建联" /></td><td>{{ loop.index }}</td><td>{{ person.name }}</td><td title="{{ person.position }}" style="width:160px;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ person.position }}</td><td>{{ person.company }}</td><td>{{ person.rating }}</td><td>{{ person.composite_rank }} · {{ person.composite_score }}</td><td>{{ person.greeting }}</td><td><a class="text-link linkedin-profile-link" href="{{ person.linkedin_profile }}" target="_blank" rel="noopener">打开</a></td></tr>{% else %}<tr><td colspan="9">暂无可建联联系人。</td></tr>{% endfor %}
@@ -56,10 +58,23 @@
         showFeedback("已还原误标。", false);
       }
       let busy = false;
+      const batchButton = document.getElementById("confirm-batch");
+      const queryInput = document.getElementById("candidate-query");
+      const sizeInput = queryInput.form.elements.batch_size;
+      function syncBatchButton() {
+        const changed = queryInput.value.trim().toLowerCase() !== queryInput.defaultValue.trim().toLowerCase()
+          || Number(sizeInput.value) !== batchSize;
+        document.getElementById("batch-filter-warning").hidden = !changed;
+        batchButton.disabled = busy || !candidateIds.length || changed;
+        return !batchButton.disabled;
+      }
+      queryInput.addEventListener("input", syncBatchButton);
+      sizeInput.addEventListener("change", syncBatchButton);
+      window.addEventListener("pageshow", syncBatchButton);
       function setBusy(value) {
         busy = value;
         document.querySelectorAll(".single-confirm, .restore-confirmed").forEach((checkbox) => { checkbox.disabled = value; });
-        document.getElementById("confirm-batch").disabled = value || candidateIds.length === 0;
+        syncBatchButton();
       }
       document.querySelectorAll(".single-confirm").forEach((checkbox) => checkbox.addEventListener("change", async (event) => {
         if (busy) return;
@@ -73,8 +88,8 @@
           showFeedback(error.message, true);
         } finally { setBusy(false); }
       }));
-      document.getElementById("confirm-batch").addEventListener("click", async () => {
-        if (busy) return;
+      batchButton.addEventListener("click", async () => {
+        if (!syncBatchButton()) return;
         setBusy(true);
         try { await confirmRecords(candidateIds, "batch"); }
         catch (error) { showFeedback(error.message, true); }

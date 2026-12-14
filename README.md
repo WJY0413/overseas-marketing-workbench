@@ -1,66 +1,51 @@
-# BD Email Workbench
+# Workbench 6.0
 
-## 按平台下载安装
+在桌面窗口检查群发名单、预览邮件、管理排期和查看投递结果。AI 仍可通过本机接口导入草稿和附件。单封预览只读，可以在名单里勾选、排除或删除整条记录，模板、签名和发件人仍可集中维护。
 
-| 平台 | 版本 | 下载 |
+## 选择安装包
+
+| 设备 | 文件 | 启动 |
 | --- | --- | --- |
-| Windows | 5.05 | [正式安装包](https://github.com/WJY0413/overseas-marketing-workbench/releases/download/v5.05/Overseas_Marketing_Workbench_v5.05_Production_Clean.zip) · [发布说明](https://github.com/WJY0413/overseas-marketing-workbench/releases/tag/v5.05) |
-| Linux / dot | 5.05 / linux-dot.1 | [Linux 安装包](https://github.com/WJY0413/overseas-marketing-workbench/releases/download/v5.05-linux-dot.1/Overseas_Marketing_Workbench_v5.05_Linux_Dot_v1.tar.gz) · [发布说明](https://github.com/WJY0413/overseas-marketing-workbench/releases/tag/v5.05-linux-dot.1) |
+| Windows 10 / 11 x64 | `Workbench-6.0-Windows-x64.zip` | 完整解压后打开 `Workbench.exe` |
+| Mac，Apple 芯片 | `Workbench-6.0-macOS-arm64.zip` | 解压并将 `Workbench.app` 移到「应用程序」 |
+| Mac，Intel 芯片 | `Workbench-6.0-macOS-x64.zip` | 同上 |
+| Linux / dot | `Workbench-6.0-Linux-dot.1.tar.gz` | 参见包内 `LINUX_DOT.md` |
+| 源码或 Windows 旧版原地升级 | `Workbench-6.0-Source.zip` | 参见 [首次启动和迁移](FIRST_START.md) |
 
-Linux / dot 用户请使用对应安装包和 [Linux 安装指南](https://github.com/WJY0413/overseas-marketing-workbench/releases/download/v5.05-linux-dot.1/LINUX_DOT.md)，也可把 [部署提示词](https://github.com/WJY0413/overseas-marketing-workbench/releases/download/v5.05-linux-dot.1/DOT_DEPLOY_PROMPT.txt) 交给 dot 执行独立空库安装测试。Linux 版已退役内置飞书原生回复、统一发件设置、折叠旧规则，并将 NO-GO 反馈改为 JSON 下载。实际 dot 环境仍需验证持久化和常驻能力；初始安装仅允许模拟发送。
+桌面版自带 Python，沿用本机界面和系统 WebView，不需要单独打开浏览器。关闭窗口会停止定时任务。Windows 需 WebView2 和 .NET Framework 4.8，Mac 建议使用 macOS 12.3 或以上（WebKit 需支持 Safari 15.4 的对话框）。桌面程序未签名，Mac 也未经公证，系统可能拦截。当前未完成 Windows 或 Mac 真机验收。系统拦截时请保留原有安装。
 
-[全部历史版本](https://github.com/WJY0413/overseas-marketing-workbench/releases)继续保留。请下载对应发布资产，不要用 GitHub 自动生成的 Source code 压缩包替代安装包。本分支及下方说明对应 Windows 版；Linux 源码位于 `v5.05-linux-dot.1` 标签。
+新装默认演练发送并禁用打开追踪。不含客户数据、邮箱凭据或数据库。真实发信前请检查发件人、签名、名单、NO-GO、队列和排期。飞书原生回复还需要本机已配置并登录的 lark-cli。普通 SMTP 无此依赖。
 
-## LinkedIn 库选择（5.05）
+## 桌面版更新
 
-在「设置 → LinkedIn 联系人库」选择「内置库」或「指定库路径」。内置库位于当前数据目录的 `linkedin_people_master.sqlite`；新安装会自动创建空库，已有库完整保留。内部种子包已有的联系人库仍可继续使用。
+在「工作台 → 检查更新」查询 [GitHub Releases](https://github.com/WJY0413/overseas-marketing-workbench/releases)。只在手动点击时联网检查。确认后下载兼容的 6.x 核心，校验 GitHub 提供的 SHA-256，正常退出并重新打开后生效。此校验依赖 GitHub 发布账户及 HTTPS，不提供独立代码签名。程序不会为更新打断正在运行的任务。
+
+激活前会在数据目录的 `backups/` 备份现有 SQLite 主库、当前 LinkedIn 库、配置和本地密钥。附件和自定义外部资源需另行备份。新版首页未成功初始化时，下次启动仍选用上一个已确认的程序版本。数据库不会自动回滚，出现异常时先停止投递并核查记录，避免用旧备份覆盖新投递结果。更换解释器、桌面启动器或依赖需下载完整桌面包。
+
+## LinkedIn 库选择
+
+在「设置 → LinkedIn 联系人库」选择「内置库」或「指定库路径」。内置库位于当前数据目录的 `linkedin_people_master.sqlite`；新安装会自动创建空库，已有库完整保留。
 
 指定库路径时，填写运行 Workbench 的电脑上的绝对路径，目标必须是兼容 Workbench 的已有 LinkedIn SQLite 库。保存前只读检查结构及完整性，成功后立即生效并持久保存。页面显示当前来源和路径，可随时切回内置库；切换不会复制、合并或覆盖任一库。确认和撤销会写入当前选择的库，已打开的旧建联页面须刷新后再操作。
 
 若启动脚本通过 `LINKEDIN_MASTER_SQLITE_PATH` 环境变量固定了路径，界面会标明并禁用切换；需先调整该实例启动配置。`.env` 中配置的路径则可从设置页更改。
 
-这是可在 Windows 本地运行的干净生产分享包。它通过本地队列完成 SMTP 发信、发送节奏控制、记录、邮箱风险检查、退信抑制和 NO-GO 管理；不需要 AI 会话持续运行。
-
-## v5.03 发布包说明
-
-2026-09-10 更新：修复收件人和 CC 保持、队列暂停/取消、每日额度、发送结果未明、退信历史保留、SQLite 备份和 LinkedIn 确认还原；首页预览按需加载。公开包不含客户数据或运营者身份；NO-GO 反馈邮件需先配置 `WORKBENCH_NOGO_FEEDBACK_TO`，内部包沿用内部反馈目标。
-
-
-- `Overseas_Marketing_Workbench_v5.03_Production_Clean.zip`：对外干净分享包，不含任何 SQLite 数据库。
-- `Overseas_Marketing_Workbench_v5.03_Internal_LinkedIn_NoGo_Seed.zip`：内部种子包，含默认 LinkedIn 联系人主库（100 家脱敏的初始已建联联系人）、永久邮箱级抑制和已确认客户域名级 NO-GO；不得对外分发。
-- 两个包均附带 10 个 Workbench Skills，其中包含 LinkedIn 采集与招呼语处理流程。
-
 ## 计划器安全规则
 
 内置 `/planner` 只读预排：不会创建草稿、入队或发送邮件。模板轮换前会排除公司成功发送后 48 小时冷却、所选精确主收件人成功发送后 7 天冷却，以及来源为 `success_locked` 的联系人；三个原因分别返回，不能被“可入队”总数掩盖。
 
-## 第一次使用
-
-1. 无需预先手动配置 Python。首次启动自动检测 PATH、Python Launcher 和 Windows 注册表中的稳定版 CPython 3.11+，优先选择本机较新版本，支持 Python 3.14。
-2. 解压后先阅读 `FIRST_START.md`，双击 `install_skills.cmd`。
-3. 重启 Codex，发送：`请使用 $workbench-first-run-check 检查并完成海外营销 Workbench 首次配置。`
-4. 未发现旧版本时双击 `start.cmd`；发现一个旧版本时按检查结果原地升级；发现多个版本时先指定唯一主版本。
-5. 在页面中配置至少一个可用 SMTP 邮箱，并保存、预览个性化签名。
-
-`start.cmd` 会创建 `.env`、`.venv` 和新的本地 SQLite 数据库，然后启动 `http://127.0.0.1:8001`。
-
-## 安全默认值
-
-- `DRY_RUN_EMAIL=true`
-- `ENABLE_OPEN_TRACKING=false`
-- 不含真实 SMTP 密码、发送记录、日志、备份或真实签名；对外干净包不含数据库，内部种子包仅含脱敏 LinkedIn 主库与 NO-GO 种子库。
-- 实际发送前仍需检查发件人、收件人、模板、签名、抑制状态、NO-GO 和队列。
-
-## 已有版本升级
-
-不要把新版作为第二套软件启动。先让 `$workbench-first-run-check` 确认唯一旧版本，关闭该版本并确认它的本地端口已经停止监听，再预览：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\update_existing_workbench.ps1 -TargetRoot "<existing-workbench-root>"
-```
-
-确认目标后增加 `-Apply`。若目标目录声明的 Workbench 端口仍在监听，脚本会在复制任何文件前拒绝更新，防止旧进程加载新模板形成混合版本。脚本保留 `.env`、`.venv`、`data/`、数据库、邮箱凭据、签名、发送记录、报告和备份，并把被替换的程序文件备份到旧版本的 `code_backups/`；更新完成后再从目标目录启动 Workbench。
-
 ## 随包 Skills
 
-压缩包包含 10 个 Workbench Skills：首次启动检查、批次计划器、每日路由、邮件发送、收件箱检查、退信抑制、队列构建、参数调整、LinkedIn 采集与 LinkedIn 招呼语处理。安装器只更新同名目录并先备份；检测到 `copy`、`old`、`(1)` 等重复目录时会停止。
+源码包包含 10 个 Workbench Skills：首次启动检查、批次计划器、每日路由、邮件发送、收件箱检查、退信抑制、队列构建、参数调整、LinkedIn 采集与 LinkedIn 招呼语处理。安装器只更新同名目录并先备份；检测到 `copy`、`old`、`(1)` 等重复目录时会停止。
+
+## 本地队列升级与复核
+
+升级前停止旧工作台并备份 SQLite 数据库。同一数据库仅运行一个调度进程，避免旧程序绕过新版检查。升级后首次启动会创建或更新批次表，增加可空的 `approval_snapshot` 列。审批迁移独立记录完成状态，即使旧库没有批次表，也会将迁移前已批准的草稿转为待复核。旧批次和旧队列缺少快照，处理时会被拦截。发送中和结果未明的记录仍需人工核验。
+
+1. 先选择演练或真实发送，再审批并入队。批量请求在提交时保存模式，每个分批都核对。演练队列在切换真实模式后处理时会转为待复核。未来的排期可先取消，再复核。
+2. 在待复核列表检查收件人、抄送、发件人、模板和附件。需要更换正文或附件时由后端重新导入并复核。入队时会按发件人渲染模板。审批后模板、签名或渲染所用的联系人信息变化，或模板新增了未批准的抄送地址，都需要重新复核。排队期间禁止改附件。
+3. 投递前核对邮件内容和附件 SHA-256。SMTP 登录及飞书原邮件读取完成后再核对一次。拦截原因可在待复核列表中查看。外部投递开始后无法撤回，结果不明时禁止自动重试。
+4. 重启后，未完成的批次从已提交的进度继续入队。上次停在“发送中”的邮件会列入“发送结果待核验”，保留正文并占用投递尝试当天的额度。先核对发件箱和回执，避免重复发送。
+5. 撤销排队会保留原审批时间。模板、签名、联系人信息或附件已变化，或旧队列缺少核对模板所需的信息时，撤销后需重新复核。
+
+在安装了依赖的仓库根目录运行 `python -m unittest discover -s scripts -p test_queue_safety.py -v`。测试使用临时 SQLite、合成联系人及模拟投递，禁止网络连接和外部 CLI 执行。单独运行 `python scripts/test_draft_forms.py -v` 可检查单封只读预览和批量操作范围。

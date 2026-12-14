@@ -1,6 +1,7 @@
 import json
 import re
 from copy import deepcopy
+from dataclasses import dataclass
 from html import escape
 
 from jinja2 import Environment, StrictUndefined
@@ -18,6 +19,7 @@ SIGNATURE_END = "<!-- bd-signature:end -->"
 TEXT_SIGNATURE_START = "[[bd-signature:start]]"
 TEXT_SIGNATURE_END = "[[bd-signature:end]]"
 signature_env = Environment(undefined=StrictUndefined, autoescape=True)
+signature_text_env = signature_env.overlay(autoescape=False)
 
 DEFAULT_SIGNATURE_CONFIG = {
     "enabled": True,
@@ -111,17 +113,11 @@ def upsert_signature_template(
     body_html: str,
     body_text: str | None = None,
     name: str = DEFAULT_SIGNATURE_TEMPLATE_NAME,
+    *,
+    config: dict | None = None,
 ) -> EmailTemplate:
     current = get_signature_template(session)
     template_name = name.strip() or DEFAULT_SIGNATURE_TEMPLATE_NAME
-    if (
-        current is not None
-        and current.name == template_name
-        and current.body_html == body_html
-        and (current.body_text or "") == (body_text or "")
-    ):
-        return current
-
     template = EmailTemplate(
         name=template_name,
         template_type=SIGNATURE_TEMPLATE_TYPE,
@@ -132,6 +128,18 @@ def upsert_signature_template(
         cc_emails=None,
         is_active=True,
     )
+    # Preview both parts before replacing or re-enabling the saved signature.
+    if config is None:
+        config = get_signature_config(session)
+    _render_signature_template(template, signature_context(config))
+    if (
+        current is not None
+        and current.name == template_name
+        and current.body_html == body_html
+        and (current.body_text or "") == (body_text or "")
+    ):
+        return current
+
     session.add(template)
     session.flush()
     old_templates = session.exec(
@@ -173,6 +181,16 @@ def get_signature_config(session: Session | None = None) -> dict:
         return _merged_config(json.loads(raw))
     except json.JSONDecodeError:
         return _merged_config(None)
+
+
+@dataclass(frozen=True)
+class SignatureSource:
+    config: dict
+    template: EmailTemplate | None
+
+
+def signature_source(session: Session | None) -> SignatureSource:
+    return SignatureSource(get_signature_config(session), get_signature_template(session))
 
 
 def save_signature_config(session: Session, config: dict) -> dict:
@@ -266,19 +284,19 @@ def _html_to_text(html: str) -> str:
 
 
 def _render_signature_template(
-    session: Session | None,
+    template: EmailTemplate | None,
     context: dict[str, str],
 ) -> tuple[str, str | None] | None:
-    template = get_signature_template(session)
     if template is None:
         return None
     html = signature_env.from_string(template.body_html).render(**context)
-    text = signature_env.from_string(template.body_text).render(**context) if template.body_text else _html_to_text(html)
+    text = signature_text_env.from_string(template.body_text).render(**context) if template.body_text else _html_to_text(html)
     return html, text
 
 
-def render_signature_html(config: dict, context: dict[str, str], session: Session | None = None) -> str:
-    rendered_template = _render_signature_template(session, context)
+def render_signature_html(config: dict, context: dict[str, str], session: Session | None = None,
+                          *, source: SignatureSource | None = None) -> str:
+    rendered_template = _render_signature_template(source.template if source else get_signature_template(session), context)
     if rendered_template is not None:
         signature_html, _ = rendered_template
         signature_html = _strip_signature_markers(signature_html)
@@ -312,8 +330,10 @@ def render_signature_html(config: dict, context: dict[str, str], session: Sessio
 def render_signature_text(
     context: dict[str, str],
     session: Session | None = None,
+    *,
+    source: SignatureSource | None = None,
 ) -> str:
-    rendered_template = _render_signature_template(session, context)
+    rendered_template = _render_signature_template(source.template if source else get_signature_template(session), context)
     if rendered_template is not None:
         _, signature_text = rendered_template
         signature_text = _strip_text_signature_markers(signature_text or "")
@@ -338,17 +358,23 @@ def append_signature(
     company: Company | None = None,
     contact: Contact | None = None,
     sender: SenderAccount | None = None,
+    *,
+    config: dict | None = None,
+    source: SignatureSource | None = None,
 ) -> tuple[str, str | None, dict[str, str] | None]:
-    config = get_signature_config(session)
+    if source is not None:
+        config = source.config
+    elif config is None:
+        config = get_signature_config(session)
     if not config.get("enabled", True):
         return strip_signature_html(body_html), strip_signature_text(body_text), None
 
     context = signature_context(config, company=company, contact=contact, sender=sender)
     html = strip_signature_html(body_html)
     text = strip_signature_text(body_text)
-    html = f"{html}\n{render_signature_html(config, context, session=session)}"
+    html = f"{html}\n{render_signature_html(config, context, session=session, source=source)}"
     if text is not None:
-        text = f"{text}\n\n{render_signature_text(context, session=session)}"
+        text = f"{text}\n\n{render_signature_text(context, session=session, source=source)}"
     return html, text, context
 
 

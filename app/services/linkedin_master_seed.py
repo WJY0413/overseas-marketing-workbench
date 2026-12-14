@@ -113,7 +113,7 @@ def build_linkedin_master_seed(source_path: Path, target_path: Path, *, company_
         raise ValueError("company_limit must be positive")
     if source_path.resolve() == target_path.resolve():
         raise ValueError("target master must not replace the source master")
-    source = sqlite3.connect(f"file:{source_path.resolve().as_posix()}?mode=ro", uri=True)
+    source = sqlite3.connect(source_path.resolve().as_uri() + "?mode=ro", uri=True)
     source.row_factory = sqlite3.Row
     selected: list[dict] = []
     seen_companies: set[str] = set()

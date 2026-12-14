@@ -10,7 +10,7 @@ from app.models import Suppression
 
 
 def _seed_connection(path: Path) -> sqlite3.Connection:
-    return sqlite3.connect(f"file:{path.resolve().as_posix()}?mode=ro", uri=True)
+    return sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
 
 
 def import_internal_nogo_seed(session: Session, seed_path: Path) -> dict[str, int]:

@@ -9,15 +9,19 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Iterator
 from datetime import datetime, timedelta
+from heapq import merge
 
 from sqlalchemy import func
+from sqlalchemy.orm import load_only
 from sqlmodel import Session, select
 
 from app.models import Company, Contact, EmailDraft, EmailTemplate, SendRecord, Suppression, TemplateRotationPolicy
 from app.services.no_go_companies import is_no_go_company
 from app.services.email_quality import validate_contact_email
-from app.services.queue import resolve_primary_contact
+from app.services.importer import email_match_key
+from app.services.queue import primary_contact_rank
 from app.services.render_validation import template_references_field
 from app.services.suppression import suppression_matches_email
 from app.services.template_targeting import product_match_score, template_matches_target
@@ -33,6 +37,7 @@ SPECIALIST_DEFAULT_KEYWORDS = "sports,line marking,linemarking,pitch marking,sta
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 COMPANY_SUCCESS_COOLDOWN_HOURS = 48
 RECIPIENT_SUCCESS_COOLDOWN_DAYS = 7
+PLANNER_BATCH_SIZE = 125
 EMAIL_PLANNER_LIBRARIES = {"terminal", "dealer"}
 
 
@@ -127,12 +132,20 @@ def _company_is_no_go(company: Company) -> bool:
     return is_no_go_company(company)
 
 
-def _is_suppressed(contact: Contact, suppressions: list[Suppression]) -> bool:
-    return any(suppression_matches_email(item, contact.email) for item in suppressions)
+_SuppressionIndex = dict[str, list[tuple[int, Suppression]]]
 
 
-def _eligible_primary_contact(session: Session, company_id: str, suppressions: list[Suppression]) -> tuple[Contact | None, str | None]:
-    contact = resolve_primary_contact(session, company_id)
+def _is_suppressed(contact: Contact, suppressions: _SuppressionIndex) -> bool:
+    # Validated addresses can match only their own mailbox or their exact @domain.
+    email = (contact.email or "").strip().casefold()
+    domain = "@" + email.rpartition("@")[2]
+    matches = merge(suppressions.get(email, ()), suppressions.get(domain, ()))
+    return any(suppression_matches_email(item, contact.email) for _, item in matches)
+
+
+def _eligible_primary_contact(
+    contact: Contact | None, suppressions: _SuppressionIndex,
+) -> tuple[Contact | None, str | None]:
     if contact is None:
         return None, "no_active_contact"
     if (contact.email_send_status or "include").casefold() != "include":
@@ -158,7 +171,11 @@ def _latest_successes(session: Session) -> tuple[dict[str, datetime], dict[str, 
     latest_company: dict[str, datetime] = {}
     latest_recipient: dict[str, datetime] = {}
     used_templates: dict[str, set[int]] = defaultdict(set)
-    for record in session.exec(select(SendRecord)).all():
+    history = select(
+        SendRecord.company_id, SendRecord.recipient_email, SendRecord.template_id,
+        SendRecord.smtp_status, SendRecord.sent_at, SendRecord.activity_date,
+    ).execution_options(yield_per=PLANNER_BATCH_SIZE)
+    for record in session.exec(history):
         if (record.smtp_status or "").casefold() not in SUCCESS_STATUSES:
             continue
         sent_at = persisted_utc(record.sent_at or record.activity_date)
@@ -167,12 +184,61 @@ def _latest_successes(session: Session) -> tuple[dict[str, datetime], dict[str, 
         company_id = record.company_id
         if company_id and (company_id not in latest_company or sent_at > latest_company[company_id]):
             latest_company[company_id] = sent_at
-        recipient_email = _normal(record.recipient_email)
+        recipient_email = email_match_key(record.recipient_email)
         if recipient_email and (recipient_email not in latest_recipient or sent_at > latest_recipient[recipient_email]):
             latest_recipient[recipient_email] = sent_at
         if record.template_id is not None:
             used_templates[company_id].add(record.template_id)
     return latest_company, latest_recipient, used_templates
+
+
+def _primary_contacts(session: Session, company_ids: list[str]) -> dict[str, Contact]:
+    best: dict[str, Contact] = {}
+    if not company_ids:
+        return best
+    contacts = session.exec(
+        select(Contact)
+        .options(load_only(Contact.id, Contact.company_id, Contact.email, Contact.is_primary,
+                           Contact.priority_contact_rank, Contact.email_send_status, Contact.priority_roll_status))
+        .where(Contact.company_id.in_(company_ids), Contact.status == "active")
+        .execution_options(yield_per=PLANNER_BATCH_SIZE)
+    )
+    for contact in contacts:
+        previous = best.get(contact.company_id)
+        if previous is None or primary_contact_rank(contact) < primary_contact_rank(previous):
+            best[contact.company_id] = contact
+    return best
+
+
+def _planner_candidates(
+    session: Session, customer_library: str, active_company_ids: set[str],
+    latest_company_success: dict[str, datetime], company_cooldown_cutoff: datetime,
+) -> Iterator[tuple[Company, Contact | None, str | None]]:
+    companies = session.exec(
+        select(Company)
+        .options(load_only(Company.id, Company.name, Company.country, Company.company_type, Company.source,
+                           Company.notes, Company.company_intro, Company.status, Company.is_blacklisted))
+        .where(
+            (func.lower(func.trim(func.coalesce(Company.customer_library, ""))) == "terminal")
+            if customer_library == "terminal" else
+            (func.lower(func.trim(func.coalesce(Company.customer_library, ""))) != "terminal")
+        )
+        .order_by(Company.priority, Company.name)
+        .execution_options(yield_per=PLANNER_BATCH_SIZE)
+    )
+    for batch in companies.partitions(PLANNER_BATCH_SIZE):
+        reasons = {}
+        for company in batch:
+            if company.id in active_company_ids:
+                reasons[company.id] = "active_draft"
+            elif _company_is_no_go(company):
+                reasons[company.id] = "no_go_company"
+            elif (sent := latest_company_success.get(company.id)) and sent >= company_cooldown_cutoff:
+                reasons[company.id] = "company_48h_cooldown"
+        primary = _primary_contacts(session, [c.id for c in batch if c.id not in reasons])
+        # Read in batches but emit every decision in the original company order.
+        for company in batch:
+            yield company, primary.get(company.id), reasons.get(company.id)
 
 
 def build_batch_plan(
@@ -201,7 +267,12 @@ def build_batch_plan(
         if (policy := policies.get(template.id)) and _matches_policy_placeholder(policy)
     ]
     enabled_templates.sort(key=lambda item: (policies[item.id].priority, item.id or 0))
-    suppressions = session.exec(select(Suppression)).all()
+    # Preserve rule order and duplicates. The matcher still checks each expiry.
+    suppressions: _SuppressionIndex = defaultdict(list)
+    for index, item in enumerate(session.exec(select(Suppression))):
+        key = (item.email or "").strip().casefold()
+        if key:
+            suppressions[key].append((index, item))
     active_company_ids = set(session.exec(
         select(EmailDraft.company_id).where(EmailDraft.status.in_(ACTIVE_DRAFT_STATUSES))
     ).all())
@@ -213,30 +284,19 @@ def build_batch_plan(
     total_newly_queueable = 0
     excluded: list[dict] = []
     already_arranged: list[dict] = []
-    companies = session.exec(
-        select(Company)
-        .where(
-            (func.lower(func.trim(func.coalesce(Company.customer_library, ""))) == "terminal")
-            if customer_library == "terminal" else
-            (func.lower(func.trim(func.coalesce(Company.customer_library, ""))) != "terminal")
-        )
-        .order_by(Company.priority, Company.name)
-    ).all()
-    for company in companies:
-        if company.id in active_company_ids:
-            already_arranged.append({"company_id": company.id, "company": company.name, "reason": "active_draft"})
+    candidates = _planner_candidates(
+        session, customer_library, active_company_ids, latest_company_success, company_cooldown_cutoff,
+    )
+    for company, primary, reason in candidates:
+        if reason:
+            target = already_arranged if reason == "active_draft" else excluded
+            target.append({"company_id": company.id, "company": company.name, "reason": reason})
             continue
-        if _company_is_no_go(company):
-            excluded.append({"company_id": company.id, "company": company.name, "reason": "no_go_company"})
-            continue
-        if (last_success := latest_company_success.get(company.id)) and last_success >= company_cooldown_cutoff:
-            excluded.append({"company_id": company.id, "company": company.name, "reason": "company_48h_cooldown"})
-            continue
-        contact, contact_reason = _eligible_primary_contact(session, company.id, suppressions)
+        contact, contact_reason = _eligible_primary_contact(primary, suppressions)
         if contact is None:
             excluded.append({"company_id": company.id, "company": company.name, "reason": contact_reason})
             continue
-        if (last_success := latest_recipient_success.get(_normal(contact.email))) and last_success >= recipient_cooldown_cutoff:
+        if (last_success := latest_recipient_success.get(email_match_key(contact.email))) and last_success >= recipient_cooldown_cutoff:
             excluded.append({"company_id": company.id, "company": company.name, "reason": "recipient_7d_cooldown"})
             continue
         compatible = [
@@ -308,9 +368,11 @@ def update_rotation_policy(
 ) -> TemplateRotationPolicy:
     if scope not in VALID_SCOPES:
         raise ValueError("Unknown template rotation scope.")
-    template = session.get(EmailTemplate, template_id)
+    template = session.get(EmailTemplate, template_id, populate_existing=True)
     if template is None or template.template_type != "first_touch":
         raise ValueError("Template must be a first-touch template.")
+    if not template.is_active:
+        raise ValueError("该模板已停用，请刷新后选择当前模板。")
     if template_references_field(template, "region"):
         raise ValueError("Templates that require company region cannot participate in automatic rotation.")
     policy = ensure_rotation_policy(session, template)

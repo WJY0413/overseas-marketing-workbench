@@ -1,0 +1,231 @@
+"""Workbench 6 桌面入口。程序只读，配置、用户数据与已验证的升级包分开保存。"""
+from __future__ import annotations
+
+from contextlib import closing, contextmanager
+import json
+import logging
+import os
+from pathlib import Path
+import shutil
+import socket
+import sqlite3
+import subprocess
+import sys
+from threading import Lock, Thread
+import time
+
+BUNDLED = Path(__file__).resolve().parent
+HOST, PORT = "127.0.0.1", 8001
+URL = f"http://{HOST}:{PORT}"
+
+
+def user_folder() -> Path:
+    if sys.platform == "darwin":
+        return Path.home() / "Library/Application Support/Workbench"
+    return Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local/share")) / "Workbench"
+
+
+def prepare(home: Path) -> None:
+    home.mkdir(mode=0o700, parents=True, exist_ok=True)
+    os.chdir(home)
+    if not Path(".env").exists():
+        shutil.copyfile(BUNDLED / ".env.example", ".env")
+    if sys.platform == "darwin" and "SSL_CERT_FILE" not in os.environ:
+        import certifi
+        os.environ["SSL_CERT_FILE"] = certifi.where()
+
+
+def write_marker(file: Path, version: str) -> None:
+    tmp = file.with_suffix(".tmp")
+    tmp.write_text(version, encoding="ascii")
+    tmp.replace(file)
+
+
+def select_core(home: Path) -> tuple[Path, bool]:
+    """启动确认前不覆盖 active。更新的首次启动失败，下次仍使用先前版本。"""
+    from desktop_updates import version_key
+    current = version_key((BUNDLED / "VERSION").read_text().strip())
+    core = BUNDLED
+    for key in ("active", "pending"):
+        marker = home / key
+        if not marker.exists():
+            continue
+        try:
+            value = marker.read_text(encoding="ascii").strip()
+            if key == "pending":
+                marker.unlink()
+            parsed = version_key(value)
+            if parsed[0] != current[0] or parsed <= current:
+                continue
+            directory = home / "versions" / value
+            if (directory / "VERSION").read_text().strip() != value or not (directory / "app/__init__.py").is_file():
+                raise ValueError("更新目录不完整")
+        except (OSError, ValueError):
+            logging.warning("忽略无效的版本标记 %s", key, exc_info=True)
+            continue
+        core, current = directory, parsed
+        if key == "pending":
+            return core, True
+    return core, False
+
+
+def backup_before_update(home: Path, version: str) -> None:
+    """在新版本建表、迁移或启动调度器之前，使用 SQLite 的在线备份包含 WAL。"""
+    from app.config import get_settings
+    from sqlalchemy.engine import make_url
+    settings = get_settings()
+    db = make_url(settings.resolved_database_url)
+    if db.get_backend_name() != "sqlite" or not db.database or db.database == ":memory:":
+        raise ValueError("此数据库需要由管理员手动备份和升级。")
+    target = home / "backups" / (time.strftime("%Y%m%d-%H%M%S") + "-before-" + version)
+    target.mkdir(mode=0o700, parents=True)
+    for path in (home / ".env", settings.data_dir / ".secret_key"):
+        if path.is_file():
+            shutil.copy2(path, target / path.name)
+    for path, output in ((Path(db.database), "workbench.db"), (settings.linkedin_master_path, "linkedin_people_master.sqlite")):
+        if path.is_file():
+            with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as src, \
+                    closing(sqlite3.connect(target / output)) as dst:
+                src.backup(dst)
+
+
+@contextmanager
+def local_server(listener: socket.socket):
+    import uvicorn
+    from app.main import app
+    from starlette.responses import PlainTextResponse
+
+    app.state.desktop = True
+
+    @app.middleware("http")
+    async def local_only(request, call_next):
+        # 桌面表单仅接受本机页面。保留本机 AI 工具无 Origin 的请求。
+        if request.headers.get("host") not in {f"{HOST}:{PORT}", f"localhost:{PORT}"}:
+            return PlainTextResponse("Local Workbench only", 403)
+        origin = request.headers.get("origin")
+        if request.method not in ("GET", "HEAD") and origin and origin not in (URL, f"http://localhost:{PORT}"):
+            return PlainTextResponse("Local Workbench only", 403)
+        return await call_next(request)
+
+    server = uvicorn.Server(uvicorn.Config(app, host=HOST, port=PORT, log_config=None, access_log=False))
+    thread = Thread(target=server.run, kwargs={"sockets": [listener]})
+    thread.start()
+    try:
+        while not server.started:
+            if not thread.is_alive():
+                raise RuntimeError("工作台服务启动失败，请检查 desktop.log。")
+            time.sleep(0.05)
+        yield
+    finally:
+        server.should_exit = True
+        thread.join()
+
+
+def show_desktop(home: Path, version: str, confirm_start) -> None:
+    import webview
+    from webview.menu import Menu, MenuAction
+    import desktop_updates
+
+    webview.settings["ALLOW_DOWNLOADS"] = True
+    window = webview.create_window(f"Workbench {version}", URL, width=1280, height=830,
+                                    min_size=(740, 540), confirm_close=True)
+    update_lock = Lock()
+
+    def loaded():
+        # 服务监听成功并不表示模板和 JS 能正常打开。实际显示群发页后再记住新版。
+        if (window.get_current_url() or "").rstrip("/") == URL and window.evaluate_js(
+            "!!document.getElementById('send-console') && document.documentElement.dataset.workbenchReady === '1'"
+        ):
+            confirm_start()
+
+    window.events.loaded += loaded
+
+    def notify(text):
+        if not window.events.closed.is_set():
+            window.run_js("alert(" + json.dumps(text) + ")")
+
+    def update():
+        if not update_lock.acquire(blocking=False):
+            return
+        try:
+            if (home / "pending").exists():
+                notify("更新已准备好，下次打开 Workbench 时生效。")
+                return
+            release = desktop_updates.check(version)
+            # 检查网络期间可能已退出。窗口关闭后不能再请求原生弹窗。
+            if window.events.closed.is_set():
+                return
+            if not release:
+                notify(f"当前版本 {version}，没有可用的兼容更新。")
+                return
+            if window.create_confirmation_dialog("检查更新", f"发现 Workbench {release.version}。下载更新并在下次打开时启用？"):
+                desktop_updates.stage(release, home / "versions", BUNDLED)
+                write_marker(home / "pending", release.version)
+                notify("下载和校验已完成。当前任务将继续，下次打开时备份数据并升级。")
+        except Exception:
+            logging.exception("Desktop update failed")
+            notify("未能完成更新，当前版本仍可使用。请检查网络或查看数据目录中的 desktop.log。")
+        finally:
+            update_lock.release()
+
+    def open_folder():
+        if sys.platform == "win32":
+            os.startfile(str(home))
+        else:
+            subprocess.Popen(["open", str(home)])
+
+    menu = Menu("工作台", [MenuAction("检查更新…", update), MenuAction("打开数据目录", open_folder)])
+    webview.start(gui="edgechromium" if sys.platform == "win32" else None, menu=[menu], localization={
+        "global.quitConfirmation": "退出后定时发送会停止，正在处理的任务将先结束。确定退出？",
+        "global.ok": "确定", "global.cancel": "取消", "global.quit": "退出",
+    })
+
+
+def launch(home: Path) -> None:
+    # 先独占端口再接触数据库，防止与旧版或第二个桌面实例同时调度。
+    with socket.socket() as listener:
+        if sys.platform == "win32":
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind((HOST, PORT))
+        listener.listen()
+        prepare(home)
+        core, upgrading = select_core(home)
+        sys.path.insert(0, str(core))
+        version = (core / "VERSION").read_text().strip()
+        def confirm_start():
+            nonlocal upgrading
+            if upgrading:
+                write_marker(home / "active", version)
+                upgrading = False
+
+        try:
+            if upgrading:
+                backup_before_update(home, version)
+            with local_server(listener):
+                show_desktop(home, version, confirm_start)
+        finally:
+            if upgrading:
+                # 保留失败版本供排查，允许再次下载同版本并重新校验。
+                failed = home / "versions" / f"failed-{version}-{time.time_ns()}"
+                core.rename(failed)
+
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(BUNDLED))
+    folder = user_folder()
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if sys.stdout is None or sys.stderr is None:
+        sys.stdout = sys.stderr = open(os.devnull, "w")
+    logging.basicConfig(filename=folder / "desktop.log", encoding="utf-8", level=logging.WARNING)
+    try:
+        if sys.platform == "win32":
+            from webview.platforms.winforms import is_chromium
+            if not is_chromium:
+                raise RuntimeError("请安装 Microsoft Edge WebView2 Runtime 和 .NET Framework 4.8。")
+        launch(folder)
+    except Exception:
+        logging.exception("Desktop launch failed")
+        raise

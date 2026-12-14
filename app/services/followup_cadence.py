@@ -6,13 +6,16 @@ import json
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func
+from sqlalchemy import func, update
+from sqlalchemy.orm import load_only
 from sqlmodel import Session, select
 
-from app.models import Company, Contact, EmailDraft, EmailEvent, EmailTemplate, SendRecord
+from app.models import Company, Contact, EmailDraft, EmailEvent, EmailTemplate, SendRecord, Suppression
 from app.services.app_settings import get_app_setting, set_app_setting
+from app.services.no_go_companies import is_no_go_company
 from app.services.render_validation import rendered_message_field_issues
-from app.services.signatures import get_signature_template, is_signature_template
+from app.services.signatures import is_signature_template, signature_source
+from app.services.suppression import active_suppression_rules, email_matches_suppression_rules
 from app.services.templates import render_template
 from app.time_utils import utc_now
 
@@ -21,7 +24,6 @@ CADENCE_SETTING_KEY = "followup_dual_counter_v1"
 CONTACT_STEP_HOURS = 24
 COMPANY_SWITCH_MIN_HOURS = 48
 DEFAULT_PRIORITIES = ("A", "B", "C")
-STOPPED_COMPANY_STATUSES = {"replied", "unsubscribed", "paused", "blacklisted"}
 OPEN_DRAFT_STATUSES = ("draft", "pending_review", "approved", "queued", "sending", "send_unknown")
 
 
@@ -145,25 +147,42 @@ def _decision_for_contact(records: list[SendRecord], contact_id: int, now: datet
     )
 
 
-def _successful_history_by_company(session: Session) -> dict[int, list[SendRecord]]:
+def _successful_history_by_company(session: Session) -> dict[str, list[SendRecord]]:
     records = session.exec(
         select(SendRecord)
+        .options(load_only(SendRecord.id, SendRecord.company_id, SendRecord.contact_id, SendRecord.sent_at))
         .where(func.lower(SendRecord.smtp_status) == "sent", SendRecord.sent_at != None)
         .order_by(SendRecord.company_id, SendRecord.sent_at, SendRecord.id)
     ).all()
-    history: dict[int, list[SendRecord]] = {}
+    history: dict[str, list[SendRecord]] = {}
     for record in records:
         history.setdefault(record.company_id, []).append(record)
     return history
 
 
-def _has_open_draft_for_company(session: Session, company_id: int) -> bool:
-    return session.exec(
-        select(EmailDraft).where(
-            EmailDraft.company_id == company_id,
-            EmailDraft.status.in_(OPEN_DRAFT_STATUSES),
+def _open_drafts_for_company(company_id):
+    return select(EmailDraft.id).where(
+        EmailDraft.company_id == company_id,
+        EmailDraft.status.in_(OPEN_DRAFT_STATUSES),
+    )
+
+
+def _followup_candidates(session: Session, history: dict[str, list[SendRecord]]):
+    # Use the exact latest record selected by the cadence. Bound the IN list
+    # for SQLite and let the existing write-time check handle competing drafts.
+    latest = [records[-1].id for records in history.values()]
+    for start in range(0, len(latest), 500):
+        yield from session.exec(
+            select(Company, Contact)
+            .select_from(SendRecord)
+            .join(Company, Company.id == SendRecord.company_id)
+            .join(Contact, Contact.id == SendRecord.contact_id)
+            .where(
+                SendRecord.id.in_(latest[start:start + 500]),
+                Contact.status == "active",
+                ~_open_drafts_for_company(Company.id).exists(),
+            )
         )
-    ).first() is not None
 
 
 def scan_staged_followups(session: Session) -> dict[str, int] | None:
@@ -195,31 +214,29 @@ def generate_dual_counter_followups(
 
     generated = 0
     now = utc_now()
-    eligible: list[tuple[int, datetime, int, Company, Contact, FollowUpDecision]] = []
+    suppression_rules = active_suppression_rules(session.exec(select(Suppression)).all(), now)
+    eligible: list[tuple[int, datetime, str, Company, Contact, FollowUpDecision]] = []
     priority_rank = {"A": 0, "B": 1, "C": 2}
-    for company_id, records in _successful_history_by_company(session).items():
-        latest_record = records[-1]
-        company = session.get(Company, company_id)
-        contact = session.get(Contact, latest_record.contact_id)
-        if company is None or contact is None or contact.status != "active":
+    history = _successful_history_by_company(session)
+    for company, contact in _followup_candidates(session, history):
+        priority = (company.priority or "").strip().upper()
+        if is_no_go_company(company) or priority not in normalised_priorities:
             continue
-        if company.status in STOPPED_COMPANY_STATUSES or company.priority not in normalised_priorities:
-            continue
-        if _has_open_draft_for_company(session, company.id):
+        if email_matches_suppression_rules(suppression_rules, contact.email):
             continue
 
-        decision = _decision_for_contact(records, contact.id, now)
+        decision = _decision_for_contact(history[company.id], contact.id, now)
         if decision.due_at > now:
             continue
-        eligible.append((priority_rank.get(company.priority, 99), decision.due_at, company.id, company, contact, decision))
+        eligible.append((priority_rank.get(priority, 99), decision.due_at, company.id, company, contact, decision))
 
     selected = sorted(eligible, key=lambda item: (item[0], item[1], item[2]))
     if limit is not None:
         selected = selected[:limit]
     for _, _, _, company, contact, decision in selected:
-        signature_template = get_signature_template(session)
+        source = signature_source(session)
         try:
-            subject, html, text, snapshot = render_template(template, company, contact, session=session)
+            subject, html, text, snapshot = render_template(template, company, contact, session=session, source=source)
             render_issues = rendered_message_field_issues(
                 subject=subject,
                 body_html=html,
@@ -232,11 +249,27 @@ def generate_dual_counter_followups(
             subject, html, text = template.subject, template.body_html, template.body_text
             snapshot = json.dumps({"template_id": template.id, "render_error": str(exc)}, ensure_ascii=False)
             render_error = f"Template render error: {exc}"
+        # Claim the company and recheck the open-draft gate in one write.
+        # A reply, NO-GO import or competing scan may have committed during rendering.
+        claimed = session.exec(
+            update(Company)
+            .where(
+                Company.id == company.id,
+                Company.status == company.status,
+                Company.is_blacklisted == company.is_blacklisted,
+                Company.priority == company.priority,
+                ~_open_drafts_for_company(company.id).exists(),
+            )
+            .values(status="follow_up_due", next_follow_up_at=decision.due_at, updated_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        if claimed.rowcount != 1:
+            continue
         draft = EmailDraft(
             company_id=company.id,
             contact_id=contact.id,
             template_id=template.id,
-            signature_template_id=signature_template.id if signature_template else None,
+            signature_template_id=source.template.id if source.template else None,
             subject=subject,
             body_html=html,
             body_text=text,
@@ -267,10 +300,6 @@ def generate_dual_counter_followups(
                 ),
             )
         )
-        company.status = "follow_up_due"
-        company.next_follow_up_at = decision.due_at
-        company.updated_at = now
-        session.add(company)
         generated += 1
     session.commit()
     result = {"followup_drafts": generated}

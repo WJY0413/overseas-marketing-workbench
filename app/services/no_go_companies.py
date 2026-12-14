@@ -1,7 +1,9 @@
 import csv
 import re
+from contextlib import closing
 from io import BytesIO, StringIO
 from pathlib import Path
+from zipfile import BadZipFile
 
 from sqlmodel import Session, select
 
@@ -17,7 +19,6 @@ COMPANY_HEADER_ALIASES = {
     "company",
     "company name",
     "company_name",
-    "name",
     "公司",
     "公司名称",
     "企业",
@@ -59,10 +60,15 @@ def _names_from_rows(rows: list[list[object]]) -> list[str]:
     company_column = 0
     data_start = 0
     for index, value in enumerate(first_row):
-        if company_match_key(value) in COMPANY_HEADER_ALIASES:
+        header = company_match_key(value)
+        if header in COMPANY_HEADER_ALIASES:
             company_column = index
             data_start = 1
             break
+        # Contact exports also use Name for a person. Prefer an explicit company column.
+        if header == "name" and not data_start:
+            company_column = index
+            data_start = 1
 
     names: list[str] = []
     for row in populated_rows[data_start:]:
@@ -95,14 +101,15 @@ def parse_no_go_company_file(payload: bytes, filename: str) -> list[str]:
         # Ordinary blacklist checks and text imports do not need Excel/NumPy.
         from openpyxl import load_workbook
 
-        workbook = load_workbook(BytesIO(payload), read_only=True, data_only=True)
         names: list[str] = []
         try:
-            for worksheet in workbook.worksheets:
-                rows = [list(row) for row in worksheet.iter_rows(values_only=True)]
-                names.extend(_names_from_rows(rows))
-        finally:
-            workbook.close()
+            with closing(load_workbook(BytesIO(payload), read_only=True, data_only=True)) as workbook:
+                for worksheet in workbook.worksheets:
+                    rows = [list(row) for row in worksheet.iter_rows(values_only=True)]
+                    names.extend(_names_from_rows(rows))
+        except (BadZipFile, KeyError, SyntaxError) as exc:
+            # Missing workbook parts raise KeyError. Both supported XML parsers use SyntaxError subclasses.
+            raise ValueError("无法读取 NO-GO Excel 文件，请检查文件是否完整，或另存为 .xlsx 后重试。") from exc
         return names
     raise ValueError("仅支持 .xlsx、.xlsm、.csv 或 .txt NO-GO 公司名单。")
 
@@ -114,8 +121,28 @@ def import_no_go_companies(
 ) -> dict[str, int]:
     companies = session.exec(select(Company)).all()
     company_by_key: dict[str, Company] = {}
+    ambiguous_keys: set[str] = set()
     for company in companies:
-        company_by_key.setdefault(company_match_key(company.name), company)
+        key = company_match_key(company.name)
+        first = company_by_key.get(key)
+        if first is None:
+            company_by_key[key] = company
+        elif key and not (is_no_go_company(first) and is_no_go_company(company)):
+            ambiguous_keys.add(key)
+
+    # The upload identifies companies by name only. Check the whole list before staging any writes.
+    if ambiguous_keys:
+        conflicts = [(i, name) for i, name in enumerate(names, 1) if company_match_key(name) in ambiguous_keys]
+        if conflicts:
+            # The CRM displays this error via a redirect URL.
+            details = "、".join(
+                f"第 {i} 项“{name[:60]}{'…' if len(name) > 60 else ''}”" for i, name in conflicts[:5]
+            )
+            if len(conflicts) > 5:
+                details += f"等共 {len(conflicts)} 项"
+            raise ValueError(
+                f"本次 NO-GO 名单未写入。名单{details}对应多家公司，无法按名称区分。请核对同名记录，其余公司可另行导入。"
+            )
 
     result = {
         "input": 0,

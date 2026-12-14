@@ -17,7 +17,7 @@ def main() -> int:
     if not args.database.exists():
         print(f"staging validation failed: database does not exist: {args.database}", file=sys.stderr)
         return 2
-    connection = sqlite3.connect(f"file:{args.database.resolve().as_posix()}?mode=ro", uri=True)
+    connection = sqlite3.connect(args.database.resolve().as_uri() + "?mode=ro", uri=True)
     try:
         integrity = connection.execute("PRAGMA integrity_check").fetchone()[0]
         foreign_keys = connection.execute("PRAGMA foreign_key_check").fetchall()
