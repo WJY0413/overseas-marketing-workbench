@@ -1,8 +1,6 @@
 from dataclasses import dataclass
 from functools import lru_cache
 
-import dns.exception
-import dns.resolver
 from email_validator import EmailNotValidError, caching_resolver, validate_email
 
 
@@ -79,6 +77,9 @@ def _split_email(email: str) -> tuple[str, str]:
 
 
 def _domain_accepts_mail(domain: str) -> tuple[str, str]:
+    import dns.exception
+    import dns.resolver
+
     resolver = _dns_resolver()
     saw_no_answer = False
     try:

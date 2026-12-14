@@ -63,3 +63,25 @@ class DesktopPorts(TestCase):
                     self.fail("second scheduler")
             with desktop.single_instance(home):
                 self.assertFalse((home / "data").exists())
+
+    def test_repeated_launch_stops_before_startup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            with desktop.single_instance(home), patch.object(desktop, "verify_program") as verify, \
+                    patch.object(desktop, "bind_local") as bind, patch.object(desktop, "preload_windows") as preload:
+                for _ in range(10):
+                    with self.assertRaises(desktop.DuplicateInstance):
+                        desktop.launch(home)
+                verify.assert_not_called()
+                bind.assert_not_called()
+                preload.assert_not_called()
+            with desktop.single_instance(home):
+                self.assertFalse((home / "desktop.url.txt").exists())
+
+    def test_legacy_warning_is_not_silenced(self):
+        listener = Mock()
+        listener.bind.side_effect = OSError(errno.EADDRINUSE, "busy")
+        with patch.object(desktop, "legacy_workbench", return_value=True):
+            with self.assertRaises(desktop.AlreadyOpen) as raised:
+                desktop.bind_local(listener, 8001)
+            self.assertNotIsInstance(raised.exception, desktop.DuplicateInstance)

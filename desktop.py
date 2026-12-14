@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import closing, contextmanager
+import errno
 import hashlib
 import json
 import logging
@@ -84,6 +85,8 @@ def write_marker(file: Path, version: str) -> None:
 
 def select_core(home: Path) -> tuple[Path, bool]:
     """启动确认前不覆盖 active。更新的首次启动失败，下次仍使用先前版本。"""
+    if not (home / "active").exists() and not (home / "pending").exists():
+        return BUNDLED, False
     from desktop_updates import version_key
     current = version_key((BUNDLED / "VERSION").read_text().strip())
     core = BUNDLED
@@ -158,7 +161,7 @@ def local_server(listener: socket.socket):
         while not server.started:
             if not thread.is_alive():
                 raise RuntimeError("工作台服务启动失败，请检查 desktop.log。")
-            time.sleep(0.05)
+            time.sleep(0.01)
         yield
     finally:
         server.should_exit = True
@@ -168,7 +171,6 @@ def local_server(listener: socket.socket):
 def show_desktop(home: Path, version: str, confirm_start) -> None:
     import webview
     from webview.menu import Menu, MenuAction
-    import desktop_updates
 
     webview.settings["ALLOW_DOWNLOADS"] = True
     window = webview.create_window(f"Workbench {version}", URL, width=1280, height=830,
@@ -195,6 +197,7 @@ def show_desktop(home: Path, version: str, confirm_start) -> None:
             if (home / "pending").exists():
                 notify("更新已准备好，下次打开 Workbench 时生效。")
                 return
+            import desktop_updates
             release = desktop_updates.check(version)
             # 检查网络期间可能已退出。窗口关闭后不能再请求原生弹窗。
             if window.events.closed.is_set():
@@ -238,21 +241,66 @@ class AlreadyOpen(OSError):
     pass
 
 
+class DuplicateInstance(AlreadyOpen):
+    """本数据目录已有实例持锁，包括窗口尚未显示的阶段。"""
+
+
+def activate_existing(home: Path) -> None:
+    import ctypes
+    from ctypes import wintypes
+
+    # 第一个字节由 Windows 锁定。只读取后面的 PID，避免激活其他工作台。
+    try:
+        with (home / "desktop.lock").open("rb", buffering=0) as lock:
+            lock.seek(1)
+            owner = int(lock.read(24))
+    except (ValueError, OSError):
+        return  # 首个进程刚拿到锁或正在退出。
+    user = ctypes.windll.user32
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def visit(handle, _):
+        hwnd = wintypes.HWND(handle)
+        pid = wintypes.DWORD()
+        user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value == owner and user.IsWindowVisible(hwnd):
+            title = ctypes.create_unicode_buffer(64)
+            user.GetWindowTextW(hwnd, title, len(title))
+            if title.value.startswith("Workbench "):
+                if user.IsIconic(hwnd):
+                    user.ShowWindowAsync(hwnd, 9)  # SW_RESTORE
+                user.SetForegroundWindow(hwnd)
+                return False
+        return True
+
+    user.EnumWindows(visit, 0)
+
+
 @contextmanager
 def single_instance(home: Path):
     # 锁由系统随进程释放。端口变化、残留文件都不会让第二个调度器启动。
     home.mkdir(parents=True, exist_ok=True)
-    with (home / "desktop.lock").open("a+b") as lock:
-        try:
-            if sys.platform == "win32":
-                import msvcrt
-                lock.seek(0)
-                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
+    with (home / "desktop.lock").open("a+b", buffering=0) as lock:
+        if sys.platform == "win32":
+            import ctypes
+            import msvcrt
+            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+            handle = ctypes.c_void_p(msvcrt.get_osfhandle(lock.fileno()))
+            # 与旧版 msvcrt.locking 锁住同一字节。直接区分锁冲突和磁盘错误。
+            if not kernel.LockFile(handle, 0, 0, 1, 0):
+                code = ctypes.get_last_error()
+                if code == 33:  # ERROR_LOCK_VIOLATION
+                    raise DuplicateInstance("工作台已启动。")
+                raise ctypes.WinError(code)
+            lock.truncate(1)
+            lock.seek(1)
+            lock.write(str(os.getpid()).encode("ascii"))
+        else:
+            import fcntl
+            try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as exc:
-            raise AlreadyOpen("工作台正在运行或数据目录无法锁定。请切回已有窗口，或检查数据目录权限。") from exc
+            except BlockingIOError as exc:
+                raise DuplicateInstance("工作台已启动。") from exc
         yield
 
 
@@ -272,7 +320,6 @@ def legacy_workbench(port: int) -> bool:
 
 
 def bind_local(listener: socket.socket, preferred: int) -> int:
-    import errno
     try:
         listener.bind((HOST, preferred))
     except OSError as exc:
@@ -286,9 +333,24 @@ def bind_local(listener: socket.socket, preferred: int) -> int:
     return listener.getsockname()[1]
 
 
+def preload_windows() -> None:
+    # 主线程加载 .NET，同时导入已校验的后端。两者成功后才进入服务生命周期并启动调度器。
+    from concurrent.futures import ThreadPoolExecutor
+    from importlib import import_module
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        backend = pool.submit(import_module, "app.main")
+        from webview.platforms.winforms import is_chromium
+        if not is_chromium:
+            raise RuntimeError("请安装 Microsoft Edge WebView2 Runtime 和 .NET Framework 4.8。")
+        backend.result()
+
+
 def launch(home: Path) -> None:
     global PORT, URL
     with single_instance(home), socket.socket() as listener:
+        if (BUNDLED / MANIFEST).is_file():
+            verify_program(BUNDLED)
         if sys.platform == "win32":
             listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         else:
@@ -308,6 +370,8 @@ def launch(home: Path) -> None:
         try:
             if upgrading:
                 backup_before_update(home, version)
+            if sys.platform == "win32":
+                preload_windows()
             with local_server(listener):
                 endpoint = home / "desktop.url.txt"
                 endpoint.write_text(URL, encoding="ascii")
@@ -331,13 +395,10 @@ if __name__ == "__main__":
         sys.stdout = sys.stderr = open(os.devnull, "w")
     logging.basicConfig(filename=folder / "desktop.log", encoding="utf-8", level=logging.WARNING)
     try:
-        if (BUNDLED / MANIFEST).is_file():
-            verify_program(BUNDLED)
-        if sys.platform == "win32":
-            from webview.platforms.winforms import is_chromium
-            if not is_chromium:
-                raise RuntimeError("请安装 Microsoft Edge WebView2 Runtime 和 .NET Framework 4.8。")
         launch(folder)
+    except DuplicateInstance:
+        if sys.platform == "win32":
+            activate_existing(folder)
     except AlreadyOpen as exc:
         if sys.platform != "win32":
             raise

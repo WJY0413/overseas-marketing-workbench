@@ -1,4 +1,7 @@
-from cryptography.fernet import Fernet, InvalidToken
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from cryptography.fernet import Fernet
 
 from app.config import get_settings
 
@@ -12,12 +15,14 @@ def _load_or_create_key() -> bytes:
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         return path.read_bytes().strip()
+    from cryptography.fernet import Fernet
     key = Fernet.generate_key()
     path.write_bytes(key)
     return key
 
 
-def _fernet() -> Fernet:
+def _fernet() -> "Fernet":
+    from cryptography.fernet import Fernet
     return Fernet(_load_or_create_key())
 
 
@@ -28,6 +33,7 @@ def encrypt_secret(value: str) -> str:
 def decrypt_secret(value: str | None) -> str:
     if not value:
         return ""
+    from cryptography.fernet import InvalidToken
     try:
         return _fernet().decrypt(value.encode("ascii")).decode("utf-8")
     except InvalidToken as exc:
