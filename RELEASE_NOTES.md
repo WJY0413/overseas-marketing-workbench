@@ -1,6 +1,10 @@
 # Workbench 6.0.1 · Windows x64
 
-从 5.05 升级时，请先暂停队列、核对未完成的投递并备份旧目录。下载 **Workbench-6.0.1-Windows-Setup.exe**，关闭旧版后运行。Windows 10 / 11 x64 需要 WebView2 和 .NET Framework 4.8。安装包未经代码签名，请核对校验值。尚未完成 Windows 真机窗口验收。
+从 5.05 升级时，请先暂停队列、核对未完成的投递并备份旧目录。下载 [Windows 6.0.1 安装向导（约 46 MiB）](https://raw.githubusercontent.com/WJY0413/overseas-marketing-workbench/00fe8e34b12e9789990977f414432b77dec28b26/Workbench-6.0.1-Windows-Setup.exe)，关闭旧版后运行。Windows 10 / 11 x64 需要 WebView2 和 .NET Framework 4.8。安装包未经代码签名，请核对校验值。尚未完成 Windows 真机窗口验收。
+
+[单独安装 Skills](https://raw.githubusercontent.com/WJY0413/overseas-marketing-workbench/00fe8e34b12e9789990977f414432b77dec28b26/Workbench-6.0.1-Codex-Skills.zip) · [SHA-256 清单](https://raw.githubusercontent.com/WJY0413/overseas-marketing-workbench/00fe8e34b12e9789990977f414432b77dec28b26/Workbench-6.0.1-SHA256SUMS.txt) · [源码](https://github.com/WJY0413/overseas-marketing-workbench/tree/v6.0.1)
+
+安装包 SHA-256 为 `9aff45f6895a3257257371a9c3496ad368df55dda4043a71a59df58f2302cb9c`。下载文件托管在本仓库的独立下载分支，使用固定提交链接。源码与配套工具共 318 项测试通过。安装和组件注册经过 Wine 兼容环境测试，完整界面尚未在 Windows 真机验证。
 
 - 桌面程序自带 Python。单封邮件只读预览，保留批量选择、整条删除、审批和排期。启动前检查程序文件。
 - 安装向导默认安装或更新 10 个 Codex Skills，先备份更改的同名目录到 Codex 目录下的 workbench-backups。可取消勾选。安装后重启 Codex，运行 `$workbench-first-run-check`。
