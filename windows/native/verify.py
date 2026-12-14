@@ -11,7 +11,7 @@ assert set(apis) == {b'KERNEL32.DLL', b'USER32.DLL', b'BCRYPT.DLL'}, apis
 assert {b'BCryptOpenAlgorithmProvider', b'BCryptCreateHash', b'BCryptHashData', b'BCryptFinishHash', b'BCryptDestroyHash', b'BCryptCloseAlgorithmProvider'} == apis[b'BCRYPT.DLL']
 assert {b'CreateProcessW', b'CreateFileW', b'ReadFile'} <= apis[b'KERNEL32.DLL']
 assert {r.id for r in p.DIRECTORY_ENTRY_RESOURCE.entries} == {3,14,16,24}
-assert p.FileInfo[0][0].StringTable[0].entries[b'ProductVersion'] == b'6.0'
+assert p.FileInfo[0][0].StringTable[0].entries[b'ProductVersion'] == b'6.0.1'
 assert b'asInvoker' in raw
 for value in ['runtime\\pythonw.exe','desktop.py"', 'app.sha256',' -I -B -X utf8 ']:
     assert value.encode('utf-16le') in raw, value

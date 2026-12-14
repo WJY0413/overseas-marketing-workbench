@@ -2,16 +2,17 @@
 Target amd64-unicode
 RequestExecutionLevel user
 ManifestDPIAware true
-SetCompressor /SOLID lzma
-SetCompressorDictSize 32
+SetCompressor zlib
 CRCCheck force
 !include "MUI2.nsh"
+!include "FileFunc.nsh"
+!include "Sections.nsh"
 
 !ifndef PAYLOAD
   !define PAYLOAD "../payload"
 !endif
 !ifndef SETUP_OUT
-  !define SETUP_OUT "Workbench-6.0-Windows-Setup.exe"
+  !define SETUP_OUT "Workbench-6.0.1-Windows-Setup.exe"
 !endif
 !define PRODUCT "Workbench 6.0"
 !define ROOT "$LOCALAPPDATA\Programs\Workbench-6.0"
@@ -20,22 +21,24 @@ CRCCheck force
 Name "${PRODUCT} (Windows x64)"
 OutFile "${SETUP_OUT}"
 InstallDir "${ROOT}"
-BrandingText "BD Email Workbench 6.0   ·   Windows x64"
-VIProductVersion "6.0.0.0"
+BrandingText "BD Email Workbench 6.0.1   ·   Windows x64"
+VIProductVersion "6.0.1.0"
 VIAddVersionKey /LANG=2052 "ProductName" "BD Email Workbench"
-VIAddVersionKey /LANG=2052 "FileDescription" "Workbench 6.0 简体中文安装向导 (Windows x64)"
-VIAddVersionKey /LANG=2052 "FileVersion" "6.0.0.0"
+VIAddVersionKey /LANG=2052 "FileDescription" "Workbench 6.0.1 简体中文安装向导 (Windows x64)"
+VIAddVersionKey /LANG=2052 "FileVersion" "6.0.1.0"
 VIAddVersionKey /LANG=2052 "LegalCopyright" "BD Email Workbench"
 
 !define MUI_ICON "../native/source/workbench.ico"
 !define MUI_UNICON "../native/source/workbench.ico"
-!define MUI_WELCOMEPAGE_TITLE "安装 Workbench 6.0$\r$\nWindows 64 位 (x64)"
+!define MUI_WELCOMEPAGE_TITLE "安装 Workbench 6.0.1$\r$\nWindows 64 位 (x64)"
 !define MUI_WELCOMEPAGE_TEXT "仅为当前用户安装，无需管理员权限。请先退出正在运行的 Workbench。$\r$\n$\r$\n程序将安装到$\r$\n$INSTDIR$\r$\n$\r$\n再次安装可修复程序，原安装目录会改名保留。不会修改旧版目录或 %LOCALAPPDATA%\Workbench 中的数据，也不会自动迁移旧数据。"
-!define MUI_WELCOMEPAGE_BUTTON "安装"
+!define MUI_WELCOMEPAGE_BUTTON "下一步"
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_COMPONENTSPAGE_TEXT_TOP "程序为必选项。Skills 会先备份同名目录。只读 MCP 仅查询本机发送及队列统计，默认关闭。"
+!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_TITLE "Workbench 6.0 已安装"
-!define MUI_FINISHPAGE_TEXT "双击桌面上的 Workbench 6.0 打开应用。也可以从开始菜单打开。$\r$\n$\r$\n安装过程不会启动应用或发送邮件。旧版数据未自动迁移。"
+!define MUI_FINISHPAGE_TITLE "Workbench 6.0.1 已安装"
+!define MUI_FINISHPAGE_TEXT "双击桌面上的 Workbench 6.0 打开应用。也可以从开始菜单打开。$\r$\n$\r$\n安装过程不会启动应用或发送邮件。旧版数据未自动迁移。更新配套工具后请重启 Codex。"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -72,12 +75,8 @@ Var Previous
     Delete "${folder}\${PRODUCT}.lnk"
 !macroend
 
-Function .onInit
-  SetShellVarContext current
-  StrCpy $INSTDIR "${ROOT}"
-FunctionEnd
-
-Section "Workbench 6.0"
+Section "Workbench 6.0.1 主程序"
+  SectionIn RO
   StrCpy $INSTDIR "${ROOT}"
   IfFileExists "$INSTDIR" 0 ready
   ReadINIStr $0 "$INSTDIR\${MARKER}" "Install" "ID"
@@ -118,8 +117,8 @@ Section "Workbench 6.0"
     Abort "安装未完成。请检查磁盘空间和目录权限。临时文件保留在 $Stage。"
   installed:
   SetOutPath "$INSTDIR"
-  WriteRegStr HKCU "${KEY}" "DisplayName" "BD Email Workbench 6.0 (Windows x64)"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "6.0.0"
+  WriteRegStr HKCU "${KEY}" "DisplayName" "BD Email Workbench 6.0.1 (Windows x64)"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "6.0.1"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Workbench.exe"
   WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${KEY}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
@@ -127,6 +126,23 @@ Section "Workbench 6.0"
   WriteRegDWORD HKCU "${KEY}" "NoRepair" 1
   !insertmacro AddLink "$DESKTOP" "Desktop"
   !insertmacro AddLink "$SMPROGRAMS" "Start"
+SectionEnd
+
+!macro SetupCodex option
+  ClearErrors
+  ExecWait '"$INSTDIR\runtime\pythonw.exe" -I -B -X utf8 "$INSTDIR\codex_tools.py" ${option}' $0
+  IfErrors +2
+  StrCmp $0 0 +3
+  SetErrorLevel 2
+  MessageBox MB_OK|MB_ICONEXCLAMATION "主程序已安装，但配套工具 ${option} 未能配置。请检查 Codex 配置、目录权限及同名服务。已有备份在 Codex 目录的 workbench-backups 下。" /SD IDOK
+!macroend
+
+Section "安装或更新 10 个 Codex Skills" SEC_SKILLS
+  !insertmacro SetupCodex "--skills"
+SectionEnd
+
+Section /o "配置本机只读 MCP（历史和队列汇总）" SEC_MCP
+  !insertmacro SetupCodex "--mcp"
 SectionEnd
 
 Function un.onInit
@@ -152,3 +168,20 @@ Section "Uninstall"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd
+
+Function .onInit
+  SetShellVarContext current
+  StrCpy $INSTDIR "${ROOT}"
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/MCP" $1
+  ${IfNot} ${Errors}
+    !insertmacro SelectSection ${SEC_MCP}
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $0 "/NOSKILLS" $1
+  ${IfNot} ${Errors}
+    !insertmacro UnselectSection ${SEC_SKILLS}
+  ${EndIf}
+  ClearErrors
+FunctionEnd

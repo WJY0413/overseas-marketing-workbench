@@ -5,6 +5,8 @@ description: Process one completed LinkedIn People-search capture into parsed li
 
 # LinkedIn Greeting Workflow
 
+For Windows desktop 6.0.1, the program is in `%LOCALAPPDATA%\Programs\Workbench-6.0` and settings are in `%LOCALAPPDATA%\Workbench`. Resolve the configured database there, including any overrides. Do not use the program folder as a database directory or launch a second instance. Use explicit database paths for scripts. Check the active installation before campaign work.
+
 This Workbench-facing controller turns one completed capture into verified parsed records and greeting drafts stored in the operator-selected LinkedIn library. It controls `$linkedin-raw-library-ingest` and `$linkedin-two-layer-parser-v1` rather than repeating their low-level rules.
 
 ## Required input

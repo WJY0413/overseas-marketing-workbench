@@ -5,6 +5,8 @@ description: Hand confirmed batch email campaigns to the operator's production B
 
 # Workbench Batch Handoff
 
+For Windows desktop 6.0.1, the program is in `%LOCALAPPDATA%\Programs\Workbench-6.0` and settings are in `%LOCALAPPDATA%\Workbench`. Resolve the configured database there, including any overrides. Do not use the program folder as a database directory or launch a second instance. Use explicit database paths for scripts. Check the active installation before campaign work.
+
 Use this skill only as a thin handoff into the existing Workbench batch workflow.
 
 ## Active Paths

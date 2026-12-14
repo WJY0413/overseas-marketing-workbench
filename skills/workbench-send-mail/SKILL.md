@@ -5,6 +5,8 @@ description: Prepare, preview, release, and verify email sends through the local
 
 # Workbench Send Mail
 
+For Windows desktop 6.0.1, the program is in `%LOCALAPPDATA%\Programs\Workbench-6.0` and settings are in `%LOCALAPPDATA%\Workbench`. Resolve the configured database there, including any overrides. Do not use the program folder as a database directory or launch a second instance. Use explicit database paths for scripts. Check the active installation before campaign work.
+
 Use the Workbench installation selected by `workbench-first-run-check`. Do not assume a fixed drive or create another app copy.
 
 ## Boundaries

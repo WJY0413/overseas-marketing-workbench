@@ -5,6 +5,8 @@ description: Inspect or modify common BD Email Workbench operational parameters 
 
 # Workbench Parameter Tuner
 
+For Windows desktop 6.0.1, the program is in `%LOCALAPPDATA%\Programs\Workbench-6.0` and settings are in `%LOCALAPPDATA%\Workbench`. Resolve the configured database there, including any overrides. Do not use the program folder as a database directory or launch a second instance. Use explicit database paths for scripts. Check the active installation before campaign work.
+
 Use this narrow skill for routine Workbench parameter inspection and updates.
 
 ## Scope

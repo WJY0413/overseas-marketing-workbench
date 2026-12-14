@@ -56,20 +56,34 @@ def version_tuple(value: str) -> tuple[int, ...]:
     return tuple(int(part) for part in parts[:4]) or (0,)
 
 
+def desktop_root():
+    return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "Programs/Workbench-6.0"
+
+
+def is_desktop(root: Path) -> bool:
+    return (root / "Workbench.exe").is_file() and (root / "desktop.py").is_file()
+
+
+def data_home(root: Path) -> Path:
+    return desktop_root().parent.parent / "Workbench" if is_desktop(root) else root
+
+
 def is_workbench_root(path: Path) -> bool:
     return (
         path.is_dir()
         and (path / "VERSION").is_file()
         and (path / "app" / "main.py").is_file()
-        and ((path / "start.cmd").is_file() or (path / "start_production.cmd").is_file())
+        and (is_desktop(path) or (path / "start.cmd").is_file() or (path / "start_production.cmd").is_file())
     )
 
 
 def is_archived(path: Path) -> bool:
-    return any(part.lower() in ARCHIVE_PARTS for part in path.parts)
+    return any(part.lower().startswith("workbench-6.0.previous-") or part.lower() in ARCHIVE_PARTS for part in path.parts)
 
 
 def has_local_state(path: Path) -> bool:
+    if is_desktop(path):
+        return True
     if (path / ".env").is_file() or (path / ".venv").is_dir():
         return True
     data_dir = path / "data"
@@ -120,7 +134,7 @@ def walk_candidates(root: Path, max_depth: int) -> Iterable[Path]:
 def default_candidates() -> list[Path]:
     user_profile = Path(os.environ.get("USERPROFILE", str(Path.home())))
     values = [
-        Path.cwd(),
+        Path.cwd(), desktop_root(),
         Path(r"C:\BD_Email_Workbench\production"),
         Path(r"C:\BD_Email_Workbench_Lite"),
         Path(r"D:\BD_Email_Workbench\production"),
@@ -186,7 +200,7 @@ def parse_env_file(path: Path) -> dict[str, str]:
 
 def configured_database_path(root: Path) -> Path | None:
     """Match Settings.resolved_database_url without importing the app or creating a database."""
-    env_values = parse_env_file(root / ".env")
+    env_values = parse_env_file(data_home(root) / ".env")
     database_url = os.environ.get("DATABASE_URL", env_values.get("DATABASE_URL", ""))
     if database_url:
         match = re.match(r"sqlite(?:\+pysqlite)?:///([^?]+)", database_url)
@@ -201,7 +215,7 @@ def find_database(root: Path) -> Path | None:
     candidate = configured_database_path(root)
     if candidate is None:
         return None
-    candidate = root / candidate
+    candidate = data_home(root) / candidate
     return candidate.resolve() if candidate.is_file() else None
 
 
@@ -220,7 +234,7 @@ def sender_status(root: Path) -> tuple[bool, int, str]:
     database = find_database(root)
     if database is None:
         return False, 0, "database not initialized"
-    env_values = parse_env_file(root / ".env")
+    env_values = parse_env_file(data_home(root) / ".env")
     try:
         connection = open_read_only(database)
         connection.row_factory = sqlite3.Row
@@ -329,6 +343,10 @@ def signature_status(root: Path) -> tuple[bool, str]:
 def environment_status(root: Path, health_url: str) -> tuple[bool, str]:
     python_version = sys.version_info[:2]
     venv_python = root / ".venv" / "Scripts" / "python.exe"
+    if is_desktop(root):
+        venv_python = root / "runtime/python.exe"
+        if not venv_python.is_file():
+            return False, "desktop runtime missing"
     if venv_python.is_file():
         try:
             probe = subprocess.run(
@@ -347,7 +365,7 @@ def environment_status(root: Path, health_url: str) -> tuple[bool, str]:
     files_ok = (
         (root / "requirements.txt").is_file()
         and (root / "app" / "main.py").is_file()
-        and ((root / "start.cmd").is_file() or (root / "start_production.cmd").is_file())
+        and (is_desktop(root) or (root / "start.cmd").is_file() or (root / "start_production.cmd").is_file())
     )
     if not python_ok:
         return False, f"unsupported Python {python_version[0]}.{python_version[1]}"
@@ -414,7 +432,7 @@ def skills_status(bundle: Path, skills_root: Path) -> tuple[str, list[str], list
 
 
 def build_result(args: argparse.Namespace) -> dict:
-    package_dir = Path(args.package_dir).resolve() if args.package_dir else Path.cwd().resolve()
+    package_dir = Path(args.package_dir).resolve() if args.package_dir else (desktop_root() if is_desktop(desktop_root()) else Path.cwd().resolve())
     installations = discover_installations(
         [Path(item) for item in args.installation],
         [Path(item) for item in args.search_root],
@@ -479,7 +497,7 @@ def build_result(args: argparse.Namespace) -> dict:
         next_action = "已安装技能和随包文件不同。先核对并备份本地改动，再预览技能更新。"
     elif skill_state != "PASS":
         overall = "NEEDS_SETUP"
-        next_action = "运行安装包中的 install_skills.cmd，然后重启 Codex。"
+        next_action = "重新运行安装程序并勾选配套 Skills，或使用源码包的 install_skills.cmd，然后重启 Codex。"
     elif not sender_ok:
         overall = "NEEDS_SETUP"
         next_action = "在发件邮箱页面配置并启用至少一个 SMTP 邮箱。"
@@ -496,6 +514,7 @@ def build_result(args: argparse.Namespace) -> dict:
         "package_version": package_version,
         "app_files": {"compared": compared, "missing": missing_app, "different": changed_app},
         "target": str(target),
+        "data_home": str(data_home(target)),
         "installations": [asdict(item) for item in installations],
         "active_installations": [asdict(item) for item in active_installations],
         "environment": {"status": "PASS" if environment_ok else "FAIL", "note": environment_note},
@@ -556,7 +575,7 @@ def main() -> int:
     parser.add_argument("--no-default-locations", action="store_true")
     parser.add_argument(
         "--skills-root",
-        default=str(Path(os.environ.get("USERPROFILE", str(Path.home()))) / ".codex" / "skills"),
+        default=str(Path(os.environ.get("CODEX_HOME") or Path(os.environ.get("USERPROFILE", str(Path.home()))) / ".codex") / "skills"),
     )
     parser.add_argument("--health-url", default="")
     parser.add_argument("--json", action="store_true")

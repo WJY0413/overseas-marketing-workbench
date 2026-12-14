@@ -5,6 +5,8 @@ description: Operate the operator's BD Email Workbench bounce-mail, automatic-re
 
 # Email Bounce Suppression
 
+For Windows desktop 6.0.1, the program is in `%LOCALAPPDATA%\Programs\Workbench-6.0` and settings are in `%LOCALAPPDATA%\Workbench`. Resolve the configured database there, including any overrides. Do not use the program folder as a database directory or launch a second instance. Use explicit database paths for scripts. Check the active installation before campaign work.
+
 Use this skill for BD Email Workbench退信扫描、退信预览、退信邮箱剔除、suppression写入和退信日志核查.
 
 ## Ground Rules

@@ -29,11 +29,11 @@ class ProgramChanged(RuntimeError):
 
 def program_files(root: Path):
     # 只枚举发布的代码和资源。数据库、登录凭据和业务文件从不参与校验。
-    for name in ("VERSION", "requirements.txt", ".env.example", "desktop.py", "desktop_updates.py",
+    for name in ("VERSION", "requirements.txt", ".env.example", "desktop.py", "desktop_updates.py", "codex_tools.py", "workbench_mcp.py",
                  "runtime/pythonw.exe", "runtime/python314._pth", "runtime/python314.dll", "runtime/python314.zip"):
         if (root / name).is_file():
             yield root / name
-    for name in ("app", "templates"):
+    for name in ("app", "templates", "skills"):
         for path in (root / name).rglob("*"):
             if path.is_file() and path.name.lower() not in ("desktop.ini", "thumbs.db", ".ds_store"):
                 yield path
@@ -199,10 +199,17 @@ def show_desktop(home: Path, version: str, confirm_start) -> None:
             # 检查网络期间可能已退出。窗口关闭后不能再请求原生弹窗。
             if window.events.closed.is_set():
                 return
+            note = ""
+            if (BUNDLED / "codex_tools.py").exists():
+                from codex_tools import codex_home, differences, skills
+                home_dir = codex_home()
+                if any((home_dir / "skills" / p.name).exists() for p in skills()):
+                    if next(differences(home_dir), None):
+                        note = "\nCodex 技能与安装包不同，可重新运行安装程序更新。"
             if not release:
-                notify(f"当前版本 {version}，没有可用的兼容更新。")
+                notify(f"当前版本 {version}，没有可用的兼容更新。" + note)
                 return
-            if window.create_confirmation_dialog("检查更新", f"发现 Workbench {release.version}。下载更新并在下次打开时启用？"):
+            if window.create_confirmation_dialog("检查更新", f"发现 Workbench {release.version}。下载更新并在下次打开时启用？" + note):
                 desktop_updates.stage(release, home / "versions", BUNDLED)
                 write_marker(home / "pending", release.version)
                 notify("下载和校验已完成。当前任务将继续，下次打开时备份数据并升级。")
@@ -238,7 +245,7 @@ def launch(home: Path) -> None:
             if sys.platform == "win32" and getattr(exc, "winerror", None) in (10013, 10048):
                 import ctypes
                 ctypes.windll.user32.MessageBoxW(None, "本机端口 8001 已被占用或不可用。请检查旧版或已打开的工作台，确认队列状态后再重试。",
-                                                "Workbench 6.0", 0x30)
+                                                "Workbench 6.0.1", 0x30)
                 sys.exit(12)
             raise
         listener.listen()
@@ -286,7 +293,7 @@ if __name__ == "__main__":
             raise
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, f"{exc}\n\n已停止启动。请恢复原文件或重新安装程序，保留业务数据目录。",
-                                        "Workbench 6.0 · 文件检查", 0x10)
+                                        "Workbench 6.0.1 · 文件检查", 0x10)
         sys.exit(12)
     except Exception:
         logging.exception("Desktop launch failed")

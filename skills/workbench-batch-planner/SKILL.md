@@ -5,6 +5,8 @@ description: Run the BD Email Workbench integrated, read-only batch planner. Use
 
 # Workbench Batch Planner
 
+For Windows desktop 6.0.1, the program is in `%LOCALAPPDATA%\Programs\Workbench-6.0` and settings are in `%LOCALAPPDATA%\Workbench`. Resolve the configured database there, including any overrides. Do not use the program folder as a database directory or launch a second instance. Use explicit database paths for scripts. Check the active installation before campaign work.
+
 For Workbench v0.4.26 or later, the planner lives in Workbench. Do not use the legacy static-template-ID script for a current Workbench plan.
 
 ## v0.4.26+ Run

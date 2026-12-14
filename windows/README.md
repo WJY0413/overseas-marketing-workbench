@@ -1,4 +1,4 @@
-# Workbench 6.0 Windows 一致性检查版
+# Workbench 6.0.1 Windows 一致性检查版
 
 仅用于 Windows 10 / 11 x64。安装向导写入当前用户的程序目录，创建桌面和开始菜单快捷方式。安装时不启动工作台。重新安装时保留已有程序目录的副本。卸载按打包清单移除程序，不删除数据目录。
 
@@ -13,7 +13,7 @@
 在干净目录准备原始 6.0 Windows x64 运行包，并将解压出的 Workbench-6.0 文件夹作为本目录的 payload/。在本目录执行以下命令，运行环境为 Linux、Python 3.12、Zig 0.13.0、pefile 和 NSIS 3.11。确保 zig 和 makensis 在 PATH 中。最终安装程序写入 setup/。不要在用户安装目录重新生成清单。
 
 ```sh
-cp ../desktop.py ../desktop_updates.py payload/
+cp -r ../app ../templates ../skills ../VERSION ../desktop.py ../desktop_updates.py ../codex_tools.py ../workbench_mcp.py ../README.md ../FIRST_START.md ../RELEASE_NOTES.md payload/
 python -B make_manifest.py payload
 sh native/build.sh payload/app.sha256
 cp native/Workbench.exe payload/

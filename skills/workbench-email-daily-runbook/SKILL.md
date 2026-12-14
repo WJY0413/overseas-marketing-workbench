@@ -5,6 +5,8 @@ description: Route the operator's daily BD Email Workbench operations and use na
 
 # Workbench Email Daily Runbook
 
+For Windows desktop 6.0.1, the program is in `%LOCALAPPDATA%\Programs\Workbench-6.0` and settings are in `%LOCALAPPDATA%\Workbench`. Resolve the configured database there, including any overrides. Do not use the program folder as a database directory or launch a second instance. Use explicit database paths for scripts. Check the active installation before campaign work.
+
 Use this skill as the broad Workbench router and compatibility layer. For narrow tasks, use specialist skills first:
 
 - Use `workbench-send-mail` for single sends, internal test sends, confirmed batch sends, and `sendrecord` verification.

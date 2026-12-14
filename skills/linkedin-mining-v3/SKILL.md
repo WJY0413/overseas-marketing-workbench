@@ -5,6 +5,8 @@ description: Safely capture a signed-in LinkedIn People search result set page b
 
 # LinkedIn Mining V3
 
+For Windows desktop 6.0.1, the program is in `%LOCALAPPDATA%\Programs\Workbench-6.0` and settings are in `%LOCALAPPDATA%\Workbench`. Resolve the configured database there, including any overrides. Do not use the program folder as a database directory or launch a second instance. Use explicit database paths for scripts. Check the active installation before campaign work.
+
 Use this workflow only for LinkedIn People-search result pages supplied by the operator. Capture raw people-search evidence; do not enrich, rank, open profiles, invite, message, or write an official SQLite master. V3 preserves the V2 capture behavior and adds operational load-safety controls; it does not guarantee that LinkedIn will not review or restrict an account.
 
 ## Required route

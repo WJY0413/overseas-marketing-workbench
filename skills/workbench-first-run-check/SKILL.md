@@ -5,6 +5,16 @@ description: "Prepare or verify a Windows computer for 海外营销 Workbench. U
 
 # Workbench First Run Check
 
+For Windows desktop 6.0.1, the program is in `%LOCALAPPDATA%\Programs\Workbench-6.0` and settings are in `%LOCALAPPDATA%\Workbench`. Resolve the configured database there, including any overrides. Do not use the program folder as a database directory or launch a second instance. Use explicit database paths for scripts. Check the active installation before campaign work.
+
+For desktop use the following read-only command instead of the source-package instructions below. Do not apply source update scripts to the desktop installation.
+
+```powershell
+$wb = Join-Path $env:LOCALAPPDATA 'Programs\Workbench-6.0'
+& "$wb\runtime\python.exe" -I -B -X utf8 "$wb\skills\workbench-first-run-check\scripts\preflight_check.py" --package-dir $wb
+```
+
+
 Keep the first-run flow to four checks. Show details only for failed items.
 
 ## Run the read-only check
