@@ -9,7 +9,6 @@ from io import BytesIO
 from pathlib import Path
 from urllib.parse import unquote
 
-from openpyxl import load_workbook
 from sqlmodel import Session, select
 
 from app.models import Company, Contact, ContactRoute
@@ -836,6 +835,8 @@ def _check_status_formulas(payload: bytes, ws, plan: SheetPlan, merged_lookup: d
         return
     # data_only cannot distinguish an absent cell from an uncalculated
     # formula. A cached empty string has type "str" and remains valid.
+    from openpyxl import load_workbook
+
     with closing(load_workbook(BytesIO(payload), read_only=True)) as formulas:
         sheet = formulas[ws.title]
         for (cell,) in sheet.iter_rows(min_row=min(missing), max_row=max(missing),
@@ -855,6 +856,9 @@ def import_contacts(session: Session, payload: bytes, filename: str, *,
     suffix = Path(filename.lower()).suffix
     if suffix not in {".xlsx", ".xlsm"}:
         raise ValueError("Please upload an Excel file (.xlsx or .xlsm).")
+
+    # 首页也使用联系人路由逻辑，仅在实际导入时加载 Excel 依赖。
+    from openpyxl import load_workbook
 
     try:
         workbook = load_workbook(BytesIO(payload), data_only=True)

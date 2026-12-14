@@ -3,8 +3,6 @@ import re
 from pathlib import Path
 from uuid import uuid4
 
-from openpyxl import Workbook
-from openpyxl.styles import Alignment, Border, Font, Side
 from sqlalchemy import func
 from sqlmodel import Session, select
 
@@ -30,6 +28,9 @@ def failed_activity_filter():
 
 
 def export_sending_report(session: Session) -> Path:
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, Side
+
     opens = (
         select(EmailEvent.draft_id, func.count().label("open_count"))
         .where(EmailEvent.event_type == "open")

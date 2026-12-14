@@ -3,16 +3,14 @@ import re
 from html import escape
 from io import BytesIO
 
-from docx import Document
-from docx.text.run import Run
-from docx.oxml.ns import qn
-
 EMU_PER_PIXEL = 9525
 TAG_RE = re.compile(r"<[^>]+>")
 JINJA_VAR_RE = re.compile(r"\{\{.*?\}\}", re.S)
 
 
 def _image_size_style(blip, *, max_width: str = "100%") -> str:
+    from docx.oxml.ns import qn
+
     drawing = blip
     while drawing is not None and drawing.tag != qn("w:drawing"):
         drawing = drawing.getparent()
@@ -28,6 +26,8 @@ def _image_size_style(blip, *, max_width: str = "100%") -> str:
 
 
 def _run_image_html(run, *, display: str = "block", margin: str = "12px 0") -> str:
+    from docx.oxml.ns import qn
+
     html_parts = []
     for blip in run._element.xpath(".//a:blip"):
         relationship_id = blip.get(qn("r:embed"))
@@ -90,6 +90,9 @@ def _run_to_html(run, *, image_display: str = "block", image_margin: str = "12px
 
 
 def _paragraph_child_runs(paragraph):
+    from docx.oxml.ns import qn
+    from docx.text.run import Run
+
     for child in paragraph._p.iterchildren():
         if child.tag == qn("w:r"):
             yield Run(child, paragraph), None
@@ -179,6 +182,8 @@ def _paragraph_to_signature_html(paragraph) -> str:
 
 
 def _check_for_table_content(document) -> None:
+    from docx.oxml.ns import qn
+
     # document.paragraphs omits all table cells, including merged and nested ones.
     for table in document.tables:
         if table._tbl.xpath(".//a:blip") or any((node.text or "").strip() for node in table._tbl.iter(qn("w:t"))):
@@ -186,6 +191,8 @@ def _check_for_table_content(document) -> None:
 
 
 def parse_docx_email_template(payload: bytes, fallback_subject: str | None = None) -> tuple[str, str, str]:
+    from docx import Document
+
     document = Document(BytesIO(payload))
     _check_for_table_content(document)
     paragraphs = [paragraph for paragraph in document.paragraphs if _paragraph_has_content(paragraph)]
@@ -210,6 +217,8 @@ def parse_docx_email_template(payload: bytes, fallback_subject: str | None = Non
 
 
 def parse_docx_signature_html(payload: bytes, include_text: bool = False) -> str:
+    from docx import Document
+
     document = Document(BytesIO(payload))
     html_parts = []
     if include_text:
