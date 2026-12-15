@@ -1,0 +1,2 @@
+76c996ed221f3ff56273fe4a92cc608e7bb5f44171763365d2c37b5917655780  Workbench-6.0.4-Windows-Setup.exe
+53b3be6bb16d575ba8130da3efb48d9dfbaa112be1b2fdc0180193cc7d87a572  Workbench-6.0.4-Source.zip
