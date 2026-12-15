@@ -18,7 +18,7 @@
   <body>
     <main class="shell">
       {% include "_nav.html" %}
-      <section class="content">
+      <section class="content workbench-home">
         <header class="topbar home-top">
           <div class="topbar-actions">
             <h1>群发工作台</h1>
@@ -34,13 +34,6 @@
         {% if unresolved_deliveries %}
           <a class="notice page-notice" href="#verify">有 {{ unresolved_deliveries|length }} 封邮件需要核验投递结果，先查看记录再处理。</a>
         {% endif %}
-        <nav class="workflow" aria-label="邮件流程">
-          <a href="#prepare">准备客户</a><span aria-hidden="true">›</span>
-          <a href="#compose">生成草稿</a><span aria-hidden="true">›</span>
-          <a href="#send-console">检查与发送</a>
-          <a href="/templates">管理模板</a>
-        </nav>
-
         <nav id="dashboard" class="metrics" aria-label="工作台概览">
           {% for href, title, count, icon in [
             ('#prepare', '准备区客户', draftable_contacts|length, 'M15 21v-2a6 6 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM17 4a4 4 0 0 1 0 7m1 3q4 1 4 6'),
@@ -54,6 +47,15 @@
               <span>{{ title }}</span><strong>{{ count }}</strong>
             </a>
           {% endfor %}
+        </nav>
+
+        <nav class="workflow" aria-label="邮件流程">
+          <a href="#prepare">准备客户</a>
+          <a href="#compose">生成草稿</a>
+          <a href="#send-console" aria-current="location">检查与发送</a>
+          <a href="#queue">待发送队列</a>
+          <a href="#review">需处理草稿</a>
+          <a href="/templates">管理模板</a>
         </nav>
 
         <section class="panel start-panel" id="send-console">
@@ -73,26 +75,33 @@
               <label>发送机制
                 <select name="send_mode">
                   <option value="single" selected>单发 · 一个邮箱</option>
-                  <option value="rotate">轮发 · 多个邮箱轮流发送</option>
+                  <option value="rotate">轮发 · 多个邮箱</option>
                 </select>
               </label>
-              <div class="sender-field">
-                <label for="choose-senders">发件邮箱</label>
-                <button id="choose-senders" type="button" aria-haspopup="dialog">
-                  <span>选择邮箱</span><span aria-hidden="true">⌄</span>
-                </button>
-                <select name="sender_ids" multiple hidden aria-label="已选邮箱">
-                  {% for sender in senders if sender.is_active %}
-                    <option value="{{ sender.id }}" data-limit="{{ sender.daily_limit }}">{{ sender.email }}</option>
-                  {% endfor %}
-                </select>
-              </div>
               <label>本次发送模板
                 <select name="send_template_id">
                   <option value="">沿用草稿当前模板</option>
                   {% for template in active_templates %}<option value="{{ template.id }}" title="{{ template.name }}">{{ template.name }}</option>{% endfor %}
                 </select>
               </label>
+              <div class="sender-field">
+                <div class="sender-heading">
+                  <strong>发件邮箱</strong>
+                  <span id="sender-count" role="status"></span>
+                  <input type="search" id="sender-search" aria-label="搜索发件邮箱" placeholder="搜索邮箱" hidden>
+                </div>
+                <div id="sender-list" role="group" aria-label="发件邮箱">
+                  {% for sender in senders if sender.is_active %}
+                    <label title="{{ sender.email }} · 每日上限 {{ sender.daily_limit }}">
+                      <input name="sender_ids" type="radio" value="{{ sender.id }}">
+                      {% set address = (sender.email|default("")).partition("@") %}
+                      <span>{{ address[0] }}{{ address[1] }}<wbr>{{ address[2] }}</span>
+                    </label>
+                  {% else %}
+                    <a href="/senders">设置发件邮箱</a>
+                  {% endfor %}
+                </div>
+              </div>
             </div>
             <small class="notice template-warning" role="status" hidden>本次发送将按新模板更新所选邮件。预览显示的是更换前的草稿。</small>
             <div class="batch-bar">
@@ -534,88 +543,70 @@
       </form>
     </dialog>
 
-    <dialog class="modal-dialog" id="sender-dialog" aria-labelledby="sender-title">
-      <div class="modal-card">
-        <div class="modal-head">
-          <h2 id="sender-title">选择发件邮箱</h2>
-          <button type="button" class="secondary" id="cancel-senders">取消</button>
-        </div>
-        <input autofocus type="search" placeholder="搜索邮箱地址" aria-label="搜索邮箱地址" id="sender-search">
-        <div id="sender-list"></div>
-        <div class="modal-head">
-          <span id="sender-count" role="status"></span>
-          <button type="button" id="apply-senders">确认选择</button>
-        </div>
-      </div>
-    </dialog>
     <script>
-      // Keep the submitted IDs unchanged until the operator confirms the dialog.
+      // Update the active step without reloading the console or discarding selections.
+      const steps = [...document.querySelectorAll('.workflow a[href^="#"]')];
+      function markStep(id) {
+        for (const step of steps) {
+          if (step.hash === "#" + id) step.setAttribute("aria-current", "location");
+          else step.removeAttribute("aria-current");
+        }
+      }
+      const stepObserver = new IntersectionObserver(entries => {
+        for (const entry of entries) if (entry.isIntersecting) markStep(entry.target.id);
+      }, {rootMargin: "-70px 0px -65% 0px"});
+      for (const step of steps) stepObserver.observe(document.querySelector(step.hash));
+      window.addEventListener("hashchange", () => {
+        if (steps.some(step => step.hash === location.hash)) markStep(location.hash.slice(1));
+      });
+
       const sendForm = document.getElementById("send-batch-form");
-      const senderSelect = sendForm.elements.sender_ids;
       const mode = sendForm.elements.send_mode;
-      const choose = document.getElementById("choose-senders");
-      const picker = document.getElementById("sender-dialog");
       const senderList = document.getElementById("sender-list");
+      const senders = [...senderList.querySelectorAll("input")];
       const senderSearch = document.getElementById("sender-search");
       const senderCount = document.getElementById("sender-count");
-      const senderOptions = Array.from(senderSelect.options);
-      function syncSenders() {
-        if (mode.value === "single" && senderSelect.selectedOptions.length > 1) {
-          senderSelect.selectedIndex = -1;
-        }
-        const selected = Array.from(senderSelect.selectedOptions, option => option.text);
-        choose.title = selected.join(", ");
-        choose.firstElementChild.textContent = !senderOptions.length ? "前往设置发件邮箱" :
-          selected.length > 1 ? "已选 " + selected.length + " 个邮箱 · " + selected.join("、") :
-          selected[0] || "选择邮箱（共 " + senderOptions.length + " 个）";
-      }
+      senderSearch.hidden = senders.length <= 6;
       function filterSenders() {
         const query = senderSearch.value.trim().toLowerCase();
-        let visible = 0;
-        for (const row of senderList.children) {
-          row.hidden = !row.dataset.email.includes(query);
-          if (!row.hidden) visible++;
+        let selected = 0, matches = 0;
+        for (const box of senders) {
+          const row = box.parentElement;
+          const match = row.textContent.toLowerCase().includes(query);
+          // Already selected senders stay visible even when the filter changes.
+          row.hidden = !match && !box.checked;
+          if (match) matches++;
+          if (box.checked) selected++;
         }
-        const count = senderList.querySelectorAll(":checked").length;
-        senderCount.textContent = (visible ? "匹配 " + visible + " 个" : "没有匹配的邮箱") + " · 已选 " + count;
+        senderCount.textContent = !matches && senders.length ? "无匹配 · 已选 " + selected :
+          "已选 " + selected + " / " + senders.length;
       }
-      choose.onclick = () => {
-        if (!senderOptions.length) { location.href = "/senders"; return; }
-        senderSearch.value = "";
+      function syncMode() {
         const single = mode.value === "single";
-        document.getElementById("sender-title").textContent = single ? "单发 · 选择一个邮箱" : "轮发 · 可选择多个邮箱";
-        senderList.replaceChildren(...senderOptions.map(option => {
-          const row = document.createElement("label");
-          row.dataset.email = option.text.toLowerCase();
-          const box = document.createElement("input");
+        const clear = single && senders.filter(box => box.checked).length > 1;
+        for (const box of senders) {
+          if (clear) box.checked = false;
           box.type = single ? "radio" : "checkbox";
-          box.name = "pending-sender";
-          box.checked = option.selected;
-          const address = document.createElement("span");
-          address.textContent = option.text;
-          const limit = document.createElement("small");
-          limit.textContent = "每日上限 " + option.dataset.limit;
-          row.append(box, address, limit);
-          return row;
-        }));
+        }
+        senderSearch.value = "";
         filterSenders();
-        picker.showModal();
-        senderList.scrollTop = 0;
-      };
+      }
       senderSearch.oninput = senderList.onchange = filterSenders;
-      document.getElementById("apply-senders").onclick = () => {
-        senderOptions.forEach((option, i) => option.selected = senderList.children[i].firstChild.checked);
-        syncSenders();
-        picker.close();
-      };
-      document.getElementById("cancel-senders").onclick = () => picker.close();
-      mode.onchange = syncSenders;
-      window.addEventListener("pageshow", syncSenders);
-      syncSenders();
-      sendForm.addEventListener("submit", event => {
-        if (!event.submitter?.formNoValidate && !senderSelect.selectedOptions.length) {
+      mode.onchange = syncMode;
+      window.addEventListener("pageshow", syncMode);
+      syncMode();
+      sendForm.addEventListener("keydown", event => {
+        if (event.key === "Enter" && (event.target === senderSearch || senderList.contains(event.target))) {
           event.preventDefault();
-          choose.click();
+        }
+      });
+      sendForm.addEventListener("submit", event => {
+        if (!event.submitter?.formNoValidate && !senders.some(box => box.checked)) {
+          event.preventDefault();
+          senderSearch.value = "";
+          filterSenders();
+          senderCount.textContent = senders.length ? "请选择发件邮箱" : "请先启用邮箱";
+          senderList.querySelector("input, a").focus();
         }
       });
 
@@ -804,11 +795,12 @@
       const previewCc = document.getElementById("template-preview-cc");
       const previewBody = document.getElementById("template-preview-body");
       const previewStatus = document.getElementById("template-status");
+      let background = document.hidden;
       let previewedTemplateId, previewRequest = 0, previewVisible = false;
       async function refreshTemplatePreview() {
         const id = templateSelect.value;
         if (!id || id === previewedTemplateId) return;
-        if (!previewVisible) {
+        if (background || !previewVisible) {
           ++previewRequest;
           previewedTemplateId = null;
           previewBody.hidden = true;
@@ -862,7 +854,7 @@
       }
 
       async function refreshSignaturePreview() {
-        if (!signatureContact || !signatureBody) return;
+        if (background || !signatureContact || !signatureBody) return;
         const requestId = ++signaturePreviewRequest;
         const contactId = signatureContact.value;
         const senderId = signatureSender ? signatureSender.value : "";
@@ -942,8 +934,31 @@
         if (!clock) return;
         clock.textContent = `${new Date().toLocaleTimeString("zh-CN", { hour12: false })}`;
       }
-      tickClock();
-      setInterval(tickClock, 1000);
+      // Only release disposable previews. Never suspend draft generation or submit a form here.
+      let clockTimer, minimized = false;
+      function syncVisibility() {
+        background = minimized || document.hidden;
+        clearInterval(clockTimer);
+        if (background) {
+          ++previewRequest;
+          ++signaturePreviewRequest;
+          previewedTemplateId = previewedContactId = null;
+          previewBody.hidden = true;
+          previewBody.removeAttribute("srcdoc");
+          setSignaturePreviewMessage("");
+          return;
+        }
+        tickClock();
+        clockTimer = setInterval(tickClock, 1000);
+        refreshTemplatePreview();
+        if (previewedContactId === null) refreshSignaturePreview();
+      }
+      document.addEventListener("visibilitychange", syncVisibility);
+      window.addEventListener("workbench-minimized", event => {
+        minimized = event.detail;
+        syncVisibility();
+      });
+      syncVisibility();
       // 桌面更新在首页初始化完成后才会生效。
       document.documentElement.dataset.workbenchReady = "1";
     </script>

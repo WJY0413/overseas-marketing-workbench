@@ -212,6 +212,36 @@ def _startup_notice(done: Event) -> None:
             user.DestroyIcon(icon)
 
 
+def sync_window_mode(window) -> None:
+    """Read the current native state on the UI thread, including rapid restore/maximize."""
+    from System import Action
+    from System.Windows.Forms import FormWindowState
+
+    form = window.native
+    if not form or form.IsDisposed:
+        return
+
+    def apply():
+        if form.IsDisposed:
+            return
+        try:
+            core = form.webview.CoreWebView2
+            if core is None:
+                return
+            minimized = form.WindowState == FormWindowState.Minimized
+            core.ExecuteScriptAsync(
+                "window.dispatchEvent(new CustomEvent('workbench-minimized',{detail:"
+                + json.dumps(minimized) + "}))"
+            )
+            # Memory reduction is advisory on older WebView2 runtimes. Do not freeze active requests.
+            from Microsoft.Web.WebView2.Core import CoreWebView2MemoryUsageTargetLevel as Level
+            core.MemoryUsageTargetLevel = Level.Low if minimized else Level.Normal
+        except Exception:
+            logging.debug("WebView2 memory policy unavailable", exc_info=True)
+
+    form.BeginInvoke(Action(apply))
+
+
 def show_desktop(home: Path, version: str, confirm_start, dismiss=None) -> None:
     import webview
     from webview.menu import Menu, MenuAction
@@ -231,6 +261,14 @@ def show_desktop(home: Path, version: str, confirm_start, dismiss=None) -> None:
     if dismiss is not None:
         window.events.shown += dismiss
     window.events.loaded += loaded
+    if sys.platform == "win32":
+        def sync_mode():
+            sync_window_mode(window)
+
+        window.events.minimized += sync_mode
+        window.events.restored += sync_mode
+        window.events.maximized += sync_mode
+        window.events.loaded += sync_mode
 
     def notify(text):
         if not window.events.closed.is_set():
@@ -274,7 +312,8 @@ def show_desktop(home: Path, version: str, confirm_start, dismiss=None) -> None:
         else:
             subprocess.Popen(["open", str(home)])
 
-    menu = Menu("工作台", [MenuAction("检查更新…", update), MenuAction("打开数据目录", open_folder)])
+    menu = Menu("工作台", [MenuAction("转入后台（最小化）", window.minimize),
+                         MenuAction("检查更新…", update), MenuAction("打开数据目录", open_folder)])
     icon = BUNDLED / "app/static/workbench.ico"
     webview.start(icon=str(icon) if sys.platform == "win32" and icon.is_file() else None,
                   gui="edgechromium" if sys.platform == "win32" else None, menu=[menu], localization={

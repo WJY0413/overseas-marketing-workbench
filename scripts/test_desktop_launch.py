@@ -103,3 +103,27 @@ class DesktopLaunchTests(unittest.TestCase):
             original = native.read_bytes()
             main._linkedin_page_settings()
             self.assertEqual(native.read_bytes(), original)
+
+    def test_minimize_restore_reads_latest_state_without_restarting_server(self):
+        core = Mock()
+        pending = []
+        form = SimpleNamespace(IsDisposed=False, WindowState="minimized", BeginInvoke=pending.append,
+                               webview=SimpleNamespace(CoreWebView2=core))
+        window = SimpleNamespace(native=form)
+        modules = {
+            "System": SimpleNamespace(Action=lambda callback: callback),
+            "System.Windows.Forms": SimpleNamespace(FormWindowState=SimpleNamespace(Minimized="minimized")),
+            "Microsoft.Web.WebView2.Core": SimpleNamespace(
+                CoreWebView2MemoryUsageTargetLevel=SimpleNamespace(Low="low", Normal="normal")),
+        }
+        with patch.dict("sys.modules", modules), patch.object(desktop, "local_server") as server:
+            desktop.sync_window_mode(window)
+            pending.pop()()
+            self.assertEqual(core.MemoryUsageTargetLevel, "low")
+            self.assertIn("detail:true", core.ExecuteScriptAsync.call_args.args[0])
+            desktop.sync_window_mode(window)
+            form.WindowState = "maximized"
+            pending.pop()()
+            self.assertEqual(core.MemoryUsageTargetLevel, "normal")
+            self.assertIn("detail:false", core.ExecuteScriptAsync.call_args.args[0])
+            server.assert_not_called()
