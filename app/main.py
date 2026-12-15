@@ -423,16 +423,22 @@ def _dashboard_stats(session: Session) -> dict[str, int]:
         .where(SenderAccount.email != PLACEHOLDER_SENDER_EMAIL, ~failed_activity_filter(),
                SendRecord.sent_at >= start, SendRecord.sent_at < end)
     ).one()
+    bucket = case(
+        ((EmailDraft.status == "pending_review") &
+         (func.trim(func.coalesce(EmailDraft.error_message, "")) == ""), "awaiting_audit"),
+        else_=EmailDraft.status,
+    )
     counts = dict(session.exec(
-        select(EmailDraft.status, func.count(EmailDraft.id))
+        select(bucket, func.count(EmailDraft.id))
         .where(EmailDraft.status.in_(["queued", "approved", "pending_review"]))
-        .group_by(EmailDraft.status)
+        .group_by(bucket)
     ).all())
     return {
         "sent_today": sent_today,
         "queued": counts.get("queued", 0),
         "approved": counts.get("approved", 0),
         "audit_exceptions": counts.get("pending_review", 0),
+        "awaiting_audit": counts.get("awaiting_audit", 0),
     }
 
 
@@ -1063,7 +1069,10 @@ def index(
     exception_drafts = session.exec(
         select(EmailDraft).options(defer(EmailDraft.body_html), defer(EmailDraft.body_text), defer(EmailDraft.template_snapshot))
         .where(EmailDraft.status == "pending_review")
-        .order_by(EmailDraft.updated_at.desc())
+        .order_by(
+            (func.trim(func.coalesce(EmailDraft.error_message, "")) == "").asc(),
+            EmailDraft.updated_at.desc(),
+        )
         .limit(10)
     ).all()
     unresolved_deliveries = session.exec(

@@ -336,6 +336,41 @@ def apply_audit_result(session: Session, draft: EmailDraft, *, source: Signature
     return draft
 
 
+def audit_next_imported_draft(session: Session) -> None:
+    """Recover an unchecked first touch without releasing mail or clearing explicit holds."""
+    # The send tick also runs on whole seconds. Allow its quick idle check
+    # to finish instead of repeatedly yielding on every coincident tick.
+    if not QUEUE_PROCESSING_LOCK.acquire(timeout=0.25):
+        return
+    try:
+        candidates = session.exec(
+            select(EmailDraft.id, EmailDraft.template_snapshot)
+            .join(EmailTemplate, EmailTemplate.id == EmailDraft.template_id)
+            .where(
+                EmailDraft.status == "pending_review",
+                func.trim(func.coalesce(EmailDraft.error_message, "")) == "",
+                EmailDraft.follow_up_step == 0,
+                EmailDraft.approved_at.is_(None),
+                EmailDraft.scheduled_at.is_(None),
+                EmailDraft.sent_at.is_(None),
+                EmailTemplate.template_type == "first_touch",
+                EmailTemplate.is_active.is_(True),
+            )
+            .order_by(EmailDraft.id)
+            .execution_options(yield_per=10)
+        )
+        for draft_id, snapshot in candidates:
+            if is_native_reply_draft(snapshot):
+                continue
+            draft = session.get(EmailDraft, draft_id, populate_existing=True)
+            if draft and draft.status == "pending_review" and not (draft.error_message or "").strip():
+                apply_audit_result(session, draft)
+                session.commit()
+            return
+    finally:
+        QUEUE_PROCESSING_LOCK.release()
+
+
 def refresh_pending_audits(session: Session) -> None:
     with QUEUE_PROCESSING_LOCK:
         pending = session.exec(
