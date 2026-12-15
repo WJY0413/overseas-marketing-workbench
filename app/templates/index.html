@@ -54,7 +54,7 @@
           <a href="#compose">生成草稿</a>
           <a href="#send-console" aria-current="location">检查与发送</a>
           <a href="#queue">待发送队列</a>
-          <a href="#review">需处理草稿</a>
+          <a href="#review">草稿审核</a>
           <a href="/templates">管理模板</a>
         </nav>
 
@@ -461,8 +461,8 @@
         <section class="panel" id="review">
           <div class="panel-head">
             <div>
-              <h2>需处理草稿</h2>
-              <p>变量未渲染、邮箱异常、黑名单命中或正文为空的草稿会出现在这里。</p>
+              <h2>草稿审核</h2>
+              <p>待审核 {{ stats.awaiting_audit }} 封，需处理 {{ stats.audit_exceptions }} 封。系统自动检查新导入的首封营销草稿。审核通过后进入“可发送草稿”，不会自动发送。刷新页面可查看进度。</p>
             </div>
           </div>
           <form action="/drafts/audit-pending" method="post"><button class="secondary" type="submit">检查未审核草稿</button></form>
@@ -487,7 +487,13 @@
                       <td>{{ contact.full_name if contact else "-" }}<br><small>{{ contact.email if contact else "" }}</small></td>
                       <td>{{ draft.cc_emails or "-" }}</td>
                       <td>{{ draft.subject }}</td>
-                      <td><span class="badge pending_review">需处理</span><br><small>{{ draft.error_message or "未知异常" }}</small></td>
+                      <td>
+                        {% if draft.error_message and draft.error_message.strip() %}
+                          <span class="badge pending_review">需处理</span><br><small>{{ draft.error_message }}</small>
+                        {% else %}
+                          <span class="badge">待审核</span>
+                        {% endif %}
+                      </td>
                       <td>{{ inspect_mail(draft, contact.email if contact else '') }}</td>
                     </tr>
                   {% endfor %}

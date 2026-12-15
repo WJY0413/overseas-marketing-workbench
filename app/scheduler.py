@@ -6,7 +6,12 @@ from sqlmodel import Session
 from app.config import get_settings
 from app.db import engine
 from app.services.power_awake import sync_power_awake
-from app.services.queue import process_due_queue, process_next_queue_handoff_batch, scan_followups
+from app.services.queue import (
+    audit_next_imported_draft,
+    process_due_queue,
+    process_next_queue_handoff_batch,
+    scan_followups,
+)
 from app.services.bounce_scanner import scan_bounces
 
 scheduler = BackgroundScheduler(timezone=get_settings().app_timezone)
@@ -27,6 +32,12 @@ def _process_queue_job() -> None:
         sync_power_awake(session)
 
 
+def _audit_pending_job() -> None:
+    # Run independently of outbound dispatch, including when paused or in dry-run mode.
+    with Session(engine) as session:
+        audit_next_imported_draft(session)
+
+
 def _scan_followups_job() -> None:
     with Session(engine) as session:
         scan_followups(session)
@@ -43,6 +54,7 @@ def start_scheduler() -> None:
     if scheduler.running:
         return
     scheduler.add_job(_process_queue_job, "interval", seconds=1, id="process_queue", replace_existing=True)
+    scheduler.add_job(_audit_pending_job, "interval", seconds=2, id="audit_pending", replace_existing=True)
     scheduler.add_job(_scan_followups_job, "interval", hours=1, id="scan_followups", replace_existing=True)
     scheduler.add_job(
         _scan_bounces_job,
