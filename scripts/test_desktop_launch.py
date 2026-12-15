@@ -12,20 +12,20 @@ from app.services import power_awake
 class DesktopLaunchTests(unittest.TestCase):
     def setUp(self):
         self.home = Path(self.enterContext(TemporaryDirectory()))
-        self.candidate = self.home / "versions" / "6.0.4"
+        self.candidate = self.home / "versions" / "6.0.5"
         (self.candidate / "app").mkdir(parents=True)
         (self.candidate / "app/__init__.py").touch()
-        (self.candidate / "VERSION").write_text("6.0.4")
+        (self.candidate / "VERSION").write_text("6.0.5")
 
     def test_entry_is_promoted_only_after_success(self):
-        desktop.write_marker(self.home / "pending", "6.0.4")
+        desktop.write_marker(self.home / "pending", "6.0.5")
         self.assertEqual(desktop.select_core(self.home), (self.candidate, True))
         self.assertEqual(desktop.select_core(self.home), (desktop.BUNDLED, False))
-        desktop.write_marker(self.home / "active", "6.0.4")
+        desktop.write_marker(self.home / "active", "6.0.5")
         self.assertEqual(desktop.select_core(self.home), (self.candidate, False))
 
     def test_invalid_marker_does_not_override_valid_core(self):
-        desktop.write_marker(self.home / "active", "6.0.4")
+        desktop.write_marker(self.home / "active", "6.0.5")
         desktop.write_marker(self.home / "pending", "../../bad")
         with self.assertLogs(level="WARNING"):
             self.assertEqual(desktop.select_core(self.home), (self.candidate, False))
@@ -41,7 +41,7 @@ class DesktopLaunchTests(unittest.TestCase):
         view = SimpleNamespace(settings={}, create_window=Mock(return_value=window), start=Mock())
         confirmed = Mock()
         with patch.dict("sys.modules", {"webview": view, "webview.menu": menus}), \
-                patch("desktop_updates.check", return_value=SimpleNamespace(version="6.0.4")), \
+                patch("desktop_updates.check", return_value=SimpleNamespace(version="6.0.5")), \
                 patch("desktop_updates.stage") as stage:
             # 模拟 pywebview 的事件订阅与窗口加载。
             class Hook(list):
@@ -66,7 +66,7 @@ class DesktopLaunchTests(unittest.TestCase):
             window.create_confirmation_dialog.return_value = True
             actions["检查更新…"]()
             stage.assert_called_once()
-            self.assertEqual((self.home / "pending").read_text(), "6.0.4")
+            self.assertEqual((self.home / "pending").read_text(), "6.0.5")
             self.assertFalse((self.home / "active").exists())
 
     def test_mac_idle_guard_is_shared_and_released(self):

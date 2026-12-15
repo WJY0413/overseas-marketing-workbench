@@ -23,7 +23,12 @@ const prep = document.getElementById("prep");
 prep.value = "10";
 const fetch = url => new Promise((resolve, reject) => requests.push({ url, resolve, reject }));
 const window = { addEventListener(event, handler) { this[event] = handler; } };
-vm.runInNewContext(script, { document, window, fetch, URLSearchParams });
+let observe;
+class IntersectionObserver {
+  constructor(callback) { observe = callback; }
+  observe() {}
+}
+vm.runInNewContext(script, { document, window, fetch, URLSearchParams, IntersectionObserver });
 
 const field = name => elements["signature-preview-" + name];
 function choose(name, value) {
@@ -73,12 +78,11 @@ async function verify() {
   const old = choose("contact", "6");
   const template = elements["template-select"];
   template.value = "9";
-  template.selectedOptions = [{ value: "9", dataset: { subject: "Restored", body: "Body" } }];
+
   field("contact").value = "7";
   field("sender").value = "8";
   window.pageshow();
-  assert.equal(elements["template-preview-subject"].innerHTML, "Restored");
-  assert.equal(elements["template-preview-body"].innerHTML, "Body");
+
   assert.match(requests[6].url, /contact_id=7&sender_id=8/);
   window.pageshow();
   assert.equal(requests.length, 7);
@@ -104,6 +108,18 @@ async function verify() {
   field("from-checked").click();
   assert.equal(requests.length, 9);
   assert.equal(requests[8].url, requests[7].url);
+
+  // The restored template must not fetch a body until the compose panel is visible.
+  observe([{ isIntersecting: true }]);
+  assert.equal(requests[9].url, "/templates/9/preview");
+  template.value = "10";
+  const latest = template.change();
+  requests[10].resolve({ok: true, json: async () => ({subject:"Latest", body:"New body"})});
+  await latest;
+  requests[9].resolve({ok: true, json: async () => ({subject:"Earlier", body:"Old body"})});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(elements["template-preview-subject"].innerHTML, "Latest");
+  assert.match(elements["template-preview-body"].srcdoc, /New body$/);
 }
 
 verify().catch(error => { console.error(error); process.exitCode = 1; });

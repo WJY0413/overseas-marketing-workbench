@@ -1054,19 +1054,9 @@ def index(
     crm_country: str = "",
     crm_priority: str = "",
     crm_library: str = "all",
-    crm_page: int = 1,
+    crm_page: int | None = None,
     session: Session = Depends(get_session),
 ):
-    companies = session.exec(select(Company).options(defer(Company.raw_json)).order_by(Company.updated_at.desc())).all()
-    # The unified database retains all raw BD contact rows, including rows that
-    # have no sendable email. The dashboard only needs email-bearing contacts;
-    # filtering them in SQL avoids rendering thousands of non-actionable rows.
-    contacts = session.exec(
-        select(Contact)
-        .options(defer(Contact.raw_json))
-        .where(Contact.email.is_not(None), Contact.email != "")
-        .order_by(Contact.created_at.desc())
-    ).all()
     approved_drafts = session.exec(
         select(EmailDraft).options(defer(EmailDraft.body_html), defer(EmailDraft.body_text), defer(EmailDraft.template_snapshot)).where(EmailDraft.status == "approved").order_by(EmailDraft.approved_at.desc()).limit(250)
     ).all()
@@ -1088,17 +1078,35 @@ def index(
         .where(SenderAccount.email != PLACEHOLDER_SENDER_EMAIL)
         .order_by(SenderAccount.email)
     ).all()
-    email_templates = session.exec(
-        select(EmailTemplate).where(mail_template_filter()).order_by(EmailTemplate.created_at.desc())
+    active_templates = session.exec(
+        select(EmailTemplate.id, EmailTemplate.name)
+        .where(mail_template_filter(), EmailTemplate.is_active.is_(True))
+        .order_by(EmailTemplate.created_at.desc())
     ).all()
-    active_templates = [template for template in email_templates if template.is_active]
 
+    # The send console needs only the visible drafts and preparation roster.
+    # Expand to the full CRM only on an explicit filter or pagination request.
+    browse_crm = (crm_page is not None or crm_followup != "never" or crm_library != "all"
+                  or any((crm_country, crm_priority, crm_last_before, crm_last_after)))
+    prep_contact_ids = set(session.exec(select(DraftPrepItem.contact_id)))
+    contact_query = select(Contact).options(defer(Contact.raw_json)).where(
+        Contact.email.is_not(None), Contact.email != "")
+    company_query = select(Company).options(defer(Company.raw_json))
+    if not browse_crm:
+        drafts = approved_drafts + exception_drafts + unresolved_deliveries + queue_drafts
+        visible_ids = {draft.contact_id for draft in drafts}
+        contact_query = contact_query.where(
+            Contact.id.in_(visible_ids) | Contact.id.in_(select(DraftPrepItem.contact_id)))
+    contacts = session.exec(contact_query.order_by(Contact.created_at.desc())).all()
+    if not browse_crm:
+        company_ids = {draft.company_id for draft in drafts} | {contact.company_id for contact in contacts}
+        company_query = company_query.where(Company.id.in_(company_ids))
+    companies = session.exec(company_query.order_by(Company.updated_at.desc())).all()
     company_by_id = {company.id: company for company in companies}
     contact_by_id = {contact.id: contact for contact in contacts}
     queue_drafts = _sort_queue_drafts(queue_drafts, company_by_id, contact_by_id, queue_sort, queue_dir)
     queue_state = reconcile_queue_state(session)
     queue_paused = queue_state["is_paused"]
-    prep_contact_ids = set(session.exec(select(DraftPrepItem.contact_id)))
     draftable_contacts = [
         contact
         for contact in contacts
@@ -1117,10 +1125,10 @@ def index(
         crm_country,
         crm_priority,
         crm_library,
-    )
+    ) if browse_crm else []
     crm_candidate_total = len(all_crm_candidate_contacts)
     crm_page_count = max(1, (crm_candidate_total + CRM_CANDIDATE_PAGE_SIZE - 1) // CRM_CANDIDATE_PAGE_SIZE)
-    crm_page = min(max(1, crm_page), crm_page_count)
+    crm_page = min(max(1, crm_page or 1), crm_page_count)
     crm_page_start = (crm_page - 1) * CRM_CANDIDATE_PAGE_SIZE
     crm_candidate_contacts = all_crm_candidate_contacts[crm_page_start : crm_page_start + CRM_CANDIDATE_PAGE_SIZE]
     return templates.TemplateResponse(
@@ -1138,6 +1146,7 @@ def index(
             "queue_drafts": queue_drafts,
             "queue_paused": queue_paused,
             "queue_state": queue_state,
+            "browse_crm": browse_crm,
             "crm_candidate_contacts": crm_candidate_contacts,
             "crm_candidate_total": crm_candidate_total,
             "crm_page": crm_page,
@@ -1943,11 +1952,23 @@ def update_draft_prep_contact(
     return _redirect("Draft prep customer updated.")
 
 
+@app.get("/templates/{template_id}/preview")
+def template_preview(template_id: int, session: Session = Depends(get_session)):
+    row = session.exec(
+        select(EmailTemplate.subject, EmailTemplate.cc_enabled, EmailTemplate.cc_emails, EmailTemplate.body_html)
+        .where(EmailTemplate.id == template_id, EmailTemplate.is_active.is_(True), mail_template_filter())
+    ).first()
+    if row is None:
+        raise HTTPException(404, "模板不存在或已停用")
+    return {"subject": row.subject, "cc": (row.cc_emails or "-") if row.cc_enabled else "未启用",
+            "body": row.body_html}
+
+
 @app.get("/templates")
 def templates_page(request: Request, message: str = "", session: Session = Depends(get_session)):
     email_templates = session.exec(
         select(EmailTemplate)
-        .where(mail_template_filter(), EmailTemplate.is_active == True)
+        .where(mail_template_filter(), EmailTemplate.is_active.is_(True))
         .order_by(EmailTemplate.created_at.desc())
     ).all()
     signature_template = get_signature_template(session)
@@ -1969,7 +1990,7 @@ def templates_page(request: Request, message: str = "", session: Session = Depen
 def planner_page(request: Request, message: str = "", session: Session = Depends(get_session)):
     first_touch_templates = session.exec(
         select(EmailTemplate)
-        .where(EmailTemplate.template_type == "first_touch", EmailTemplate.is_active == True)
+        .where(EmailTemplate.template_type == "first_touch", EmailTemplate.is_active.is_(True))
         .order_by(EmailTemplate.name)
     ).all()
     policies = {

@@ -23,6 +23,10 @@ class PageQueryScopeTests(WorkbenchCase):
                                   created_at=datetime(2026, 1, number), raw_json='{"note":"internal"}'))
             setup.commit()
 
+        with patch.object(self.main, "_crm_candidate_contacts", side_effect=AssertionError("CRM loaded at startup")):
+            initial = self.main.index(self.request("/"), session=self.session)
+        self.assertFalse(initial.context["contact_by_id"])
+        self.assertFalse(initial.context["company_by_id"])
         response = self.main.index(self.request("/"), session=self.session, crm_country="FR", crm_page=2)
         context = response.context
         self.assertEqual((context["crm_candidate_total"], context["crm_page_count"]), (11, 2))

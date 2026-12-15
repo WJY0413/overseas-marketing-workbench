@@ -66,6 +66,33 @@ class DraftForms(HTMLParser):
 
 class TestDraftForms(unittest.TestCase):
     @unittest.skipUnless(shutil.which("chromium") and find_spec("playwright"), "Optional offline Chromium test")
+    def test_sender_filter_cancel_and_mode_switch(self):
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as engine:
+            browser = engine.chromium.launch(executable_path=shutil.which("chromium"))
+            page = browser.new_page(offline=True, viewport={"width": 740, "height": 540})
+            page.set_content(render_index(senders=[
+                {"id": n, "email": f"team{n}@example.invalid", "daily_limit": 20, "is_active": True}
+                for n in range(12)
+            ]))
+            def selection():
+                return page.eval_on_selector("#send-batch-form", "f => new FormData(f).getAll('sender_ids')")
+            page.select_option('[name="send_mode"]', "rotate")
+            page.click("#choose-senders")
+            page.locator("#sender-list input").first.check()
+            page.fill("#sender-search", "team11@")
+            page.check("#sender-list label:visible input")
+            page.click("#apply-senders")
+            self.assertEqual(selection(), ["0", "11"])
+            page.click("#choose-senders")
+            page.locator("#sender-list input").first.uncheck()
+            page.click("#cancel-senders")
+            self.assertEqual(selection(), ["0", "11"])
+            page.select_option('[name="send_mode"]', "single")
+            self.assertEqual(selection(), [])
+            browser.close()
+
+    @unittest.skipUnless(shutil.which("chromium") and find_spec("playwright"), "Optional offline Chromium test")
     def test_read_only_preview_preserves_batch(self):
         from playwright.sync_api import sync_playwright
 
@@ -120,7 +147,10 @@ class TestDraftForms(unittest.TestCase):
                         actions.push(event.submitter.getAttribute('formaction') || event.target.getAttribute('action'));
                     });
                 }""")
-                page.select_option('[name="sender_ids"]', "5")
+                page.click("#choose-senders")
+                page.check("#sender-list input")
+                page.click("#apply-senders")
+                self.assertEqual(page.eval_on_selector("#send-batch-form", "f => new FormData(f).getAll('sender_ids')"), ["5"])
                 boxes = page.locator('.approved-draft-checkbox, #select-all-approved, [name="force_recent_send"], '
                                      '.queued-draft-checkbox, #select-all-queued:enabled, '
                                      '.exception-draft-checkbox, #select-all-exceptions')

@@ -342,7 +342,6 @@ input[type=checkbox] { min-height: 16px; width: 16px; height: 16px; margin: 2px;
   padding: 16px;
 }
 .batch-controls select { height: 48px; font-weight: 500; font-size: 14px; }
-.batch-controls [multiple] { padding: 2px 4px; }
 .batch-controls option { padding: 1px 5px; }
 .template-warning { display:block; margin: 10px 22px; }
 .batch-bar { padding: 16px 22px 0; justify-content: space-between; }
@@ -1102,7 +1101,6 @@ tbody tr:has(input[type=checkbox]:checked) { background: #f2f0ff; }
   .workflow a:last-child { display:none; }
   .start-panel .panel-head { padding:15px; }
   .batch-controls select:not([multiple]) { height:38px; }
-  .batch-controls [multiple] { height:58px; }
   .batch-bar { padding:14px 14px 0; }
   .batch-bar button { padding: 0 12px; }
   .recent-override { margin:10px 14px 14px; }
@@ -1118,4 +1116,36 @@ tbody tr:has(input[type=checkbox]:checked) { background: #f2f0ff; }
   .mail-table tr td:nth-child(4) { grid-row:3; grid-column:2/-1; font-size:12px; }
   .mail-table tr td[colspan] { grid-column:1/-1; padding:14px; }
   .queue-console { gap: 6px 12px; }
+}
+
+/* Keep the controls in view even when imported email content has fixed widths. */
+#template-preview, .signature-preview-body, .rich-editor, .template-editor summary {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#template-preview { max-height: clamp(220px, 52vh, 480px); overflow: auto; }
+#template-preview p { max-height: 4.5em; overflow: auto; }
+#template-preview-body { width: 100%; height: clamp(142px, 30vh, 300px); border: 1px solid var(--line); background: white; border-radius: 6px; }
+.signature-preview-body, .rich-editor { max-height: clamp(220px, 40vh, 420px); overflow: auto; }
+.template-editor summary { max-height: 5em; overflow: auto; }
+.sender-field { min-width: 0; display: grid; gap: 6px; }
+#choose-senders { width: 100%; min-width: 0; height: 48px; padding: 0 10px; justify-content: space-between;
+  font-size: 14px; font-weight: 500; background: white; color: #202339; border: 1px solid #cbd5e1; }
+#choose-senders span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#sender-dialog { width: min(560px, calc(100vw - 32px)); }
+#sender-dialog .modal-card { max-height: 90vh; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 12px; }
+#sender-list { overflow: auto; min-width: 0; max-height: 52vh; }
+#sender-list label { grid-template-columns: 18px minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 11px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
+#sender-list input { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: #5546dd; }
+#sender-list label:hover { background: #f7f8fc; }
+#sender-list label:has(:checked) { background: #efedff; color: #4638ba; }
+#sender-list span { overflow-wrap: anywhere; font-size: 14px; font-weight: 500; }
+#sender-count, #sender-list small { color: #56617c; font-size: 13px; }
+@media (max-width: 740px) {
+  #choose-senders { height: 38px; }
+  #sender-list label { padding: 9px 6px; }
+}
+@media (max-width: 480px) {
+  #sender-list small { grid-column: 2; }
 }

@@ -1,4 +1,4 @@
-# Workbench 6.0.3 Windows 一致性检查版
+# Workbench 6.0.4 Windows 一致性检查版
 
 仅用于 Windows 10 / 11 x64。安装向导写入当前用户的程序目录，创建桌面和开始菜单快捷方式。安装时不启动工作台。重新安装时保留已有程序目录的副本。卸载按打包清单移除程序，不删除数据目录。
 
@@ -14,6 +14,8 @@
 
 ```sh
 cp -r ../app ../templates ../skills ../VERSION ../desktop.py ../desktop_updates.py ../codex_tools.py ../workbench_mcp.py ../README.md ../FIRST_START.md ../RELEASE_NOTES.md payload/
+# 可选，在生成校验清单前使用 CPython 3.14 预编译常用框架。
+python3.14 -B precompile.py payload
 python -B make_manifest.py payload
 sh native/build.sh payload/app.sha256
 cp native/Workbench.exe payload/

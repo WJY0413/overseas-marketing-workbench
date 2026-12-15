@@ -24,16 +24,16 @@ def section(key,value=b'',children=(),text=True):
     head=align(pack('<HHH',0,len(value)//(2 if text else 1),int(text))+utf16(key))
     block=align(head+value)+b''.join(align(child) for child in children)
     return pack('<H',len(block))+block[2:]
-fixed=pack('<13I',0xFEEF04BD,0x10000,0x60000,0x30000,0x60000,0x30000,0x3f,0,0x40004,1,0,0,0)
-info=dict(FileDescription='BD Email Workbench',FileVersion='6.0.3',InternalName='Workbench',
-          OriginalFilename='Workbench.exe',ProductName='BD Email Workbench',ProductVersion='6.0.3')
+fixed=pack('<13I',0xFEEF04BD,0x10000,0x60000,0x40000,0x60000,0x40000,0x3f,0,0x40004,1,0,0,0)
+info=dict(FileDescription='BD Email Workbench',FileVersion='6.0.4',InternalName='Workbench',
+          OriginalFilename='Workbench.exe',ProductName='BD Email Workbench',ProductVersion='6.0.4')
 strings=section('040904B0',children=[section(k,utf16(v)) for k,v in info.items()])
 language=section('Translation',pack('<HH',0x409,1200),text=False)
 res+=entry(16,1,section('VS_VERSION_INFO',fixed,[section('StringFileInfo',children=[strings]),
     section('VarFileInfo',children=[language])],text=False))
 manifest=b'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-<assemblyIdentity version="6.0.3.0" processorArchitecture="amd64" name="Workbench.Launcher" type="win32"/>
+<assemblyIdentity version="6.0.4.0" processorArchitecture="amd64" name="Workbench.Launcher" type="win32"/>
 <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
 <security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security>
 </trustInfo>
