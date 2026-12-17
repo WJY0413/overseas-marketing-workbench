@@ -29,7 +29,11 @@ def core(changes=None):
         for name, content in (files | (changes or {})).items():
             if content is not None:
                 archive.writestr(name, content)
-    return buf.getvalue()
+    # ZipFile normalizes backslashes on Windows. Preserve the malformed input on disk.
+    data = buf.getvalue()
+    if changes and "app\\demo.py" in changes:
+        data = data.replace(b"app/demo.py", b"app\\demo.py")
+    return data
 
 
 class DesktopUpdates(unittest.TestCase):

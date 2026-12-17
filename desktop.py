@@ -228,7 +228,7 @@ def sync_window_mode(window) -> None:
             core = form.webview.CoreWebView2
             if core is None:
                 return
-            minimized = form.WindowState == FormWindowState.Minimized
+            minimized = not form.Visible or form.WindowState == FormWindowState.Minimized
             core.ExecuteScriptAsync(
                 "window.dispatchEvent(new CustomEvent('workbench-minimized',{detail:"
                 + json.dumps(minimized) + "}))"
@@ -240,6 +240,61 @@ def sync_window_mode(window) -> None:
             logging.debug("WebView2 memory policy unavailable", exc_info=True)
 
     form.BeginInvoke(Action(apply))
+
+
+
+def setup_tray(window, version):
+    from System.Windows.Forms import (CloseReason, ContextMenuStrip, FormWindowState,
+                                      MouseButtons, NotifyIcon, ToolStripMenuItem)
+    form = window.native
+    tray = NotifyIcon()
+    menu = ContextMenuStrip()
+    exiting = False
+
+    def restore(*_):
+        form.Show()
+        if form.WindowState == FormWindowState.Minimized:
+            form.WindowState = FormWindowState.Normal
+        form.Activate()
+
+    def quit_app(*_):
+        nonlocal exiting
+        exiting = True
+        form.Close()
+
+    def closing(sender, args):
+        if not exiting and args.CloseReason == CloseReason.UserClosing:
+            args.Cancel = True
+            form.Hide()
+
+    def dispose(*_):
+        tray.Visible = False
+        tray.Dispose()
+        menu.Dispose()
+
+    def click(sender, args):
+        if args.Button == MouseButtons.Left:
+            restore()
+
+    try:
+        for label, callback in (("打开 Workbench", restore), ("退出 Workbench", quit_app)):
+            item = ToolStripMenuItem(label)
+            item.Click += callback
+            menu.Items.Add(item)
+        tray.Icon = form.Icon
+        tray.Text = f"Workbench {version}"
+        tray.ContextMenuStrip = menu
+        tray.MouseClick += click
+        tray.Visible = True
+        form.VisibleChanged += lambda *_: sync_window_mode(window) if not exiting else None
+        form.FormClosing += closing
+        form.FormClosed += dispose
+        window.confirm_close = False
+        window._tray = tray
+    except Exception:
+        dispose()
+        raise
+    return tray
 
 
 def show_desktop(home: Path, version: str, confirm_start, dismiss=None) -> None:
@@ -262,6 +317,19 @@ def show_desktop(home: Path, version: str, confirm_start, dismiss=None) -> None:
         window.events.shown += dismiss
     window.events.loaded += loaded
     if sys.platform == "win32":
+        def install_tray():
+            from System import Action
+            def install():
+                try:
+                    setup_tray(window, version)
+                    if os.environ.get("WORKBENCH_START_IN_TRAY") == "1":
+                        window.native.Hide()
+                except Exception:
+                    logging.exception("Tray unavailable")
+            window.native.Invoke(Action(install))
+
+        window.events.shown += install_tray
+
         def sync_mode():
             sync_window_mode(window)
 
@@ -312,7 +380,13 @@ def show_desktop(home: Path, version: str, confirm_start, dismiss=None) -> None:
         else:
             subprocess.Popen(["open", str(home)])
 
-    menu = Menu("工作台", [MenuAction("转入后台（最小化）", window.minimize),
+    def background():
+        if getattr(window, "_tray", None) is not None:
+            window.hide()
+        else:
+            window.minimize()
+
+    menu = Menu("工作台", [MenuAction("收起到系统托盘" if sys.platform == "win32" else "最小化", background),
                          MenuAction("检查更新…", update), MenuAction("打开数据目录", open_folder)])
     icon = BUNDLED / "app/static/workbench.ico"
     webview.start(icon=str(icon) if sys.platform == "win32" and icon.is_file() else None,
@@ -348,10 +422,12 @@ def activate_existing(home: Path) -> None:
         hwnd = wintypes.HWND(handle)
         pid = wintypes.DWORD()
         user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-        if pid.value == owner and user.IsWindowVisible(hwnd):
+        if pid.value == owner:
             title = ctypes.create_unicode_buffer(64)
             user.GetWindowTextW(hwnd, title, len(title))
-            if title.value.startswith("Workbench "):
+            if title.value.startswith("Workbench ") and not user.GetWindow(hwnd, 4):
+                if not user.IsWindowVisible(hwnd):
+                    user.ShowWindowAsync(hwnd, 5)
                 if user.IsIconic(hwnd):
                     user.ShowWindowAsync(hwnd, 9)  # SW_RESTORE
                 user.SetForegroundWindow(hwnd)
@@ -502,7 +578,7 @@ if __name__ == "__main__":
         if sys.platform != "win32":
             raise
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, str(exc), "Workbench 6.0.4", 0x30)
+        ctypes.windll.user32.MessageBoxW(None, str(exc), "Workbench 6.0.5", 0x30)
         sys.exit(12)
     except ProgramChanged as exc:
         logging.error("%s", exc)
@@ -510,7 +586,7 @@ if __name__ == "__main__":
             raise
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, f"{exc}\n\n已停止启动。请恢复原文件或重新安装程序，保留业务数据目录。",
-                                        "Workbench 6.0.4 · 文件检查", 0x10)
+                                        "Workbench 6.0.5 · 文件检查", 0x10)
         sys.exit(12)
     except Exception:
         logging.exception("Desktop launch failed")
