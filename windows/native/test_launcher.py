@@ -42,7 +42,7 @@ def run(case,expected):
     def arg(n): return unpack('<Q',m.mem_read(m.reg_read(RSP)+n*8,8))[0]
     results=[]
     files={entry:(base/'desktop.py').read_bytes(), manifest:(base/'app.sha256').read_bytes()}
-    if case in ('bad-manifest','bad-entry'):
+    if case in ('bad-manifest','bad-entry','silent-error'):
         files[manifest if case=='bad-manifest' else entry]+=b'CHANGED'
     if case in ('missing-entry','missing-manifest'):
         del files[entry if case=='missing-entry' else manifest]
@@ -57,6 +57,12 @@ def run(case,expected):
         if name=='GetModuleFileNameW':
             putstr(b,exe)
             ret=len(exe)
+        elif name=='GetEnvironmentVariableW':
+            assert readstr(a)=='WORKBENCH_START_IN_TRAY'
+            ret=0
+            if case=='silent-error':
+                putstr(b,'1')
+                ret=1
         elif name=='lstrcpyW':
             putstr(a,readstr(b))
             ret=a
@@ -115,6 +121,7 @@ def run(case,expected):
     assert results==expected,(case,results,expected)
     print('PASS',case,results)
 run('valid',['launch',0])
+run('silent-error',[1])
 for case in ['bad-entry','bad-manifest','missing-entry','missing-manifest','read-failed','provider-failed']:
     run(case,['error',1])
 for case in ['spawn-failed','child-failed']:

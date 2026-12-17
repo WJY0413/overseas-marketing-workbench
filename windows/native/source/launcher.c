@@ -13,6 +13,9 @@ static STARTUPINFOW startup;
 static PROCESS_INFORMATION child;
 
 static void error(const WCHAR *text) {
+    WCHAR mode[2];
+    if (GetEnvironmentVariableW(L"WORKBENCH_START_IN_TRAY", mode, 2) == 1 && mode[0] == L'1')
+        ExitProcess(1);
     MessageBoxW(NULL, text, L"BD Email Workbench 6.0.5", MB_OK | MB_ICONERROR);
     ExitProcess(1);
 }

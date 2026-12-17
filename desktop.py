@@ -22,6 +22,7 @@ URL = f"http://{HOST}:{PORT}"
 
 
 MANIFEST = "app.sha256"
+START_IN_TRAY = sys.platform == "win32" and os.environ.get("WORKBENCH_START_IN_TRAY") == "1"
 
 
 class ProgramChanged(RuntimeError):
@@ -303,7 +304,8 @@ def show_desktop(home: Path, version: str, confirm_start, dismiss=None) -> None:
 
     webview.settings["ALLOW_DOWNLOADS"] = True
     window = webview.create_window(f"Workbench {version}", URL, width=1280, height=830,
-                                    min_size=(740, 540), confirm_close=True)
+                                    min_size=(740, 540), confirm_close=True,
+                                    hidden=START_IN_TRAY, focus=not START_IN_TRAY)
     update_lock = Lock()
 
     def loaded():
@@ -317,15 +319,36 @@ def show_desktop(home: Path, version: str, confirm_start, dismiss=None) -> None:
         window.events.shown += dismiss
     window.events.loaded += loaded
     if sys.platform == "win32":
+        if START_IN_TRAY:
+            # pywebview briefly shows an invisible form to initialize WebView2.
+            # Keep it out of the taskbar and prevent activation during that step.
+            import ctypes
+            from ctypes import wintypes
+            user = ctypes.windll.user32
+
+            def suppress_taskbar():
+                hwnd = wintypes.HWND(window.native.Handle.ToInt64())
+                style = user.GetWindowLongW(hwnd, -20)
+                user.SetWindowLongW(hwnd, -20, (style | 0x08000080) & ~0x40000)
+
+            window.events.before_show += suppress_taskbar
+
         def install_tray():
             from System import Action
             def install():
                 try:
                     setup_tray(window, version)
-                    if os.environ.get("WORKBENCH_START_IN_TRAY") == "1":
-                        window.native.Hide()
+                    if START_IN_TRAY:
+                        # Called via Invoke after the hidden form has been initialized.
+                        window.focus = True
+                        hwnd = wintypes.HWND(window.native.Handle.ToInt64())
+                        style = user.GetWindowLongW(hwnd, -20)
+                        user.SetWindowLongW(hwnd, -20, (style & ~0x08000080) | 0x40000)
+                        sync_window_mode(window)
                 except Exception:
                     logging.exception("Tray unavailable")
+                    if START_IN_TRAY:
+                        window.native.Close()
             window.native.Invoke(Action(install))
 
         window.events.shown += install_tray
@@ -512,7 +535,7 @@ def startup_feedback():
     if (BUNDLED / MANIFEST).is_file():
         verify_program(BUNDLED)
     done = Event()
-    if sys.platform == "win32":
+    if sys.platform == "win32" and not START_IN_TRAY:
         Thread(target=_startup_notice, args=(done,), daemon=True).start()
     try:
         yield done.set
@@ -572,9 +595,12 @@ if __name__ == "__main__":
     try:
         launch(folder)
     except DuplicateInstance:
-        if sys.platform == "win32":
+        if sys.platform == "win32" and not START_IN_TRAY:
             activate_existing(folder)
     except AlreadyOpen as exc:
+        if START_IN_TRAY:
+            logging.error("%s", exc)
+            sys.exit(12)
         if sys.platform != "win32":
             raise
         import ctypes
@@ -582,6 +608,8 @@ if __name__ == "__main__":
         sys.exit(12)
     except ProgramChanged as exc:
         logging.error("%s", exc)
+        if START_IN_TRAY:
+            sys.exit(12)
         if sys.platform != "win32":
             raise
         import ctypes
