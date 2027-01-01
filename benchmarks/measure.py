@@ -53,16 +53,19 @@ else:
 def measure(proc):
     info = proc.memory_full_info()
     cpu = proc.cpu_times()
-    ctx = proc.num_ctx_switches()
+    try:
+        ctx = proc.num_ctx_switches()
+    except (AttributeError, NotImplementedError):
+        ctx = None
     result = dict(
         rss=info.rss,
         pss=getattr(info, "pss", None),
         threads=proc.num_threads(),
         cpu_ms=round((cpu.user + cpu.system) * 1000, 3),
-        voluntary=ctx.voluntary,
-        forced=ctx.involuntary,
+        voluntary=ctx.voluntary if ctx else None,
+        forced=ctx.involuntary if ctx else None,
     )
-    if hasattr(proc, "io_counters"):
+    if sys.platform.startswith("linux") and hasattr(proc, "io_counters"):
         result.update(proc.io_counters()._asdict())
         for line in Path(f"/proc/{proc.pid}/status").read_text().splitlines():
             if line.startswith("VmHWM:"):
@@ -93,14 +96,20 @@ def browser_test(port, paths, executable):
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=executable, args=["--disable-background-networking"])
+        browser = pw.chromium.launch(
+            executable_path=executable, args=["--disable-background-networking"]
+        )
         page = browser.new_page()
         url = f"http://127.0.0.1:{port}"
 
         def memory():
+            if not sys.platform.startswith("linux"):
+                return None
             children = psutil.Process().children(recursive=True)
             return sum(
-                getattr(c.memory_full_info(), "pss", 0) for c in children if "chrom" in c.name().lower()
+                getattr(c.memory_full_info(), "pss", 0)
+                for c in children
+                if "chrom" in c.name().lower()
             )
 
         result = dict(blank_pss=memory(), version=browser.version)
@@ -110,7 +119,9 @@ def browser_test(port, paths, executable):
                 res = page.goto(url + path)
                 assert res.ok and page.locator("h1").count()
                 durations.append(
-                    page.evaluate("performance.getEntriesByType('navigation')[0].loadEventEnd")
+                    page.evaluate(
+                        "performance.getEntriesByType('navigation')[0].loadEventEnd"
+                    )
                 )
             result[path] = durations
         result["open_pss"] = memory()
@@ -128,7 +139,14 @@ def run(args):
         cpu_count=os.cpu_count(),
         runs=[],
     )
-    paths = ["/", "/crm?library=dealer", "/send-records", "/templates", "/settings", "/planner"]
+    paths = [
+        "/",
+        "/crm?library=dealer",
+        "/send-records",
+        "/templates",
+        "/settings",
+        "/planner",
+    ]
     if (root / "app/templates/inbox.html").exists():
         paths[1:1] = ["/inbox", "/address-book"]
     with TemporaryDirectory() as home:
@@ -141,6 +159,9 @@ def run(args):
             BOUNCE_SCAN_ENABLED="false",
             PYTHONNOUSERSITE="1",
         )
+        if args.eager:
+            env["WORKBENCH_EAGER"] = "1"
+            report["eager"] = True
         subprocess.run([args.python, "-c", SEED], cwd=home, env=env, check=True)
         for i in range(args.runs):
             with socket.socket() as sock:
@@ -148,7 +169,10 @@ def run(args):
                 port = sock.getsockname()[1]
             start = time.monotonic()
             proc = subprocess.Popen(
-                [args.python, "-c", LAUNCH, str(port)], cwd=home, env=env, stdout=subprocess.PIPE
+                [args.python, "-c", LAUNCH, str(port)],
+                cwd=home,
+                env=env,
+                stdout=subprocess.PIPE,
             )
             try:
                 while True:
@@ -159,7 +183,9 @@ def run(args):
                         if proc.poll() is not None or time.monotonic() - start > 20:
                             raise
                         time.sleep(0.005)
-                row = dict(ready_ms=round((time.monotonic() - start) * 1000, 3), pages={})
+                row = dict(
+                    ready_ms=round((time.monotonic() - start) * 1000, 3), pages={}
+                )
                 process = psutil.Process(proc.pid)
                 row["ready"] = measure(process)
                 if i == 0:
@@ -172,7 +198,10 @@ def run(args):
                 for path in paths:
                     samples = [get(port, path) for _ in range(args.pages + 1)]
                     row["pages"][path] = dict(
-                        first=samples[0][0], repeat=p([x[0] for x in samples[1:]]), bytes=samples[-1][1]
+                        first=samples[0][0],
+                        repeat=p([x[0] for x in samples[1:]]),
+                        bytes=samples[-1][1],
+                        samples=[x[0] for x in samples[1:]],
                     )
                     if path == "/address-book":
                         row["mail_view"] = measure(process)
@@ -191,6 +220,13 @@ def run(args):
     report["first_p50_p95"] = {
         path: p([x["pages"][path]["first"] for x in report["runs"]]) for path in paths
     }
+    report["repeat_p50_p95"] = {
+        path: p([v for x in report["runs"] for v in x["pages"][path]["samples"]])
+        for path in paths
+    }
+    report["startup_dashboard_p50_p95"] = p(
+        [x["ready_ms"] + x["pages"]["/"]["first"] for x in report["runs"]]
+    )
     print(json.dumps(report, indent=2))
 
 
@@ -202,4 +238,5 @@ if __name__ == "__main__":
     parser.add_argument("--idle", type=float, default=12)
     parser.add_argument("--pages", type=int, default=10)
     parser.add_argument("--browser")
+    parser.add_argument("--eager", action="store_true")
     run(parser.parse_args())

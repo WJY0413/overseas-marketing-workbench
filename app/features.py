@@ -44,12 +44,18 @@ def install(app, templates):
                 content = inbox.read(account, item)
         except inbox.MailError as exc:
             note = str(exc)
+        watch = ""
+        if account and account == get_settings().workbench_idle_account:
+            from app.services.idle import state
+
+            watch = state()
         base = "/inbox?" + urlencode(dict(account=account, q=q, unread=int(unread)))
         return page(
             "inbox",
             request,
             rows=rows,
             accounts=accounts,
+            watch=watch,
             account=account,
             base=base,
             selected=selected,
@@ -77,7 +83,9 @@ def install(app, templates):
                 raise HTTPException(400)
         except inbox.MailError as exc:
             note = str(exc)
-        return RedirectResponse("/inbox?" + urlencode(dict(account=account, note=note)), 303)
+        return RedirectResponse(
+            "/inbox?" + urlencode(dict(account=account, note=note)), 303
+        )
 
     def inbox_file(account: str, item: int, section: str):
         from app.services import inbox
@@ -86,12 +94,16 @@ def install(app, templates):
             name, data = inbox.read(account, item, section)
         except inbox.MailError as exc:
             raise HTTPException(409, str(exc)) from exc
-        safe = "".join(c for c in name if c.isprintable() and c not in "/\\").strip(". ") or "attachment"
+        safe = (
+            "".join(c for c in name if c.isprintable() and c not in "/\\").strip(". ")
+            or "attachment"
+        )
         return Response(
             data,
             media_type="application/octet-stream",
             headers={
-                "Content-Disposition": "attachment; filename*=UTF-8''" + quote(safe, safe=""),
+                "Content-Disposition": "attachment; filename*=UTF-8''"
+                + quote(safe, safe=""),
                 "Cache-Control": "no-store",
                 "X-Content-Type-Options": "nosniff",
             },
@@ -109,10 +121,18 @@ def install(app, templates):
         from app.services import address_book as book
 
         sources = {"local": "本地通讯录", "crm": "工作台 CRM（只读）"}
-        sources.update({k: k + "（外部只读）" for k in get_settings().workbench_books if k not in sources})
+        sources.update(
+            {
+                k: k + "（外部只读）"
+                for k in get_settings().workbench_books
+                if k not in sources
+            }
+        )
         with transaction() as db:
             senders = (
-                db.execute("SELECT sender_account_id,email FROM sender_accounts ORDER BY email").fetchall()
+                db.execute(
+                    "SELECT sender_account_id,email FROM sender_accounts ORDER BY email"
+                ).fetchall()
                 if has_table(db, "sender_accounts")
                 else []
             )
@@ -120,7 +140,9 @@ def install(app, templates):
             rows = book.search(source, q, p, category, sender)
         except ValueError as exc:
             rows, note = [], str(exc)
-        base = "/address-book?" + urlencode(dict(source=source, q=q, category=category, sender=sender))
+        base = "/address-book?" + urlencode(
+            dict(source=source, q=q, category=category, sender=sender)
+        )
         return page(
             "address_book",
             request,
@@ -142,7 +164,9 @@ def install(app, templates):
 
         try:
             note = (
-                "联系人已保存。" if save(name, email, category, sender) else "此邮箱已存在，原记录已保留。"
+                "联系人已保存。"
+                if save(name, email, category, sender)
+                else "此邮箱已存在，原记录已保留。"
             )
         except ValueError as exc:
             note = str(exc)

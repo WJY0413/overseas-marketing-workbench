@@ -22,6 +22,7 @@ class Settings:
     dry_run_email: bool = True
     workbench_inboxes: dict[str, dict] = field(default_factory=dict)
     workbench_books: dict[str, dict] = field(default_factory=dict)
+    workbench_idle_account: str = ""
     workbench_agent_token: str = ""
     workbench_agent_write: bool = False
     default_sender_name: str = "Your Name"

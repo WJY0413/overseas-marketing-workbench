@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import re
 import socket
 import socketserver
 import subprocess
@@ -10,10 +11,10 @@ import sys
 import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Thread, Event
 
 import psutil
-from measure import get, measure
+from measure import get, measure, diff
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,7 +22,23 @@ commands = []
 
 
 class FakeServer(socketserver.StreamRequestHandler):
+    total = 50
+    epoch = 90
+    drop = False
+    sessions = 0
+    push = Event()
+    listening = Event()
+
+    def wanted(self, op):
+        requested = op.split()[2].decode()
+        want = set()
+        for x in requested.split(","):
+            a, _, b = x.partition(":")
+            want.update(range(int(a), int(b or a) + 1))
+        return sorted(u for u in want if u <= self.total)
+
     def handle(self):
+        type(self).sessions += 1
         self.request.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
 
         def write(line):
@@ -34,22 +51,41 @@ class FakeServer(socketserver.StreamRequestHandler):
             if op.startswith(b"LOGIN"):
                 pass
             elif op == b"CAPABILITY":
-                write(b"* CAPABILITY IMAP4rev1")
+                write(b"* CAPABILITY IMAP4rev1 IDLE")
+            elif op == b"IDLE":
+                import select
+
+                write(b"+ idling")
+                self.listening.set()
+                while not select.select([self.request], [], [], 0.01)[0]:
+                    if self.push.is_set():
+                        self.push.clear()
+                        write(b"* %d EXISTS" % self.total)
+                if not self.rfile.readline():
+                    return
+                self.listening.clear()
             elif op.startswith(b"EXAMINE"):
-                write(b"* 50 EXISTS")
-                write(b"* OK [UIDVALIDITY 90] epoch")
+                write(b"* %d EXISTS" % self.total)
+                write(b"* OK [UIDVALIDITY %d] epoch" % self.epoch)
             elif op.startswith(b"FETCH "):
-                for i in range(1, 51):
+                for i in self.wanted(b"UID " + op):
                     write(b"* %d FETCH (UID %d)" % (i, i))
             elif op.startswith(b"UID SEARCH"):
-                write(b"* SEARCH 50")
+                start = int(re.search(rb"(\d+):\*", op).group(1))
+                write(
+                    b"* SEARCH "
+                    + b" ".join(
+                        str(i).encode()
+                        for i in range(min(start, self.total), self.total + 1)
+                    )
+                )
             elif op.startswith(b"UID FETCH"):
                 if b"HEADER.FIELDS" in op:
                     commands.append("headers")
                     fields = op.split(b"PEEK[")[1].split(b"]")[0]
-                    for i in range(1, 51):
+                    for i in self.wanted(op):
                         data = (
-                            f"From: Fixture <info@example.test>\r\nSubject: Fixture {i}\r\n"
+                            f"From: Fixture <info@example.test>\r\nSubject: Fixture {i} epoch {self.epoch}\r\n"
                             f"Message-ID: <{i}@example.test>\r\nReferences: <root@example.test>\r\n\r\n"
                         ).encode()
                         write(
@@ -58,6 +94,8 @@ class FakeServer(socketserver.StreamRequestHandler):
                             + b"]<0> {%d}" % len(data)
                         )
                         write(data + b")")
+                        if self.drop:
+                            return
                 elif b"BODYSTRUCTURE" in op:
                     commands.append("structure")
                     write(
@@ -71,7 +109,7 @@ class FakeServer(socketserver.StreamRequestHandler):
                     write(data + b")")
                 elif b"FLAGS" in op:
                     commands.append("flags")
-                    for i in range(1, 51):
+                    for i in self.wanted(op):
                         write(b"* %d FETCH (UID %d FLAGS ())" % (i, i))
                 else:
                     raise AssertionError(op[:30])
@@ -127,14 +165,18 @@ def run():
             PYTHONPATH=str(ROOT),
             HOME=work,
             WORKBENCH_DATA_DIR=work,
-            WORKBENCH_INBOXES=json.dumps({"sample": {"username": "a", "host": "invalid"}}),
+            WORKBENCH_INBOXES=json.dumps(
+                {"sample": {"username": "a", "host": "invalid"}}
+            ),
             WORKBENCH_AGENT_TOKEN="fixture-" * 5,
             WORKBENCH_AGENT_WRITE="true",
             WORKBENCH_PORT=str(port),
             DRY_RUN_EMAIL="true",
         )
         proc = subprocess.Popen(
-            [sys.argv[1], "-c", APP, str(port), str(server.server_address[1])], cwd=work, env=env
+            [sys.argv[1], "-c", APP, str(port), str(server.server_address[1])],
+            cwd=work,
+            env=env,
         )
         try:
             for _ in range(1000):
@@ -147,21 +189,56 @@ def run():
             process = psutil.Process(proc.pid)
             base = f"http://127.0.0.1:{port}"
             with sync_playwright() as pw:
-                browser = pw.chromium.launch(executable_path=sys.argv[2])
+                engine = os.environ.get("WB_BROWSER", "chromium")
+                browser = getattr(pw, engine).launch(
+                    **({"executable_path": sys.argv[2]} if engine == "chromium" else {})
+                )
+                stats["browser"] = [engine, browser.version]
                 page = browser.new_page()
                 page.set_default_timeout(8000)
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(base + "/inbox")
                 assert not commands
+                before = measure(process)
                 start = time.monotonic()
                 page.get_by_role("button", name="刷新 · sample").click()
-                assert "Fixture 50" in page.content(), page.locator("body").inner_text()[:500]
+                assert "Fixture 50" in page.content(), page.locator(
+                    "body"
+                ).inner_text()[:500]
                 stats["click_sync50_ms"] = (time.monotonic() - start) * 1000
+                stats["sync_delta"] = diff(before, measure(process))
                 assert commands == ["headers"]
+                page.keyboard.press("/")
+                assert page.locator("[name=q]").evaluate(
+                    "el => document.activeElement === el"
+                )
+                page.locator(".mail-row").first.focus()
+                page.keyboard.press("ArrowDown")
+                assert (
+                    page.locator(".mail-row")
+                    .nth(1)
+                    .evaluate("el=>document.activeElement===el")
+                )
+                assert page.get_by_role("img", name="未读").count() == 50
+                stats["layout"] = []
+                for width in [320, 375, 768, 1280]:
+                    page.set_viewport_size(dict(width=width, height=780))
+                    page.emulate_media(
+                        color_scheme="dark" if width in (375, 1280) else "light"
+                    )
+                    assert page.evaluate(
+                        "document.documentElement.scrollWidth<=innerWidth"
+                    ), width
+                    assert page.locator(".detail").is_visible() == (width > 700)
+                    stats["layout"].append(width)
+                page.set_viewport_size(dict(width=375, height=780))
                 page.locator(".mail-row").first.click()
                 assert page.locator("pre").inner_text() == "Hello world"
                 assert "file" not in commands
+                assert not page.locator(".mail-list").is_visible()
+                assert page.locator(".back").is_visible()
+                page.set_viewport_size(dict(width=1280, height=780))
                 with page.expect_download() as download:
                     page.get_by_text("下载 demo.pdf", exact=False).click()
                 assert Path(download.value.path()).read_bytes() == b"Hello"
@@ -193,7 +270,9 @@ def run():
                             dict(
                                 id=1,
                                 method=method,
-                                params=dict(name=name, arguments=args or {"account": "sample"}),
+                                params=dict(
+                                    name=name, arguments=args or {"account": "sample"}
+                                ),
                             )
                         )
                         + "\n"
@@ -206,8 +285,53 @@ def run():
                 request("initialize")
                 stats["mcp_init_ms"] = (time.monotonic() - start) * 1000
                 stats["mcp_search_ms"] = timed(request)
-                stats["mcp_sync_no_change_ms"] = timed(lambda: request(name="workbench_sync"))
+                stats["mcp_sync_no_change_ms"] = timed(
+                    lambda: request(name="workbench_sync")
+                )
                 stats["mcp"] = measure(psutil.Process(mcp.pid))
+                if os.getenv("WB_WIRE"):
+
+                    def result():
+                        return json.loads(request()["content"][0]["text"])
+
+                    original = result()[0]["id"]
+                    sessions = FakeServer.sessions
+                    before = measure(process)
+                    time.sleep(12)
+                    stats["configured_idle_12s"] = diff(before, measure(process))
+                    stats["idle_imap_connections"] = FakeServer.sessions - sessions
+                    assert sessions == FakeServer.sessions
+                    FakeServer.total = 52
+                    FakeServer.drop = True
+                    try:
+                        request(name="workbench_sync")
+                    except AssertionError as e:
+                        assert "isError" in str(e)
+                    else:
+                        raise AssertionError("drop was ignored")
+                    assert result()[0]["uid"] == 50
+                    FakeServer.total = 54
+                    FakeServer.drop = False
+                    time.sleep(2.2)
+                    start = time.monotonic()
+                    request(name="workbench_sync")
+                    stats["recover_four_ms"] = (time.monotonic() - start) * 1000
+                    request(name="workbench_sync")
+                    assert [x["uid"] for x in result()] == list(range(54, 4, -1))
+                    FakeServer.epoch = 91
+                    FakeServer.total = 4
+                    request(name="workbench_sync")
+                    after = result()
+                    assert [x["uid"] for x in after] == [4, 3, 2, 1]
+                    assert all(
+                        "epoch 91" in x["subject"] and x["id"] > original for x in after
+                    )
+                    stats["recovery"] = [
+                        "partial response kept cursor 50",
+                        "caught up 51-54",
+                        "replay stable",
+                        "epoch 91 isolated 1-4",
+                    ]
             finally:
                 mcp.stdin.close()
                 mcp.wait(timeout=5)
@@ -216,7 +340,9 @@ def run():
 
             path = Path(work) / "workbench"
             build(path)
-            spec = importlib.util.spec_from_file_location("fixture_plugin", path / "__init__.py")
+            spec = importlib.util.spec_from_file_location(
+                "fixture_plugin", path / "__init__.py"
+            )
             module = importlib.util.module_from_spec(spec)
             sys.modules[spec.name] = module
 
@@ -227,16 +353,20 @@ def run():
                     self.tools[kwargs["name"]] = kwargs["handler"]
 
             os.environ.update(env)
+            plugin_before = measure(psutil.Process())
             start = time.monotonic()
             spec.loader.exec_module(module)
             module.register(Context())
             stats["plugin_register_ms"] = (time.monotonic() - start) * 1000
 
             def plugin():
-                rows = json.loads(Context.tools["workbench_search"]({"account": "sample"}))
-                assert len(rows) == 50
+                rows = json.loads(
+                    Context.tools["workbench_search"]({"account": "sample"})
+                )
+                assert len(rows) == (4 if os.getenv("WB_WIRE") else 50)
 
             stats["plugin_search_ms"] = timed(plugin)
+            stats["plugin_host_delta"] = diff(plugin_before, measure(psutil.Process()))
             stats["fetch_counts"] = {x: commands.count(x) for x in set(commands)}
             stats["after"] = measure(process)
             print(json.dumps(stats, indent=2))

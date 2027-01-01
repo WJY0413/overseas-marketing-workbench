@@ -13,7 +13,10 @@ def tool(name, description, properties, required=(), write=False):
         name="workbench_" + name,
         description=description,
         inputSchema=dict(
-            type="object", properties=properties, required=list(required), additionalProperties=False
+            type="object",
+            properties=properties,
+            required=list(required),
+            additionalProperties=False,
         ),
         annotations=dict(
             readOnlyHint=not write,
@@ -24,8 +27,18 @@ def tool(name, description, properties, required=(), write=False):
 
 
 TOOLS = [
-    tool("status", "Local account aliases and queue mode. Does not connect to a mailbox.", {}),
+    tool(
+        "status",
+        "Local account aliases and queue mode. Does not connect to a mailbox.",
+        {},
+    ),
     tool("history", "Outbound activity counts by SMTP status.", {}),
+    tool(
+        "operation",
+        "Read current submission state by queue key. Never retry unknown acceptance with a new key.",
+        dict(key=KEY),
+        ["key"],
+    ),
     tool("queue", "Draft counts by state.", {}),
     tool(
         "contacts",
@@ -39,7 +52,10 @@ TOOLS = [
         ["account"],
     ),
     tool(
-        "thread", "Local thread headers, no body download.", dict(account=STR, item=ID), ["account", "item"]
+        "thread",
+        "Local thread headers, no body download.",
+        dict(account=STR, item=ID),
+        ["account", "item"],
     ),
     tool(
         "read",
@@ -71,7 +87,11 @@ TOOLS = [
         "draft",
         "Create a review-only plain-text draft for one CRM contact and sender. Reuse the request key on retry.",
         dict(
-            contact_id=ID, sender_id=ID, subject=STR, body={"type": "string", "maxLength": 32000}, key=KEY
+            contact_id=ID,
+            sender_id=ID,
+            subject=STR,
+            body={"type": "string", "maxLength": 32000},
+            key=KEY,
         ),
         ["contact_id", "sender_id", "subject", "body", "key"],
         True,
@@ -100,7 +120,10 @@ def validate(name, args):
             raise ValueError("Wrong argument type")
         if kind == "integer" and not rule["minimum"] <= value <= rule["maximum"]:
             raise ValueError("Invalid identifier")
-        if kind == "string" and not rule.get("minLength", 0) <= len(value) <= rule["maxLength"]:
+        if (
+            kind == "string"
+            and not rule.get("minLength", 0) <= len(value) <= rule["maxLength"]
+        ):
             raise ValueError("Invalid text length")
 
 
@@ -111,7 +134,9 @@ def call(name, args):
     token = os.environ.get("WORKBENCH_AGENT_TOKEN", "")
     if not token:
         raise ValueError("Workbench integration is disabled")
-    connection = HTTPConnection("127.0.0.1", int(os.environ.get("WORKBENCH_PORT", "8765")), timeout=45)
+    connection = HTTPConnection(
+        "127.0.0.1", int(os.environ.get("WORKBENCH_PORT", "8765")), timeout=45
+    )
     try:
         connection.request(
             "POST",

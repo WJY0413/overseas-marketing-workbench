@@ -19,12 +19,41 @@ from app.version import APP_VERSION
 _SIGNING_KEY = secrets.token_bytes(32)
 
 
+def delivery_status(status):
+    label = {
+        "send_unknown": "接受状态未知、待核实",
+        "sending": "正在提交，请勿重发",
+        "sent": "发送服务器已接受，最终投递未确认",
+        "queued": "已入队，尚未发送",
+    }.get(status, status)
+    return {"status": status, "label": label}
+
+
 def inspect_local(name, args):
+    if name == "operation":
+        with transaction() as db:
+            if has_table(db, "agent_drafts"):
+                row = db.execute(
+                    """SELECT d.draft_id, d.status FROM agent_drafts a JOIN email_drafts d
+                    ON d.tracking_id=a.tracking_id AND d.draft_id=a.draft_id WHERE a.queue_key=?""",
+                    (args["key"],),
+                ).fetchone()
+                if row:
+                    return dict(
+                        draft_id=row["draft_id"], **delivery_status(row["status"])
+                    )
+            raise ValueError("Unknown operation")
+
     if name == "status":
         config = get_settings()
         with transaction() as db:
             senders = (
-                [dict(r) for r in db.execute("SELECT sender_account_id AS id,email FROM sender_accounts")]
+                [
+                    dict(r)
+                    for r in db.execute(
+                        "SELECT sender_account_id AS id,email FROM sender_accounts"
+                    )
+                ]
                 if has_table(db, "sender_accounts")
                 else []
             )
@@ -40,7 +69,11 @@ def inspect_local(name, args):
             if not has_table(db, "email_drafts"):
                 return {}
             if name == "queue":
-                return dict(db.execute("SELECT status,count(*) FROM email_drafts GROUP BY status"))
+                return dict(
+                    db.execute(
+                        "SELECT status,count(*) FROM email_drafts GROUP BY status"
+                    )
+                )
             return dict(
                 db.execute("""SELECT smtp_status,count(*) FROM activity_records
                 WHERE source_system='bd_email_workbench' GROUP BY smtp_status""")
@@ -79,7 +112,12 @@ def _bound(session, row):
 
     draft = session.get(EmailDraft, row["draft_id"])
     sender = session.get(SenderAccount, row["sender_id"])
-    if not draft or draft.tracking_id != row["tracking_id"] or not sender or not sender.is_active:
+    if (
+        not draft
+        or draft.tracking_id != row["tracking_id"]
+        or not sender
+        or not sender.is_active
+    ):
         raise ValueError("Draft or sender no longer available")
     contact = session.get(Contact, draft.contact_id)
     mode = "dry_run" if get_settings().dry_run_email else "live"
@@ -107,9 +145,13 @@ def change(name, args):
     setup()
     with QUEUE_PROCESSING_LOCK, Session(engine) as session:
         if name == "draft":
-            digest = hashlib.sha256(json.dumps(args, sort_keys=True).encode()).hexdigest()
+            digest = hashlib.sha256(
+                json.dumps(args, sort_keys=True).encode()
+            ).hexdigest()
             row = (
-                session.execute(text("SELECT * FROM agent_drafts WHERE request_key=:key"), args)
+                session.execute(
+                    text("SELECT * FROM agent_drafts WHERE request_key=:key"), args
+                )
                 .mappings()
                 .first()
             )
@@ -119,7 +161,12 @@ def change(name, args):
                 return {"draft_id": row["draft_id"], "replayed": True}
             contact = session.get(Contact, args["contact_id"])
             sender = session.get(SenderAccount, args["sender_id"])
-            if not contact or contact.status != "active" or not sender or not sender.is_active:
+            if (
+                not contact
+                or contact.status != "active"
+                or not sender
+                or not sender.is_active
+            ):
                 raise ValueError("Choose an active CRM contact and sender")
             if (
                 not args["body"].strip()
@@ -153,7 +200,7 @@ def change(name, args):
         else:
             row = (
                 session.execute(
-                    text("""SELECT a.* FROM agent_drafts a JOIN email_drafts d
+                    text("""SELECT a.*, d.status AS delivery_status FROM agent_drafts a JOIN email_drafts d
                 ON d.tracking_id=a.tracking_id AND d.draft_id=a.draft_id WHERE a.draft_id=:draft_id"""),
                     args,
                 )
@@ -163,29 +210,46 @@ def change(name, args):
             if not row:
                 raise ValueError("Unknown agent draft")
             if name == "queue_approved" and row["queue_key"] == args["key"]:
-                return dict(draft_id=row["draft_id"], scheduled=row["scheduled"], replayed=True)
+                return dict(
+                    draft_id=row["draft_id"],
+                    scheduled=row["scheduled"],
+                    replayed=True,
+                    **delivery_status(row["delivery_status"]),
+                )
             draft, sender, contact, digest = _bound(session, row)
             if row["queue_key"]:
-                raise ValueError("Already queued. Check activity before any further action.")
+                raise ValueError(
+                    "Already queued. Check activity before any further action."
+                )
             if name == "approve":
                 if (
                     draft.status not in {"pending_review", "approved"}
                     or args["expires"] < time.time()
-                    or not hmac.compare_digest(args["signature"], _signature(digest, args["expires"]))
+                    or not hmac.compare_digest(
+                        args["signature"], _signature(digest, args["expires"])
+                    )
                 ):
                     raise ValueError("Review has expired or changed")
                 record_approval(session, draft)
                 session.execute(
                     text("""UPDATE agent_drafts SET grant_digest=:digest, expires=:expires
                     WHERE tracking_id=:tracking"""),
-                    dict(digest=digest, expires=args["expires"], tracking=draft.tracking_id),
+                    dict(
+                        digest=digest,
+                        expires=args["expires"],
+                        tracking=draft.tracking_id,
+                    ),
                 )
                 session.add(
                     EmailEvent(
                         draft_id=draft.id,
                         event_type="human_approved_agent_queue",
                         metadata_json=json.dumps(
-                            dict(sender_id=sender.id, expires=args["expires"], digest=digest)
+                            dict(
+                                sender_id=sender.id,
+                                expires=args["expires"],
+                                digest=digest,
+                            )
                         ),
                     )
                 )
@@ -196,8 +260,12 @@ def change(name, args):
                     or digest != row["grant_digest"]
                     or (row["expires"] or 0) < time.time()
                 ):
-                    raise ValueError("Human approval required for this exact message, mode and sender")
-                if session.execute(text("SELECT 1 FROM agent_drafts WHERE queue_key=:key"), args).first():
+                    raise ValueError(
+                        "Human approval required for this exact message, mode and sender"
+                    )
+                if session.execute(
+                    text("SELECT 1 FROM agent_drafts WHERE queue_key=:key"), args
+                ).first():
                     raise ValueError("Queue key already used")
                 from app.scheduler import scheduler
 
@@ -211,7 +279,9 @@ def change(name, args):
                     dict(key=args["key"], scheduled=when, tracking=draft.tracking_id),
                 )
                 session.add(EmailEvent(draft_id=draft.id, event_type="agent_queued"))
-                result = dict(draft_id=draft.id, scheduled=when)
+                result = dict(
+                    draft_id=draft.id, scheduled=when, **delivery_status("queued")
+                )
         session.commit()
         return result
 
@@ -227,9 +297,9 @@ def pending():
     with Session(engine) as session:
         rows = (
             session.execute(
-                text("""SELECT a.* FROM agent_drafts a JOIN email_drafts d
+                text("""SELECT a.*, d.status AS delivery_status FROM agent_drafts a JOIN email_drafts d
             ON d.tracking_id=a.tracking_id AND d.draft_id=a.draft_id WHERE d.status IN ('pending_review','approved')
-            AND a.queue_key IS NULL AND (a.expires IS NULL OR a.expires<unixepoch() OR d.status='pending_review') ORDER BY d.draft_id DESC LIMIT 25""")
+            AND a.queue_key IS NULL AND (a.expires IS NULL OR a.expires<CAST(strftime('%s','now') AS INTEGER) OR d.status='pending_review') ORDER BY d.draft_id DESC LIMIT 25""")
             )
             .mappings()
             .all()
@@ -262,7 +332,8 @@ def install(app, templates, core):
             len(key) < 32
             or not key.isascii()
             or not hmac.compare_digest(
-                request.headers.get("authorization", "").encode(), ("Bearer " + key).encode()
+                request.headers.get("authorization", "").encode(),
+                ("Bearer " + key).encode(),
             )
         ):
             return JSONResponse({"error": "Integration disabled or unauthorized"}, 403)
@@ -275,7 +346,10 @@ def install(app, templates, core):
             message = json.loads(raw)
             name, args = message["name"], message["arguments"]
             validate(name, args)
-            if not BY_NAME[name]["annotations"]["readOnlyHint"] and not config.workbench_agent_write:
+            if (
+                not BY_NAME[name]["annotations"]["readOnlyHint"]
+                and not config.workbench_agent_write
+            ):
                 raise ValueError("Writable integration disabled")
             op = name.removeprefix("workbench_")
             if op in ("draft", "queue_approved"):
@@ -286,16 +360,24 @@ def install(app, templates, core):
             return JSONResponse(result, headers={"Cache-Control": "no-store"})
         except (KeyError, TypeError, ValueError, RuntimeError):
             return JSONResponse(
-                {"error": "Request rejected. Check input, approval, mode and local status."}, 409
+                {
+                    "error": "Request rejected. Check input, approval, mode and local status."
+                },
+                409,
             )
 
     async def review(request):
         settings = get_settings()
-        if not settings.workbench_agent_write or len(settings.workbench_agent_token) < 32:
+        if (
+            not settings.workbench_agent_write
+            or len(settings.workbench_agent_token) < 32
+        ):
             return JSONResponse({"error": "Integration disabled"}, 403)
         await core.activate()
         if request.method == "POST":
-            if request.headers.get("origin") != "http://" + request.headers.get("host", ""):
+            if request.headers.get("origin") != "http://" + request.headers.get(
+                "host", ""
+            ):
                 return JSONResponse({"error": "Local confirmation required"}, 403)
             form = await request.form()
             try:

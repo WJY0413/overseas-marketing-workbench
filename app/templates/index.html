@@ -451,7 +451,7 @@
               <td>发件人 {{ attempt.sender_email or "未记录" }}<br>收件人 {{ attempt.recipient_email or "未记录" }}
                 {% if cc %}<br>抄送 {{ cc }}{% endif %}</td>
               <td>{{ draft.subject }}</td>
-              <td>{{ draft.status }}</td><td>{{ draft.error_message or '发送已开始，等待结果核验' }}</td>
+              <td>{{ '接受状态未知、待核实' if draft.status=='send_unknown' else '正在提交，请勿重发' }} ({{ draft.status }})</td><td>{{ draft.error_message or '发送已开始，等待结果核验' }}</td>
               <td>{{ inspect_mail(draft, attempt.recipient_email, attempt.sender_email, cc or '') }}</td></tr>
           {% endfor %}
           </tbody></table></div>

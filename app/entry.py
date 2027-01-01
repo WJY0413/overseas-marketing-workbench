@@ -36,13 +36,27 @@ def needs_dispatch():
     if not path.exists():
         return False
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
-        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        if tables <= {"address_cards", "inbox_headers", "inbox_state", "sqlite_sequence"}:
+        tables = {
+            r[0]
+            for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        if tables <= {
+            "address_cards",
+            "inbox_headers",
+            "inbox_state",
+            "sqlite_sequence",
+        }:
             return False
         if "mirror_metadata" in tables or "unified_schema_version" in tables:
             return True
         if (
-            not {"app_settings", "queue_handoff_runs", "email_drafts", "sender_accounts", "contacts"}
+            not {
+                "app_settings",
+                "queue_handoff_runs",
+                "email_drafts",
+                "sender_accounts",
+                "contacts",
+            }
             <= tables
         ):
             return True
@@ -71,7 +85,9 @@ class Core:
     async def activate(self):
         async with self.lock:
             if self.failed:
-                raise RuntimeError("Business startup failed, inspect profile before restart")
+                raise RuntimeError(
+                    "Business startup failed, inspect profile before restart"
+                )
             if self.app is None:
                 self.failed = True
                 self.app = await run_in_threadpool(self.load)
@@ -96,7 +112,9 @@ class Core:
                 except sqlite3.OperationalError:
                     return None
                 if data is not None:
-                    return templates.TemplateResponse(Request(scope), "index.html", data)
+                    return templates.TemplateResponse(
+                        Request(scope), "index.html", data
+                    )
 
             response = await run_in_threadpool(render)
             if response is not None:
@@ -113,9 +131,18 @@ async def lifespan(app):
     to_thread.current_default_thread_limiter().total_tokens = 8
     if needs_dispatch():
         await core.activate()
+    account = get_settings().workbench_idle_account
+    watcher = None
+    if account:
+        from app.services.idle import Watcher
+
+        watcher = Watcher(account)
+        watcher.start()
     try:
         yield
     finally:
+        if watcher:
+            await run_in_threadpool(watcher.close)
         if core.app:
             from app.main import shutdown
 
@@ -136,12 +163,16 @@ async def guard(request, call_next):
         return PlainTextResponse("Local Workbench only", 403)
     response = await call_next(request)
     if request.url.path == "/agent/review":
-        response.headers["Content-Security-Policy"] = "frame-ancestors 'none'; form-action 'self'"
+        response.headers["Content-Security-Policy"] = (
+            "frame-ancestors 'none'; form-action 'self'"
+        )
     return response
 
 
 async def status(request):
-    return JSONResponse({"status": "ok", "core": core.app is not None, "version": APP_VERSION})
+    return JSONResponse(
+        {"status": "ok", "core": core.app is not None, "version": APP_VERSION}
+    )
 
 
 app.add_route("/health", status)

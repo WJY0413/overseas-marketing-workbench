@@ -2,7 +2,6 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}{% endblock %} · BD Workbench</title>
-<link rel="stylesheet" href="/static/styles.css?v={{ app_version }}">
 <link rel="stylesheet" href="/static/mail.css?v={{ app_version }}">
 </head><body><main class="shell">
 {% include "_nav.html" %}
@@ -10,4 +9,68 @@
 <header class="topbar"><div><h1>{{ self.title() }}</h1><p>{% block intro %}{% endblock %}</p></div></header>
 {% if note %}<div class="notice" role="status">{{ note }}</div>{% endif %}
 {% block content %}{% endblock %}
-</section></main></body></html>
+</section></main>
+{% if request.url.path in ["/inbox","/address-book"] %}
+<script>
+  document.addEventListener("keydown", event => {
+    if (!document.querySelector(".reader") || event.isComposing || event.defaultPrevented || event.metaKey || event.altKey || event.ctrlKey ||
+        event.target.closest("input,textarea,select,[contenteditable]")) return;
+    if (event.key === "/") {
+      event.preventDefault();
+      document.querySelector('[name="q"]').focus();
+    } else if (event.key === "Escape" && document.querySelector(".back") && !event.target.closest(".sidebar")) {
+      document.querySelector(".back").click();
+    } else if (event.target.matches(".mail-list .mail-row") && ["ArrowDown", "ArrowUp"].includes(event.key)) {
+      event.preventDefault();
+      const rows = Array.from(document.querySelectorAll(".mail-list .mail-row"));
+      rows[rows.indexOf(event.target) + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
+    }
+  });
+
+  // Only replace the two read-only list views. An edited form, deep link or
+  // unsupported browser always uses the normal server-rendered navigation.
+  let pending, edited = false;
+  function cancelNavigation() {
+    pending?.abort();
+    pending = null;
+  }
+  document.addEventListener("input", () => { edited = true; cancelNavigation(); });
+  document.addEventListener("submit", cancelNavigation);
+  window.addEventListener("pagehide", cancelNavigation);
+  window.addEventListener("popstate", () => { cancelNavigation(); location.reload(); });
+  document.addEventListener("click", async event => {
+    cancelNavigation();
+    const link = event.target.closest("#main-nav a");
+    if (!link || event.defaultPrevented || edited || event.button !== 0 || event.metaKey ||
+        event.ctrlKey || event.altKey || event.shiftKey || !window.AbortController ||
+        !["/inbox","/address-book"].includes(link.getAttribute("href")) ||
+        !["/inbox","/address-book"].includes(location.pathname)) return;
+    event.preventDefault();
+    const task = pending = new AbortController();
+    try {
+      const response = await fetch(link.href, { signal: task.signal, redirect: "error" });
+      if (!response.ok) throw Error();
+      const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+      const next = doc.querySelector("section.content.mail");
+      if (!next) throw Error();
+      if (pending !== task) return;
+      history.pushState({}, "", link.href);
+      document.title = doc.title;
+      document.querySelector("section.content.mail").replaceWith(next);
+      document.querySelector("#main-nav [aria-current]")?.removeAttribute("aria-current");
+      link.setAttribute("aria-current","page");
+      document.querySelector(".nav-toggle").setAttribute("aria-expanded","false");
+      const heading = next.querySelector("h1");
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+      scrollTo(0,0);
+      document.dispatchEvent(new Event("mailview"));
+    } catch {
+      if (pending === task) location.assign(link.href);
+    } finally {
+      if (pending === task) pending = null;
+    }
+  });
+</script>
+{% endif %}
+</body></html>

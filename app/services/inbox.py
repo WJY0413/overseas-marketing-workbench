@@ -32,9 +32,16 @@ def accounts():
 
 def identity(account):
     cfg = accounts().get(account)
-    if not cfg or not isinstance(cfg, dict) or not cfg.get("host") or not cfg.get("username"):
+    if (
+        not cfg
+        or not isinstance(cfg, dict)
+        or not cfg.get("host")
+        or not cfg.get("username")
+    ):
         raise MailError("请先在本机配置 IMAP 收件账户。")
-    return json.dumps([account, cfg["host"].lower(), cfg.get("port", 993), cfg["username"]])
+    return json.dumps(
+        [account, cfg["host"].lower(), cfg.get("port", 993), cfg["username"]]
+    )
 
 
 @contextmanager
@@ -80,7 +87,9 @@ def mailbox(account):
             raise
         except Exception as exc:
             failures[key] = (count + 1, monotonic() + min(300, 2 ** min(count + 1, 9)))
-            raise MailError("收件失败，已保留本地记录。请检查网络、IMAP 授权后重试。") from exc
+            raise MailError(
+                "收件失败，已保留本地记录。请检查网络、IMAP 授权后重试。"
+            ) from exc
     finally:
         gate.release()
 
@@ -104,7 +113,10 @@ def _header(uid, row):
     def field(name):
         return str(msg.get(name, ""))[:1000]
 
-    refs = re.findall(r"<[^<>\s]+>", field("References") or field("In-Reply-To") or field("Message-ID"))
+    refs = re.findall(
+        r"<[^<>\s]+>",
+        field("References") or field("In-Reply-To") or field("Message-ID"),
+    )
     return (
         uid,
         refs[0] if refs else f"uid:{uid}",
@@ -130,89 +142,113 @@ def sync(account, older=False):
     key = identity(account)
     setup()
     with mailbox(account) as (client, info):
-        generation = int(info[b"UIDVALIDITY"])
-        total = int(info[b"EXISTS"])
-        with transaction() as db:
-            high_row = db.execute(
-                "SELECT high FROM inbox_state WHERE account=? AND generation=?", (key, generation)
-            ).fetchone()
-            high = high_row[0] if high_row else 0
-            low_row = db.execute(
-                "SELECT min(uid) FROM inbox_headers WHERE account=? AND generation=?", (key, generation)
-            ).fetchone()
-            low = low_row[0]
-        if older and low:
-            # Locate the closest remaining sequence number, even after expunges.
-            found = client.fetch([low], ["UID"]).get(low)
-            if found:
-                end = int(found[b"SEQ"]) - 1
-                uids = _sequence(client, max(1, end - PAGE + 1), end)
-            else:
-                uids = sorted(client.search(["UID", f"1:{low - 1}"]))[-PAGE:] if low > 1 else []
-        elif not high:
-            uids = _sequence(client, max(1, total - PAGE + 1), total)
+        if not sync_gate.acquire(blocking=False):
+            raise MailError("后台正在更新索引，请稍后重试。")
+        try:
+            return sync_selected(key, client, info, older)
+        finally:
+            sync_gate.release()
+
+
+sync_gate = BoundedSemaphore(1)
+
+
+def sync_selected(key, client, info, older=False):
+    if not info.get(b"UIDVALIDITY"):
+        raise MailError("服务器未返回有效的 UIDVALIDITY。")
+    generation = int(info[b"UIDVALIDITY"])
+    total = int(info[b"EXISTS"])
+    with transaction() as db:
+        high_row = db.execute(
+            "SELECT high FROM inbox_state WHERE account=? AND generation=?",
+            (key, generation),
+        ).fetchone()
+        high = high_row[0] if high_row else 0
+        low_row = db.execute(
+            "SELECT min(uid) FROM inbox_headers WHERE account=? AND generation=?",
+            (key, generation),
+        ).fetchone()
+        low = low_row[0]
+    if older and low:
+        # Locate the closest remaining sequence number, even after expunges.
+        found = client.fetch([low], ["UID"]).get(low)
+        if found:
+            end = int(found[b"SEQ"]) - 1
+            uids = _sequence(client, max(1, end - PAGE + 1), end)
         else:
-            # '*' may resolve to the last old UID. Never regress the cursor.
-            uids = sorted(u for u in client.search(["UID", f"{high + 1}:*"]) if u > high)[:PAGE]
-        batch = (
-            client.fetch(
-                uids,
-                [
-                    "FLAGS",
-                    "BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID REFERENCES IN-REPLY-TO)]<0.16384>",
-                ],
+            uids = (
+                sorted(client.search(["UID", f"1:{low - 1}"]))[-PAGE:]
+                if low > 1
+                else []
             )
-            if uids
-            else {}
+    elif not high:
+        uids = _sequence(client, max(1, total - PAGE + 1), total)
+    else:
+        # '*' may resolve to the last old UID. Never regress the cursor.
+        uids = sorted(u for u in client.search(["UID", f"{high + 1}:*"]) if u > high)[
+            :PAGE
+        ]
+    batch = (
+        client.fetch(
+            uids,
+            [
+                "FLAGS",
+                "BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID REFERENCES IN-REPLY-TO)]<0.16384>",
+            ],
         )
-        # Missing literals, partial responses and disconnects never advance state.
-        rows = [(key, generation, *_header(uid, batch[uid])) for uid in uids]
-        flags = {}
-        if high and not older:
-            with transaction() as db:
-                recent = [
-                    r[0]
-                    for r in db.execute(
-                        """SELECT uid FROM inbox_headers WHERE account=?
-                    AND generation=? ORDER BY uid DESC LIMIT ?""",
-                        (key, generation, PAGE),
-                    )
-                ]
-            if recent:
-                flags = client.fetch(recent, ["FLAGS"])
+        if uids
+        else {}
+    )
+    # Missing literals, partial responses and disconnects never advance state.
+    rows = [(key, generation, *_header(uid, batch[uid])) for uid in uids]
+    flags = {}
+    if high and not older:
         with transaction() as db:
-            if rows:
-                db.executemany(
-                    """INSERT INTO inbox_headers
-                    (account,generation,uid,thread,sender,subject,stamp,unread) VALUES (?,?,?,?,?,?,?,?)
-                    ON CONFLICT(account,generation,uid) DO UPDATE SET unread=excluded.unread""",
-                    rows,
+            recent = [
+                r[0]
+                for r in db.execute(
+                    """SELECT uid FROM inbox_headers WHERE account=?
+                AND generation=? ORDER BY uid DESC LIMIT ?""",
+                    (key, generation, PAGE),
                 )
-            for uid, row in flags.items():
-                if b"FLAGS" in row:
-                    db.execute(
-                        """UPDATE inbox_headers SET unread=? WHERE account=? AND generation=?
-                        AND uid=? AND unread<>?""",
-                        (
-                            int(b"\\Seen" not in row[b"FLAGS"]),
-                            key,
-                            generation,
-                            uid,
-                            int(b"\\Seen" not in row[b"FLAGS"]),
-                        ),
-                    )
-            new_high = max([high, *uids])
-            if high != new_high or not high:
+            ]
+        if recent:
+            flags = client.fetch(recent, ["FLAGS"])
+    with transaction() as db:
+        if rows:
+            db.executemany(
+                """INSERT INTO inbox_headers
+                (account,generation,uid,thread,sender,subject,stamp,unread) VALUES (?,?,?,?,?,?,?,?)
+                ON CONFLICT(account,generation,uid) DO UPDATE SET unread=excluded.unread""",
+                rows,
+            )
+        for uid, row in flags.items():
+            if b"FLAGS" in row:
                 db.execute(
-                    """INSERT INTO inbox_state VALUES (?,?,?) ON CONFLICT(account)
-                    DO UPDATE SET generation=excluded.generation,high=excluded.high""",
-                    (key, generation, new_high),
+                    """UPDATE inbox_headers SET unread=? WHERE account=? AND generation=?
+                    AND uid=? AND unread<>?""",
+                    (
+                        int(b"\\Seen" not in row[b"FLAGS"]),
+                        key,
+                        generation,
+                        uid,
+                        int(b"\\Seen" not in row[b"FLAGS"]),
+                    ),
                 )
-        return {"received": len(rows), "high": new_high, "more_possible": len(rows) == PAGE}
+        new_high = max([high, *uids])
+        if high != new_high or not high:
+            db.execute(
+                """INSERT INTO inbox_state VALUES (?,?,?) ON CONFLICT(account)
+                DO UPDATE SET generation=excluded.generation,high=excluded.high""",
+                (key, generation, new_high),
+            )
+    return {"received": len(rows), "high": new_high, "more_possible": len(rows) == PAGE}
 
 
 CURRENT = """ FROM inbox_headers h JOIN inbox_state s USING(account,generation) WHERE h.account=? """
-COLUMNS = "h.id,h.uid,h.subject,h.sender,h.stamp,coalesce(h.local_unread,h.unread) AS unread"
+COLUMNS = (
+    "h.id,h.uid,h.subject,h.sender,h.stamp,coalesce(h.local_unread,h.unread) AS unread"
+)
 
 
 def search(account, query="", before=0, unread=False):
@@ -229,13 +265,18 @@ def search(account, query="", before=0, unread=False):
     if unread:
         sql += " AND coalesce(h.local_unread,h.unread)=1"
     with transaction() as db:
-        return [dict(r) for r in db.execute(sql + " ORDER BY uid DESC LIMIT 50", tuple(values))]
+        return [
+            dict(r)
+            for r in db.execute(sql + " ORDER BY uid DESC LIMIT 50", tuple(values))
+        ]
 
 
 def message(account, item):
     setup()
     with transaction() as db:
-        row = db.execute("SELECT h.*" + CURRENT + " AND h.id=?", (identity(account), item)).fetchone()
+        row = db.execute(
+            "SELECT h.*" + CURRENT + " AND h.id=?", (identity(account), item)
+        ).fetchone()
         if not row:
             raise MailError("此邮件不在当前索引，请刷新收件箱。")
         return dict(row)
@@ -244,7 +285,10 @@ def message(account, item):
 def mark(account, item, unread):
     row = message(account, item)
     with transaction() as db:
-        db.execute("UPDATE inbox_headers SET local_unread=? WHERE id=?", (int(unread), row["id"]))
+        db.execute(
+            "UPDATE inbox_headers SET local_unread=? WHERE id=?",
+            (int(unread), row["id"]),
+        )
     return {"id": item, "unread": unread}
 
 
@@ -254,14 +298,21 @@ def thread(account, item):
         return [
             dict(r)
             for r in db.execute(
-                "SELECT " + COLUMNS + CURRENT + " AND thread=? ORDER BY uid DESC LIMIT 50",
+                "SELECT "
+                + COLUMNS
+                + CURRENT
+                + " AND thread=? ORDER BY uid DESC LIMIT 50",
                 (row["account"], row["thread"]),
             )
         ]
 
 
 def _string(value):
-    return value.decode("utf8", "replace") if isinstance(value, bytes) else str(value or "")
+    return (
+        value.decode("utf8", "replace")
+        if isinstance(value, bytes)
+        else str(value or "")
+    )
 
 
 def _params(values):
@@ -280,11 +331,15 @@ def parts(tree, prefix=""):
         (
             x
             for x in tree[7:]
-            if isinstance(x, tuple) and x and _string(x[0]).lower() in ("attachment", "inline")
+            if isinstance(x, tuple)
+            and x
+            and _string(x[0]).lower() in ("attachment", "inline")
         ),
         None,
     )
-    name = (_params(disposition[1]).get("filename") if disposition else None) or params.get("name")
+    name = (
+        _params(disposition[1]).get("filename") if disposition else None
+    ) or params.get("name")
     is_file = bool(
         name
         or (disposition and _string(disposition[0]).lower() == "attachment")
