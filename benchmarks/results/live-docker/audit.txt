@@ -1,0 +1,8 @@
+git archive, ZIP, extracted files equal 7000a15e161f81d97206bcac4ead3bba32348328 336
+buildfile differs only by the RC3b build-time certificate directive
+Debian GNU/Linux 13 (trixie) 6.18.64 x86_64 CPUs 5
+driver 3.12.14 playwright 1.62.0 psutil 7.2.2
+uncompressed synthetic snapshot 1978368 6a7d93c05f8a188b4db40159abb2b5ad76a7d398f07076fc0364e7dbe613dc38
+historical plan and live Docker dependencies match through layer 7
+wb:plan sha256:2b8574faa4cb6cc83d115b16afd8ae86dd2af6da3c00b077b43c03630763693b linux amd64
+wb:live-7000a15 sha256:dad07910e6d10b55a95b481ffefabf38db8b8a5fe9916faea648758f76551b8d linux amd64

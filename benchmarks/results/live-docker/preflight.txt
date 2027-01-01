@@ -1,0 +1,16 @@
+Fri Jan  1 22:09:20 UTC 2027
+Linux 6.18.64 x86_64
+6.1.0
+335 /workspace/next/live-docker/manifest.log
+aaeb40c0bab3aad7e13cb73d96d1f017d1a32fe70932f96c55462d101eb3955a  Dockerfile
+65b800c2167e9e958f1acb2ed57f74e80bd4f4f0a0fa6f5694ec07bb4f02ffe8  /workspace/night/buildfile
+9e26098a17cc5c2d23eba8827bb92b3f19b97b2e9941b8240815b363f9f50c8a  requirements-py312.lock
+9da0c5c8d0ff7ada5f82c580ba5910c5d852463a44ef01690fa2f7e9916f25ae  SHA256SUMS.txt
+9e800e03b081395949a4257fc323a5544e4fb7f98834c3948d89e6c1be347cce  ../github-7000a15.zip
+3dd80512852d9cae304410e35dc7c23256981436c9af16cc27d9275278999a72  /workspace/Workbench-6.1.0-live-7000a15.zip
+a204eeafb0b6ce40af0412a27433501e9687468885fd4d1c1b0a2c7389401d5e  /workspace/Workbench-6.1.0-plan-35eefd4-linux-amd64.tar
+29.9.2 29.9.2 linux/amd64
+sha256:2b8574faa4cb6cc83d115b16afd8ae86dd2af6da3c00b077b43c03630763693b linux/amd64
+400000 100000
+17179869184
+model name	: INTEL(R) XEON(R) PLATINUM 8573C

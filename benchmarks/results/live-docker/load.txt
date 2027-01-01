@@ -1,0 +1,8 @@
++ docker image load -i /workspace/Workbench-6.1.0-live-7000a15-linux-amd64.tar
+Loaded image: wb:live-7000a15
++ docker image inspect wb:live-7000a15 --format '{{.Id}} {{.Os}}/{{.Architecture}} {{.Config.User}} {{.Config.Cmd}}'
+sha256:dad07910e6d10b55a95b481ffefabf38db8b8a5fe9916faea648758f76551b8d linux/amd64 10001:10001 [python -m app.server]
++ docker run --rm --pull=never --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true --tmpfs /profile:uid=10001,gid=10001,mode=0700 --tmpfs /tmp:mode=1777,size=32m --pids-limit 64 wb:live-7000a15 python -B -c 'from app.version import APP_VERSION;import os,sys;assert os.getuid()==10001 and os.environ["DRY_RUN_EMAIL"]=="true" and APP_VERSION=="6.1.0";print(APP_VERSION,sys.version.split()[0],os.getuid(),os.getcwd())'
+6.1.0 3.12.16 10001 /profile
++ docker image inspect wb:plan --format '{{.Id}} {{.Os}}/{{.Architecture}}'
+sha256:2b8574faa4cb6cc83d115b16afd8ae86dd2af6da3c00b077b43c03630763693b linux/amd64

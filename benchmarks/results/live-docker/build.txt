@@ -1,0 +1,53 @@
++ docker build --progress=plain --pull=false --secret id=proxy_ca,src=/etc/ssl/certs/ca-certificates.crt -f /workspace/night/buildfile -t wb:live-7000a15 .
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from buildfile
+#1 transferring dockerfile: 755B 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 163B done
+#3 DONE 0.0s
+
+#4 [stage-0 1/8] FROM docker.io/library/python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 1.09MB 0.1s done
+#5 DONE 0.1s
+
+#6 [stage-0 2/8] WORKDIR /opt/workbench
+#6 CACHED
+
+#7 [stage-0 3/8] COPY requirements-py312.lock ./
+#7 CACHED
+
+#8 [stage-0 4/8] RUN --mount=type=secret,id=proxy_ca,required=true PIP_CERT=/run/secrets/proxy_ca pip install --no-cache-dir --disable-pip-version-check -r requirements-py312.lock && pip check
+#8 CACHED
+
+#9 [stage-0 5/8] COPY app ./app
+#9 DONE 6.3s
+
+#10 [stage-0 6/8] COPY VERSION desktop.py workbench_mcp.py ./
+#10 DONE 1.7s
+
+#11 [stage-0 7/8] RUN python -m app.views && python -m compileall -q app && chmod -R a+rX . && mkdir /profile && chown 10001:10001 /profile && chmod 700 /profile
+#11 DONE 3.3s
+
+#12 [stage-0 8/8] WORKDIR /profile
+#12 DONE 1.9s
+
+#13 exporting to image
+#13 exporting layers
+#13 exporting layers 1.1s done
+#13 writing image sha256:dad07910e6d10b55a95b481ffefabf38db8b8a5fe9916faea648758f76551b8d done
+#13 naming to docker.io/library/wb:live-7000a15 done
+#13 DONE 1.1s
++ docker image inspect wb:live-7000a15 --format '{{.Id}} {{.Os}}/{{.Architecture}} {{.Size}}'
+sha256:dad07910e6d10b55a95b481ffefabf38db8b8a5fe9916faea648758f76551b8d linux/amd64 212531231
++ docker image save -o /workspace/Workbench-6.1.0-live-7000a15-linux-amd64.tar wb:live-7000a15
++ sha256sum /workspace/Workbench-6.1.0-live-7000a15-linux-amd64.tar
+2e2fb29140ab2a31775f8f1910db156d4434af81863f20a2d4028e1b7a3f87af  /workspace/Workbench-6.1.0-live-7000a15-linux-amd64.tar

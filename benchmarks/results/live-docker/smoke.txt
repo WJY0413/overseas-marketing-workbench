@@ -1,0 +1,23 @@
+sha256:dad07910e6d10b55a95b481ffefabf38db8b8a5fe9916faea648758f76551b8d python [-m app.server] read_only=true net=none
+6.1.0 3.12.16 10001 /profile dry-run default
+/health 200 {"status":"ok","core":false,"version":"6.1.0"}
+read-only compiled views OK
+/inbox 200 7383
+/address-book 200 8262
+/crm?library=dealer 200 8262
+/send-records 200 5378
+/health 200 {"status":"ok","core":false,"version":"6.1.0"}
+/templates 200 28076
+/health 200 {"status":"ok","core":true,"version":"6.1.0"}
+empty profile smoke passed
+WARNING: The directory '/.cache/pip' or its parent directory is not owned or is not writable by the current user. The cache has been disabled. Check the permissions and owner of that directory. If executing pip with sudo, you should use sudo's -H flag.
+No broken requirements found.
+test_normal_frozen_queue_sends_once (__main__.QueueSafetyTests.test_normal_frozen_queue_sends_once) ... ok
+test_valid_attachment_reaches_fake_smtp (__main__.QueueSafetyTests.test_valid_attachment_reaches_fake_smtp) ... ok
+test_unknown_delivery_is_not_automatically_retried (__main__.QueueSafetyTests.test_unknown_delivery_is_not_automatically_retried) ... ok
+test_dry_run_manual_processing_never_calls_transport (__main__.QueueSafetyTests.test_dry_run_manual_processing_never_calls_transport) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 1.120s
+
+OK

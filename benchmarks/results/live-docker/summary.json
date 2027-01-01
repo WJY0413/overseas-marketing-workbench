@@ -1,0 +1,422 @@
+{
+  "raw_sha256": "bf402b877a9c5ea4020b5b24e9611b10ccf7233842e5e03a0295beadc378a201",
+  "browser_raw_sha256": "88fc3f16927dacd34adf2775e43cff75a37262830c5a03e775a97c46857040cb",
+  "browser": [
+    {
+      "rc": "b",
+      "engine": "chromium",
+      "version": "156.0.8078.79",
+      "crm_checked_ms": 1268.709,
+      "processes": 9,
+      "crm_MiB": {
+        "rss": 578.785,
+        "pss": 307.826
+      }
+    },
+    {
+      "rc": "c",
+      "engine": "chromium",
+      "version": "156.0.8078.79",
+      "crm_checked_ms": 994.098,
+      "processes": 9,
+      "crm_MiB": {
+        "rss": 573.539,
+        "pss": 303.282
+      },
+      "passive_ms": 472.851,
+      "within_1s": true
+    },
+    {
+      "rc": "c",
+      "engine": "webkit",
+      "version": "26.5",
+      "crm_checked_ms": 2507.936,
+      "processes": 3,
+      "crm_MiB": {
+        "rss": 414.469,
+        "pss": 314.44
+      },
+      "passive_ms": 358.9,
+      "within_1s": true
+    },
+    {
+      "rc": "b",
+      "engine": "webkit",
+      "version": "26.5",
+      "crm_checked_ms": 1652.023,
+      "processes": 3,
+      "crm_MiB": {
+        "rss": 399.828,
+        "pss": 299.979
+      }
+    }
+  ],
+  "historical_b": {
+    "ms": {
+      "ready": [
+        389.685,
+        469.342
+      ],
+      "eight": [
+        84.393,
+        202.97
+      ],
+      "plan": [
+        829.739,
+        1140.173
+      ],
+      "all_actions": [
+        932.192,
+        1236.735
+      ],
+      "dispatch": [
+        408.416,
+        515.387
+      ],
+      "through_dispatch": [
+        1351.624,
+        1752.122
+      ],
+      "start_through_dispatch": [
+        1561.656,
+        2141.807
+      ],
+      "crm_first": [
+        12.169,
+        17.989
+      ],
+      "crm_warm": [
+        10.722,
+        13.815
+      ]
+    },
+    "MiB": {
+      "ready": {
+        "rss": [
+          34.465,
+          34.547
+        ],
+        "pss": [
+          28.166,
+          28.301
+        ],
+        "peak_rss": [
+          34.465,
+          34.547
+        ]
+      },
+      "views": {
+        "rss": [
+          36.164,
+          36.246
+        ],
+        "pss": [
+          29.865,
+          30.0
+        ],
+        "peak_rss": [
+          36.164,
+          36.246
+        ]
+      },
+      "planned": {
+        "rss": [
+          69.941,
+          70.121
+        ],
+        "pss": [
+          63.637,
+          63.812
+        ],
+        "peak_rss": [
+          69.941,
+          70.121
+        ]
+      },
+      "full": {
+        "rss": [
+          77.164,
+          77.387
+        ],
+        "pss": [
+          70.926,
+          71.078
+        ],
+        "peak_rss": [
+          77.164,
+          77.387
+        ]
+      }
+    },
+    "idle_full": {
+      "seconds": 12.0,
+      "delta": {
+        "rss": -4096,
+        "pss": -4096,
+        "threads": -1,
+        "cpu_ms": 0.0,
+        "voluntary": 0,
+        "forced": 0,
+        "read_count": 0,
+        "write_count": 0,
+        "read_bytes": 0,
+        "write_bytes": 0,
+        "read_chars": 0,
+        "write_chars": 0,
+        "peak_rss": -4096
+      }
+    }
+  },
+  "matched": {
+    "b": {
+      "ms": {
+        "ready": [
+          428.03,
+          553.175
+        ],
+        "eight": [
+          104.981,
+          145.391
+        ],
+        "plan": [
+          1172.768,
+          1733.805
+        ],
+        "all_actions": [
+          1269.596,
+          1879.196
+        ],
+        "dispatch": [
+          482.168,
+          586.835
+        ],
+        "through_dispatch": [
+          1770.38,
+          2327.395
+        ],
+        "start_through_dispatch": [
+          2066.873,
+          2880.57
+        ],
+        "crm_first": [
+          13.362,
+          29.671
+        ],
+        "crm_warm": [
+          12.284,
+          28.768
+        ]
+      },
+      "MiB": {
+        "ready": {
+          "rss": [
+            34.461,
+            34.527
+          ],
+          "pss": [
+            28.223,
+            28.295
+          ],
+          "peak_rss": [
+            34.461,
+            34.527
+          ]
+        },
+        "views": {
+          "rss": [
+            36.133,
+            36.254
+          ],
+          "pss": [
+            29.918,
+            29.992
+          ],
+          "peak_rss": [
+            36.133,
+            36.254
+          ]
+        },
+        "planned": {
+          "rss": [
+            69.938,
+            70.051
+          ],
+          "pss": [
+            63.697,
+            63.74
+          ],
+          "peak_rss": [
+            69.938,
+            70.051
+          ]
+        },
+        "full": {
+          "rss": [
+            77.297,
+            77.379
+          ],
+          "pss": [
+            71.043,
+            71.084
+          ],
+          "peak_rss": [
+            77.297,
+            77.379
+          ]
+        }
+      },
+      "idle_full": {
+        "seconds": 12.0,
+        "delta": {
+          "rss": -4096,
+          "pss": -18432,
+          "threads": -1,
+          "cpu_ms": 10.0,
+          "voluntary": 0,
+          "forced": 0,
+          "read_count": 0,
+          "write_count": 0,
+          "read_bytes": 0,
+          "write_bytes": 0,
+          "read_chars": 0,
+          "write_chars": 0,
+          "peak_rss": -4096
+        }
+      }
+    },
+    "c": {
+      "ms": {
+        "ready": [
+          356.244,
+          603.355
+        ],
+        "eight": [
+          83.077,
+          115.412
+        ],
+        "plan": [
+          827.18,
+          1041.049
+        ],
+        "all_actions": [
+          910.257,
+          1156.461
+        ],
+        "dispatch": [
+          397.465,
+          445.287
+        ],
+        "through_dispatch": [
+          1282.773,
+          1569.079
+        ],
+        "start_through_dispatch": [
+          1720.87,
+          1958.899
+        ],
+        "crm_first": [
+          11.578,
+          16.723
+        ],
+        "crm_warm": [
+          11.085,
+          23.643
+        ]
+      },
+      "MiB": {
+        "ready": {
+          "rss": [
+            34.465,
+            34.551
+          ],
+          "pss": [
+            28.252,
+            28.369
+          ],
+          "peak_rss": [
+            34.465,
+            34.551
+          ]
+        },
+        "views": {
+          "rss": [
+            36.223,
+            36.266
+          ],
+          "pss": [
+            29.998,
+            30.08
+          ],
+          "peak_rss": [
+            36.223,
+            36.266
+          ]
+        },
+        "planned": {
+          "rss": [
+            70.016,
+            70.086
+          ],
+          "pss": [
+            63.732,
+            63.809
+          ],
+          "peak_rss": [
+            70.016,
+            70.086
+          ]
+        },
+        "full": {
+          "rss": [
+            77.312,
+            77.484
+          ],
+          "pss": [
+            71.064,
+            71.154
+          ],
+          "peak_rss": [
+            77.312,
+            77.484
+          ]
+        }
+      },
+      "idle_full": {
+        "seconds": 12.0,
+        "delta": {
+          "rss": -4096,
+          "pss": -4096,
+          "threads": -1,
+          "cpu_ms": 0.0,
+          "voluntary": 0,
+          "forced": 0,
+          "read_count": 0,
+          "write_count": 0,
+          "read_bytes": 0,
+          "write_bytes": 0,
+          "read_chars": 0,
+          "write_chars": 0,
+          "peak_rss": -4096
+        }
+      }
+    }
+  },
+  "paired_c_minus_b_ms": {
+    "crm_first": [
+      0.597,
+      1.269,
+      0.852,
+      -5.81,
+      -15.142,
+      -3.577
+    ],
+    "through_dispatch": [
+      -472.536,
+      -487.607,
+      -332.091,
+      -742.928,
+      -758.316,
+      -579.378
+    ]
+  }
+}

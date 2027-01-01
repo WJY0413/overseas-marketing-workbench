@@ -1,0 +1,12 @@
+0 b crm 11.547 queue 538.572
+0 c crm 12.144 queue 417.462
+1 c crm 11.226 queue 397.465
+1 b crm 9.957 queue 500.784
+2 b crm 15.871 queue 482.168
+2 c crm 16.723 queue 295.116
+3 c crm 7.552 queue 216.952
+3 b crm 13.362 queue 419.063
+4 c crm 14.529 queue 412.618
+4 b crm 29.671 queue 448.199
+5 b crm 15.155 queue 586.835
+5 c crm 11.578 queue 445.287
