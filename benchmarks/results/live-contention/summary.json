@@ -1,0 +1,236 @@
+{
+  "raw_sha256": "b2c8906c90efe42ad7bf100cec45a8e6d9563bf978cb6508e8dd152c3453e3c7",
+  "design_sha256": "0af63c60271469d9976f5cb3c43c4a5de72f0019043894633557f53e06657828",
+  "db_sha256": "75073514bd38d74085d65353815440714d196b95124102aff989a4b1fd955902",
+  "failed": 0,
+  "censored": 0,
+  "attempts": 40,
+  "historical_rc3b": {
+    "ready": [
+      918.522,
+      1258.298
+    ],
+    "checked": [
+      1318.596,
+      2066.515
+    ],
+    "worker_cpu_ms": [
+      1300.0,
+      1990.0
+    ],
+    "service_cpu_ms": [
+      910.0,
+      1230.0
+    ],
+    "n": 20,
+    "over_1500": 6,
+    "over_pairs": [
+      1,
+      3,
+      4,
+      8,
+      15,
+      16
+    ],
+    "p95_met": false,
+    "ready_to_check_ms": [
+      426.122,
+      796.821
+    ],
+    "ttfb_ms": [
+      24,
+      41.3
+    ],
+    "navigation_to_load_ms": [
+      215.1,
+      522.3
+    ],
+    "worker_cpu_per_elapsed": [
+      0.945,
+      0.998
+    ],
+    "browser_processes": [
+      9,
+      9
+    ],
+    "rank19": {
+      "pair": 1,
+      "ready": 1252.169,
+      "load": 522.3,
+      "after_ready": 814.346,
+      "residual": 292.046,
+      "checked": 2066.515
+    },
+    "service_rss_MiB": [
+      27.043,
+      27.059
+    ],
+    "service_pss_MiB": [
+      23.942,
+      23.956
+    ],
+    "browser_rss_MiB": [
+      565.66,
+      572.016
+    ],
+    "browser_pss_MiB": [
+      296.633,
+      303.592
+    ]
+  },
+  "rc3b": {
+    "ready": [
+      382.734,
+      886.144
+    ],
+    "checked": [
+      827.168,
+      1380.544
+    ],
+    "worker_cpu_ms": [
+      810.0,
+      1340.0
+    ],
+    "service_cpu_ms": [
+      320.0,
+      910.0
+    ],
+    "n": 20,
+    "over_1500": 0,
+    "over_pairs": [],
+    "p95_met": true,
+    "ready_to_check_ms": [
+      378.26,
+      560.952
+    ],
+    "ttfb_ms": [
+      25.5,
+      45.7
+    ],
+    "navigation_to_load_ms": [
+      196.5,
+      335.3
+    ],
+    "worker_cpu_per_elapsed": [
+      0.974,
+      0.998
+    ],
+    "browser_processes": [
+      9,
+      9
+    ],
+    "rank19": {
+      "pair": 4,
+      "ready": 872.41,
+      "load": 293.7,
+      "after_ready": 508.134,
+      "residual": 214.434,
+      "checked": 1380.544
+    },
+    "service_rss_MiB": [
+      27.047,
+      27.055
+    ],
+    "service_pss_MiB": [
+      23.544,
+      23.554
+    ],
+    "browser_rss_MiB": [
+      554.223,
+      572.281
+    ],
+    "browser_pss_MiB": [
+      289.671,
+      303.455
+    ]
+  },
+  "rc3c": {
+    "ready": [
+      546.727,
+      936.085
+    ],
+    "checked": [
+      1005.247,
+      1364.114
+    ],
+    "worker_cpu_ms": [
+      980.0,
+      1350.0
+    ],
+    "service_cpu_ms": [
+      550.0,
+      920.0
+    ],
+    "n": 20,
+    "over_1500": 0,
+    "over_pairs": [],
+    "p95_met": true,
+    "ready_to_check_ms": [
+      393.53,
+      699.798
+    ],
+    "ttfb_ms": [
+      27.4,
+      39.7
+    ],
+    "navigation_to_load_ms": [
+      214.8,
+      362.5
+    ],
+    "worker_cpu_per_elapsed": [
+      0.973,
+      1.001
+    ],
+    "browser_processes": [
+      9,
+      9
+    ],
+    "rank19": {
+      "pair": 11,
+      "ready": 901.237,
+      "load": 237.9,
+      "after_ready": 462.877,
+      "residual": 224.977,
+      "checked": 1364.114
+    },
+    "service_rss_MiB": [
+      27.043,
+      27.062
+    ],
+    "service_pss_MiB": [
+      23.544,
+      23.562
+    ],
+    "browser_rss_MiB": [
+      559.727,
+      572.781
+    ],
+    "browser_pss_MiB": [
+      292.833,
+      303.758
+    ]
+  },
+  "rc3c_minus_rc3b_ms": [
+    363.56,
+    -482.561,
+    663.673,
+    -484.186,
+    19.887,
+    300.429,
+    97.518,
+    -448.763,
+    231.031,
+    525.533,
+    295.628,
+    -183.12,
+    93.553,
+    -179.686,
+    -63.364,
+    375.488,
+    410.053,
+    476.668,
+    -657.073,
+    -376.385
+  ],
+  "rc3c_faster": 8
+}

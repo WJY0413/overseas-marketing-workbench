@@ -1,0 +1,142 @@
+{
+  "version": "6.1.0",
+  "evidence_parent": "7ed6344c98beff1db7258fe38a5c67aff2565857",
+  "started_utc": "2027-01-01T22:57:16.059853+00:00",
+  "command": [
+    "benchmarks/live_contention.py",
+    "/workspace/next/plan-fixture/program",
+    "/workspace/next/live/candidate",
+    "--python",
+    "/workspace/rc/bin/python",
+    "--output",
+    "benchmarks/results/live-contention"
+  ],
+  "programs": {
+    "before": {
+      "path": "/workspace/next/plan-fixture/program",
+      "application": "35eefd4921588d851afee4e2290b3b48622b203c",
+      "program_files": 86,
+      "sha256": "5d9a168b3c764830cd43af6b3f886001345e7ade61b49be5857bb09d7723cec0",
+      "views": 16
+    },
+    "after": {
+      "path": "/workspace/next/live/candidate",
+      "application": "7000a15e161f81d97206bcac4ead3bba32348328",
+      "program_files": 87,
+      "sha256": "fa3f4f13abd974e0d9402a3c723587df24a66c383912ac1eaaeee041d2023e35",
+      "views": 17
+    }
+  },
+  "pairs": 20,
+  "order": [
+    [
+      "before",
+      "after"
+    ],
+    [
+      "after",
+      "before"
+    ],
+    [
+      "before",
+      "after"
+    ],
+    [
+      "after",
+      "before"
+    ],
+    [
+      "before",
+      "after"
+    ],
+    [
+      "after",
+      "before"
+    ],
+    [
+      "before",
+      "after"
+    ],
+    [
+      "after",
+      "before"
+    ],
+    [
+      "before",
+      "after"
+    ],
+    [
+      "after",
+      "before"
+    ],
+    [
+      "before",
+      "after"
+    ],
+    [
+      "after",
+      "before"
+    ],
+    [
+      "before",
+      "after"
+    ],
+    [
+      "after",
+      "before"
+    ],
+    [
+      "before",
+      "after"
+    ],
+    [
+      "after",
+      "before"
+    ],
+    [
+      "before",
+      "after"
+    ],
+    [
+      "after",
+      "before"
+    ],
+    [
+      "before",
+      "after"
+    ],
+    [
+      "after",
+      "before"
+    ]
+  ],
+  "limit_ms": 1500,
+  "rank": [
+    10,
+    19
+  ],
+  "load": "one continuous zlib.compress(bytes(range(256))*4096, 1) worker",
+  "load_timeout_s": 480,
+  "inputs": {
+    "contended.py": "9d617e81540d14691f33cb17b482ba6f13f41e77a579098f0fea8b86b9b5329d",
+    "large_inbox.py": "c675a96b148a83f4a452fb039c4295ed2d12c572b863cfb5cc55309cd54701f5",
+    "measure.py": "fc9ac8e47bdc5dabb25e46076e974f021e642f1610576967365c5f7c908307e2",
+    "results/plan/contention.json": "e872440edaaafa1b6b9923fa3d25461b6089b388adbaf427eeb27837c05aea89"
+  },
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "os": "Debian GNU/Linux 13 (trixie)",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "affinity": 5,
+  "cgroup": {
+    "cpu.max": "400000 100000",
+    "memory.max": "17179869184"
+  },
+  "python": "3.12.14",
+  "runtime": "Python 3.12.14",
+  "runtime_sha256": "fa67443527ed9647f760d807e2a38f26340757123e643c4639cf273ed15d5ea7",
+  "browser": "/usr/bin/chromium",
+  "versions": {
+    "playwright": "1.62.0",
+    "psutil": "7.2.2"
+  }
+}

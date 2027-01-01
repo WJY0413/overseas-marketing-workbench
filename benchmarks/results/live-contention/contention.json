@@ -1,0 +1,923 @@
+{
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu_max": "400000 100000",
+  "chromium": "156.0.8078.79",
+  "pairs": [
+    {
+      "before": {
+        "ready": 281.013,
+        "checked": 827.168,
+        "worker_cpu_ms": 810.0,
+        "service_cpu_ms": 260.0,
+        "navigation": [
+          18.8,
+          35.8,
+          335.4,
+          347.3
+        ],
+        "service": [
+          28282880,
+          24617984
+        ],
+        "browser": [
+          584192000,
+          303741952,
+          9
+        ]
+      },
+      "after": {
+        "ready": 467.673,
+        "checked": 1190.728,
+        "worker_cpu_ms": 1100.0,
+        "service_cpu_ms": 450.0,
+        "navigation": [
+          16,
+          30,
+          154.3,
+          324.2
+        ],
+        "service": [
+          28356608,
+          24687616
+        ],
+        "browser": [
+          599113728,
+          317082624,
+          9
+        ]
+      }
+    },
+    {
+      "after": {
+        "ready": 189.889,
+        "checked": 562.202,
+        "worker_cpu_ms": 550.0,
+        "service_cpu_ms": 170.0,
+        "navigation": [
+          39.7,
+          57.6,
+          113.9,
+          165.6
+        ],
+        "service": [
+          28372992,
+          24704000
+        ],
+        "browser": [
+          569970688,
+          294837248,
+          9
+        ]
+      },
+      "before": {
+        "ready": 800.193,
+        "checked": 1044.763,
+        "worker_cpu_ms": 1040.0,
+        "service_cpu_ms": 810.0,
+        "navigation": [
+          16.1,
+          23,
+          90.5,
+          125.5
+        ],
+        "service": [
+          28352512,
+          24681472
+        ],
+        "browser": [
+          590962688,
+          309850112,
+          9
+        ]
+      }
+    },
+    {
+      "before": {
+        "ready": 207.124,
+        "checked": 585.384,
+        "worker_cpu_ms": 560.0,
+        "service_cpu_ms": 190.0,
+        "navigation": [
+          45.7,
+          58.3,
+          135.5,
+          211.9
+        ],
+        "service": [
+          28348416,
+          24679424
+        ],
+        "browser": [
+          568836096,
+          294222848,
+          9
+        ]
+      },
+      "after": {
+        "ready": 897.93,
+        "checked": 1249.057,
+        "worker_cpu_ms": 1250.0,
+        "service_cpu_ms": 920.0,
+        "navigation": [
+          31.4,
+          39.1,
+          127.8,
+          184.6
+        ],
+        "service": [
+          28356608,
+          24685568
+        ],
+        "browser": [
+          586915840,
+          306276352,
+          9
+        ]
+      }
+    },
+    {
+      "after": {
+        "ready": 196.56,
+        "checked": 896.358,
+        "worker_cpu_ms": 810.0,
+        "service_cpu_ms": 200.0,
+        "navigation": [
+          37.3,
+          46,
+          352.9,
+          362.5
+        ],
+        "service": [
+          28348416,
+          24679424
+        ],
+        "browser": [
+          569499648,
+          294260736,
+          9
+        ]
+      },
+      "before": {
+        "ready": 872.41,
+        "checked": 1380.544,
+        "worker_cpu_ms": 1340.0,
+        "service_cpu_ms": 870.0,
+        "navigation": [
+          41.8,
+          44.9,
+          237.3,
+          293.7
+        ],
+        "service": [
+          28360704,
+          24689664
+        ],
+        "browser": [
+          591147008,
+          309285888,
+          9
+        ]
+      }
+    },
+    {
+      "before": {
+        "ready": 886.144,
+        "checked": 1447.096,
+        "worker_cpu_ms": 1420.0,
+        "service_cpu_ms": 910.0,
+        "navigation": [
+          51.1,
+          64.1,
+          327.9,
+          335.3
+        ],
+        "service": [
+          28356608,
+          24685568
+        ],
+        "browser": [
+          591650816,
+          309603328,
+          9
+        ]
+      },
+      "after": {
+        "ready": 990.98,
+        "checked": 1466.983,
+        "worker_cpu_ms": 1400.0,
+        "service_cpu_ms": 960.0,
+        "navigation": [
+          27.4,
+          43.7,
+          274,
+          282.6
+        ],
+        "service": [
+          28352512,
+          24681472
+        ],
+        "browser": [
+          594411520,
+          313179136,
+          9
+        ]
+      }
+    },
+    {
+      "after": {
+        "ready": 688.58,
+        "checked": 1073.238,
+        "worker_cpu_ms": 1030.0,
+        "service_cpu_ms": 630.0,
+        "navigation": [
+          9.4,
+          19.7,
+          167.9,
+          214.8
+        ],
+        "service": [
+          28356608,
+          24685568
+        ],
+        "browser": [
+          599867392,
+          317759488,
+          9
+        ]
+      },
+      "before": {
+        "ready": 382.734,
+        "checked": 772.809,
+        "worker_cpu_ms": 710.0,
+        "service_cpu_ms": 320.0,
+        "navigation": [
+          31.5,
+          41.6,
+          134.9,
+          218.4
+        ],
+        "service": [
+          28360704,
+          24691712
+        ],
+        "browser": [
+          589230080,
+          308152320,
+          9
+        ]
+      }
+    },
+    {
+      "before": {
+        "ready": 193.788,
+        "checked": 756.026,
+        "worker_cpu_ms": 730.0,
+        "service_cpu_ms": 180.0,
+        "navigation": [
+          15.2,
+          17.4,
+          136.7,
+          306
+        ],
+        "service": [
+          28311552,
+          24640512
+        ],
+        "browser": [
+          571187200,
+          295690240,
+          9
+        ]
+      },
+      "after": {
+        "ready": 546.727,
+        "checked": 853.544,
+        "worker_cpu_ms": 840.0,
+        "service_cpu_ms": 550.0,
+        "navigation": [
+          24.2,
+          35.5,
+          105.5,
+          145
+        ],
+        "service": [
+          28360704,
+          24691712
+        ],
+        "browser": [
+          571863040,
+          295121920,
+          9
+        ]
+      }
+    },
+    {
+      "after": {
+        "ready": 188.241,
+        "checked": 581.771,
+        "worker_cpu_ms": 570.0,
+        "service_cpu_ms": 180.0,
+        "navigation": [
+          37.3,
+          43.8,
+          130.8,
+          204.6
+        ],
+        "service": [
+          28348416,
+          24679424
+        ],
+        "browser": [
+          571211776,
+          296008704,
+          9
+        ]
+      },
+      "before": {
+        "ready": 806.197,
+        "checked": 1030.534,
+        "worker_cpu_ms": 1010.0,
+        "service_cpu_ms": 810.0,
+        "navigation": [
+          30.5,
+          36.6,
+          85.9,
+          121.9
+        ],
+        "service": [
+          28364800,
+          24693760
+        ],
+        "browser": [
+          578801664,
+          301690880,
+          9
+        ]
+      }
+    },
+    {
+      "before": {
+        "ready": 799.424,
+        "checked": 1068.673,
+        "worker_cpu_ms": 1050.0,
+        "service_cpu_ms": 810.0,
+        "navigation": [
+          7.5,
+          13.4,
+          82,
+          132
+        ],
+        "service": [
+          28381184,
+          24710144
+        ],
+        "browser": [
+          598331392,
+          316902400,
+          9
+        ]
+      },
+      "after": {
+        "ready": 804.204,
+        "checked": 1299.704,
+        "worker_cpu_ms": 1220.0,
+        "service_cpu_ms": 810.0,
+        "navigation": [
+          11.2,
+          33.6,
+          188,
+          277.1
+        ],
+        "service": [
+          28360704,
+          24691712
+        ],
+        "browser": [
+          588574720,
+          307778560,
+          9
+        ]
+      }
+    },
+    {
+      "after": {
+        "ready": 936.085,
+        "checked": 1196.974,
+        "worker_cpu_ms": 1140.0,
+        "service_cpu_ms": 830.0,
+        "navigation": [
+          27.7,
+          35.8,
+          101.2,
+          134.1
+        ],
+        "service": [
+          28352512,
+          24683520
+        ],
+        "browser": [
+          586747904,
+          308792320,
+          9
+        ]
+      },
+      "before": {
+        "ready": 184.1,
+        "checked": 671.441,
+        "worker_cpu_ms": 660.0,
+        "service_cpu_ms": 160.0,
+        "navigation": [
+          29.2,
+          32.5,
+          156.3,
+          251.1
+        ],
+        "service": [
+          28323840,
+          24650752
+        ],
+        "browser": [
+          569769984,
+          295178240,
+          9
+        ]
+      }
+    },
+    {
+      "before": {
+        "ready": 814.561,
+        "checked": 1068.486,
+        "worker_cpu_ms": 1050.0,
+        "service_cpu_ms": 800.0,
+        "navigation": [
+          5.3,
+          12.7,
+          137,
+          139.6
+        ],
+        "service": [
+          28356608,
+          24683520
+        ],
+        "browser": [
+          581144576,
+          303759360,
+          9
+        ]
+      },
+      "after": {
+        "ready": 901.237,
+        "checked": 1364.114,
+        "worker_cpu_ms": 1350.0,
+        "service_cpu_ms": 910.0,
+        "navigation": [
+          31.4,
+          37.7,
+          148.6,
+          237.9
+        ],
+        "service": [
+          28356608,
+          24685568
+        ],
+        "browser": [
+          598761472,
+          317422592,
+          9
+        ]
+      }
+    },
+    {
+      "after": {
+        "ready": 373.563,
+        "checked": 792.277,
+        "worker_cpu_ms": 800.0,
+        "service_cpu_ms": 340.0,
+        "navigation": [
+          12.8,
+          14.6,
+          188.5,
+          259.5
+        ],
+        "service": [
+          28377088,
+          24708096
+        ],
+        "browser": [
+          573485056,
+          297370624,
+          9
+        ]
+      },
+      "before": {
+        "ready": 659.023,
+        "checked": 975.397,
+        "worker_cpu_ms": 950.0,
+        "service_cpu_ms": 650.0,
+        "navigation": [
+          25.5,
+          42,
+          133.2,
+          177.7
+        ],
+        "service": [
+          28344320,
+          24673280
+        ],
+        "browser": [
+          579686400,
+          302295040,
+          9
+        ]
+      }
+    },
+    {
+      "before": {
+        "ready": 272.363,
+        "checked": 628.415,
+        "worker_cpu_ms": 580.0,
+        "service_cpu_ms": 220.0,
+        "navigation": [
+          13.4,
+          16.2,
+          95.1,
+          176.3
+        ],
+        "service": [
+          28364800,
+          24687616
+        ],
+        "browser": [
+          570286080,
+          295449600,
+          9
+        ]
+      },
+      "after": {
+        "ready": 204.844,
+        "checked": 721.968,
+        "worker_cpu_ms": 670.0,
+        "service_cpu_ms": 190.0,
+        "navigation": [
+          39.2,
+          51.7,
+          118.6,
+          251.9
+        ],
+        "service": [
+          28356608,
+          24687616
+        ],
+        "browser": [
+          583106560,
+          305380352,
+          9
+        ]
+      }
+    },
+    {
+      "after": {
+        "ready": 707.886,
+        "checked": 1058.449,
+        "worker_cpu_ms": 1060.0,
+        "service_cpu_ms": 710.0,
+        "navigation": [
+          13.1,
+          28.2,
+          219.4,
+          224.6
+        ],
+        "service": [
+          28368896,
+          24699904
+        ],
+        "browser": [
+          586936320,
+          307057664,
+          9
+        ]
+      },
+      "before": {
+        "ready": 859.066,
+        "checked": 1238.135,
+        "worker_cpu_ms": 1200.0,
+        "service_cpu_ms": 830.0,
+        "navigation": [
+          11.2,
+          19.3,
+          206.3,
+          216.2
+        ],
+        "service": [
+          28315648,
+          24644608
+        ],
+        "browser": [
+          602505216,
+          319785984,
+          9
+        ]
+      }
+    },
+    {
+      "before": {
+        "ready": 243.405,
+        "checked": 647.034,
+        "worker_cpu_ms": 620.0,
+        "service_cpu_ms": 240.0,
+        "navigation": [
+          29,
+          36,
+          91.6,
+          145.6
+        ],
+        "service": [
+          28360704,
+          24689664
+        ],
+        "browser": [
+          571215872,
+          296346624,
+          9
+        ]
+      },
+      "after": {
+        "ready": 185.301,
+        "checked": 583.67,
+        "worker_cpu_ms": 520.0,
+        "service_cpu_ms": 190.0,
+        "navigation": [
+          33.8,
+          42,
+          130.7,
+          209.6
+        ],
+        "service": [
+          28360704,
+          24689664
+        ],
+        "browser": [
+          573100032,
+          298233856,
+          9
+        ]
+      }
+    },
+    {
+      "after": {
+        "ready": 880.319,
+        "checked": 1081.45,
+        "worker_cpu_ms": 1060.0,
+        "service_cpu_ms": 820.0,
+        "navigation": [
+          7.3,
+          14.8,
+          63.4,
+          105.2
+        ],
+        "service": [
+          28372992,
+          24704000
+        ],
+        "browser": [
+          600641536,
+          318875648,
+          9
+        ]
+      },
+      "before": {
+        "ready": 175.98,
+        "checked": 705.962,
+        "worker_cpu_ms": 640.0,
+        "service_cpu_ms": 170.0,
+        "navigation": [
+          40.1,
+          60.1,
+          136.7,
+          254.1
+        ],
+        "service": [
+          28368896,
+          24697856
+        ],
+        "browser": [
+          599482368,
+          318195712,
+          9
+        ]
+      }
+    },
+    {
+      "before": {
+        "ready": 225.162,
+        "checked": 595.194,
+        "worker_cpu_ms": 600.0,
+        "service_cpu_ms": 170.0,
+        "navigation": [
+          23.5,
+          39.2,
+          85,
+          142.4
+        ],
+        "service": [
+          28364800,
+          24695808
+        ],
+        "browser": [
+          571797504,
+          296520704,
+          9
+        ]
+      },
+      "after": {
+        "ready": 759.191,
+        "checked": 1005.247,
+        "worker_cpu_ms": 980.0,
+        "service_cpu_ms": 730.0,
+        "navigation": [
+          23.6,
+          26.9,
+          98.3,
+          124.4
+        ],
+        "service": [
+          28348416,
+          24677376
+        ],
+        "browser": [
+          599568384,
+          318146560,
+          9
+        ]
+      }
+    },
+    {
+      "after": {
+        "ready": 819.548,
+        "checked": 1097.363,
+        "worker_cpu_ms": 1080.0,
+        "service_cpu_ms": 810.0,
+        "navigation": [
+          30.4,
+          35.2,
+          155.5,
+          177.5
+        ],
+        "service": [
+          28377088,
+          24706048
+        ],
+        "browser": [
+          598528000,
+          317115392,
+          9
+        ]
+      },
+      "before": {
+        "ready": 317.825,
+        "checked": 620.695,
+        "worker_cpu_ms": 600.0,
+        "service_cpu_ms": 280.0,
+        "navigation": [
+          32.4,
+          41.3,
+          100.2,
+          153.3
+        ],
+        "service": [
+          28360704,
+          24689664
+        ],
+        "browser": [
+          571539456,
+          296751104,
+          9
+        ]
+      }
+    },
+    {
+      "before": {
+        "ready": 986.389,
+        "checked": 1355.711,
+        "worker_cpu_ms": 1330.0,
+        "service_cpu_ms": 950.0,
+        "navigation": [
+          11.3,
+          23,
+          92.1,
+          196.5
+        ],
+        "service": [
+          28360704,
+          24687616
+        ],
+        "browser": [
+          589496320,
+          308800512,
+          9
+        ]
+      },
+      "after": {
+        "ready": 214.554,
+        "checked": 698.638,
+        "worker_cpu_ms": 680.0,
+        "service_cpu_ms": 200.0,
+        "navigation": [
+          24.7,
+          43.1,
+          234.9,
+          237.4
+        ],
+        "service": [
+          28368896,
+          24697856
+        ],
+        "browser": [
+          570404864,
+          295579648,
+          9
+        ]
+      }
+    },
+    {
+      "after": {
+        "ready": 267.614,
+        "checked": 866.68,
+        "worker_cpu_ms": 830.0,
+        "service_cpu_ms": 270.0,
+        "navigation": [
+          44.6,
+          64.5,
+          421.5,
+          430.1
+        ],
+        "service": [
+          28372992,
+          24699904
+        ],
+        "browser": [
+          600604672,
+          318513152,
+          9
+        ]
+      },
+      "before": {
+        "ready": 804.883,
+        "checked": 1243.065,
+        "worker_cpu_ms": 1240.0,
+        "service_cpu_ms": 780.0,
+        "navigation": [
+          31.9,
+          35.7,
+          239.9,
+          248.6
+        ],
+        "service": [
+          28360704,
+          24687616
+        ],
+        "browser": [
+          600080384,
+          318150656,
+          9
+        ]
+      }
+    }
+  ],
+  "before": {
+    "ready": [
+      382.734,
+      886.144
+    ],
+    "checked": [
+      827.168,
+      1380.544
+    ],
+    "worker_cpu_ms": [
+      810.0,
+      1340.0
+    ],
+    "service_cpu_ms": [
+      320.0,
+      910.0
+    ]
+  },
+  "after": {
+    "ready": [
+      546.727,
+      936.085
+    ],
+    "checked": [
+      1005.247,
+      1364.114
+    ],
+    "worker_cpu_ms": [
+      980.0,
+      1350.0
+    ],
+    "service_cpu_ms": [
+      550.0,
+      920.0
+    ]
+  }
+}
