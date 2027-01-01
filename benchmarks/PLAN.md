@@ -1,8 +1,304 @@
-# 6.1.0 candidate acceptance plan
+# Workbench 6.1.0 RC3b · 计划预览和完整业务核心
 
-The integration owner controls one isolated branch, codex/6.1.0-inbox-lean. Source is the clean v6.0.5 tag at 7ee8335d441471082b84f20d5f0012a0086e53cf (162 tracked files). Never use a live profile or personal configuration. Independent sign-off and a separate Mac run are required before calling this release validated. No agent budget data is available here. No extra billable fan-out or unsupervised execution is assumed.
+[应用快照](https://github.com/WJY0413/overseas-marketing-workbench/tree/35eefd4921588d851afee4e2290b3b48622b203c) · [同一分支的上一轮拆分和全部测量](https://github.com/WJY0413/overseas-marketing-workbench/blob/db267b2fd42f764dce22f87bd248fa72bc67aa0f/benchmarks/CATALOG.md) · [原始数据](results/plan/) · [离线复算](catalog_report.py)
 
-1. Baseline and inventory → measured changes → isolated regressions → fresh install and parity checks → candidate only. Compare the same synthetic data and host. Use nearest rank p50/p95. Five new processes, ten repeat GETs per page per process. Report first process separately, do not imply OS cache eviction. CPU quantization and scheduling noise matter. Preserve individual measurements.
-2. Linux target for one process with no accounts enabled for receiving, 1k contacts, 100 drafts, Python 3.12, 4 CPU quota, 16 GiB. Idle RSS ≤70 MiB and PSS ≤65 MiB, CPU ≤20 ms/12s, zero periodic queue queries or outbound connections, ≤2 voluntary main-thread switches/12s. Ready median ≤1.5 s, p95 ≤2.2 s. First dashboard HTTP p95 ≤270 ms and repeats p95 ≤80 ms, new local pages ≤100/40 ms. Local receipt of 50 fixture headers ≤1s excluding remote latency. No hidden-tab refresh. Measure Chromium separately. Record any misses.
-3. Reject migration loss, duplicate delivery after ambiguous transport failure, implicit mailbox access, live delivery without separate consent, unsafe content rendering, UID reuse across account generations, unrestricted database paths or writes to linked sources. Exercise failure, restart, concurrency and actual HTTP/stdio paths. Report untested providers or hosts separately.
-4. Reproduce from project root with a separate baseline checkout and Python virtual environment per version. Driver needs psutil and optional Playwright with an installed Chromium. Run python benchmarks/measure.py ../v605 --python /absolute/path/to/python --browser /usr/bin/chromium and repeat with . and the candidate interpreter. No inherited user environment or configuration enters the target. Driver runs use an empty working directory and explicit synthetic-only seed. The CPython audit hook denies socket.connect in the service. Server GET measurements include loopback and response read. Chromium loadEventEnd is navigation time, not paint. Linux peak is VmHWM. Per-process I/O counters include files and pipes, read/write bytes are storage. Context switches are proxies, not energy or hardware wake events.
+## 保留决定
+
+**保留 RC3b 供隔离审查，未整体通过。** 常规顺序下，Linux 模板首读 P95 从 1,307.5 降至 14.0 ms，Docker 从 1,412.6 降至 13.1 ms。CRM、发送记录、模板三页合计分别从 1,328.9 降至 29.9 ms、从 1,438.5 降至 35.9 ms。两组均为每版 6 个新进程。单独把模板排第一的对照见下表，旧 RC 和 RC2 在此前尚未付出核心加载成本。
+
+- **轻量使用有可复现收益。** 仅查看八页的所有配对均缩短。常规八页加实际运行只读计划，Linux P95 从 1,513.9 降至 996.5 ms，Docker 从 1,618.5 降至 1,236.7 ms。实际表单保存和计划首次需要 ORM，单步会慢。只读浏览和计划会话可一直不启用调度。
+- **存在延迟转移。** 常规顺序再查交接状态，需要激活完整核心。Linux 合计 P95 从 1,518.8 增至 1,543.8 ms，Docker 从 1,628.8 增至 1,752.1 ms。在这两组各只有 2 / 6 个配对更快。此处均不含启动。没有证据支持经常进入完整发送流程的用户会整体提速。不采用提前激活、常驻调度或为省时间跳过恢复。原有完整核心仍负责持久状态、授权和发信安全。
+- **服务占用分阶段。** Docker 常规浏览后中位 RSS 从 76.32 降至 36.16 MiB，约下降 53%。加入计划和交接后从 82.21 降至 77.16 MiB，约下降 6%。早先 76.25 MiB 只到页面浏览阶段。本次不引入额外 RSS 门槛。两平台本候选全载后 12 秒观察的 CPU 增量均为 0 ms，未启用后台收件。
+- **万封争用未达标。** 固定负载下 RC3b 前台从启动至可操作的 P95 为 2,066.5 ms，高于 1,500 ms，且慢于同期 RC2 的 1,994.7 ms。不能用中位数、无争用组或更早版本的结果代替这一关。
+
+## 为什么继续拆
+
+[RC2 检查点](CHECKPOINT.md) 计得首次完整核心导入约 1,121 ms、增加 38.14 MiB RSS。第一步[把模板、设置、轮换展示和普通版本写入拆出来](CATALOG.md)，三页首读耗时下降。该版 Linux 八页加实际运行计划的 P95 却从 1,418 上升到 1,541 ms，说明只测首读会漏掉转移的延迟。第二步保留前一步的单一写入函数，只解除纯预览对发信和调度的依赖。本轮多测一次队列交接状态，以暴露余下的激活成本。
+
+### 实际依赖与副作用
+
+```text
+旧 RC   首次 CRM 或模板 → 完整核心
+RC2     CRM 与发送记录 → 只读快照，模板 → 完整核心
+RC3     模板、设置、计划器 → 只读快照，运行计划 → 完整核心
+RC3b    收件、通讯录、CRM、发送记录 → 原有分页读取
+        模板、设置、计划器 → catalog.read → 只读 SQLite 快照、rotation.policy_values
+        常规版本保存 → 所有权锁 → 原 SQLModel 引擎 → template_editor.save_form
+        运行计划 → catalog.preview_plan → 同一引擎、只读事务
+                 → batch_planner.preview → build_batch_plan
+                   ├─ crm_rules.primary_contact_rank ← queue 也用此函数
+                   ├─ crm_rules.email_match_key ← importer 也用此函数
+                   └─ rotation.policy_values ← 持久化补齐也用此函数
+        交接状态、其他完整操作或启动恢复 → Core.activate → app.main
+                 → FastAPI、模型、迁移、恢复、审批、queue、mailer、scheduler
+```
+
+- [独立进程导入快照](results/plan/imports.json)从启动到收件、模板、设置、计划器、保存、计划、交接状态，应用模块数依次为 8、10、16、18、20、25、30、52。保存和计划确实需要 SQLAlchemy、SQLModel、Pydantic。运行计划后仍无 FastAPI、调度、发送、队列、导入器。最后一步才出现这些依赖。快照由 TestClient 采集，其线程数包含测试工具。
+- **读取和写入契约**见[首次拆分记录](CATALOG.md)。预览接收至多 65,536 字节的简单 URL 编码或 multipart 表单，在激活锁下重查恢复条件，用同一 SQLite 快照和会话，关闭自动刷新、设置 query_only、还原连接状态并回滚。连接状态恢复失败会使连接失效。没有就地补写缺失策略，使用同一函数投影启动后应有的值。原路由和预览统一限制为 1 至 5,000 条。比较实际结果时只忽略生成时间。
+- **必须走完整入口的情形**包括非默认数据源、启用真实发送、待恢复或已有排队任务、退信扫描、跟进节奏、旧库或空库、非标准表单和复杂业务操作。状态读取本身不创建交接、不入队、不发信。核心激活后保持到程序退出。并发预览占用激活锁，可能令需激活或写入的请求排队，本次未测多客户端同时预览。没有后台预热、新线程池、另一个数据库写者或 SQLite 格式升级。
+- 回退时在新目录取 [RC2 证据快照](https://github.com/WJY0413/overseas-marketing-workbench/tree/69f1fc868adcd5508f383a468d0c488594c70d53) 或 [RC3 应用](https://github.com/WJY0413/overseas-marketing-workbench/tree/7a54b8dcc8b2a0937d29118185a0f25f41dc82d9) 单独验证。保留现装目录，勿并发打开同一业务库。未对 Mac 或已有服务执行任何切换。
+
+## 同机对照方法
+
+同一 Linux 云实例，Debian 13 x86_64，Xeon Platinum 8573C，5 个可见 CPU，配额 4 核和 16 GiB。原生及容器服务分别为 Python 3.12.14 和 3.12.16。旧 RC 为 7b9a3ad9b17361ea5642891f1359d4f0a1e2799d，RC2 为 69f1fc868adcd5508f383a468d0c488594c70d53（应用 cbd50b2a4973de09966a77ff020f5ba5a29e1bf4），第三列 RC3b 为 35eefd4921588d851afee4e2290b3b48622b203c。结果文件里的 rc3 或 3 表示本轮第三列。上一步 RC3 的原始数据在独立目录，各自只用同期对照。
+
+1. [逐次 HTTP](results/plan/catalog.jsonl)与[执行顺序](results/plan/bench.txt)为 72 个新进程。每个平台和顺序各 6 组三版交错，123、321、231、132、312、213。使用同一个按字节还原的合成快照，含 1,000 家公司、1,000 位联系人、100 份各 8 KiB 草稿、一个假发件账户。平台元数据包括种子摘要、Git SHA 或镜像 ID。仅回环访问，服务主动外连被测试钩子阻断。未清操作系统文件缓存，无业务预热。
+2. 冷启动从创建进程至 /health 成功，容器已运行。首读从回环 HTTP 请求至完整响应，不含浏览器。常规组按表中顺序访问，另一组把模板放在第一，再于八页后实际新增版本及返回列表。每页暖读 3 次。运行真实筛选，校验摘要、模板数、原草稿数和零活动记录。最后只读交接状态确认空队列及核心激活，之后再次运行计划。全载在此定义为完整业务核心已启动，未遍历大附件、表格导入等所有可选包。
+3. 组合先在每轮相加再按最近秩算分位数，排除重复访问、观察间隔、采样和校验。每组 n=6，P95 为该组最大值，暖读 n=18。服务进程 RSS 和 PSS 分开列出，VmHWM 为服务进程最高值，不含浏览器、Docker 守护进程及宿主开销。常规组首轮在完整核心激活后静置 12 秒一次，采集服务 CPU、主线程上下文切换和 I/O。短窗零增量受计数器分辨率限制。就绪和浏览后的静置样本见上版 RC3，不重复套用。
+4. [争用测试](results/plan/contention.json)单独运行，使用合成万封及万张名片，同一 Chromium 进程、每次新页面和服务，持续执行固定 1 MiB 数据压缩。每版 n=20，六种顺序循环。时间含启动、健康检查、导航、查到 50 行及刷新按钮可用的自动化往返，另行检查可见布局。未包含冷开浏览器、网络同步或真实邮件。浏览器树 RSS 可能重复计算共享页，PSS 按比例分配，不含驱动和负载进程。所有计时均在常规回归及构建完成后执行。
+
+## 万封前台争用
+
+|每版 20 次，P50 / P95，时间为 ms|旧 RC|RC2|RC3b|
+|---|---:|---:|---:|
+|启动至健康检查|821.1 / 1161.7|921.9 / 1359.1|918.5 / 1258.3|
+|请求至首字节|115.9 / 266.4|24.7 / 50.0|24.0 / 41.3|
+|就绪至可操作检查|599.7 / 872.9|571.7 / 734.5|426.1 / 796.8|
+|启动至可操作检查|1356.1 / 1967.8|1459.6 / 1994.7|1318.6 / 2066.5|
+|服务进程 CPU 时间|850.0 / 1230.0|940.0 / 1310.0|910.0 / 1230.0|
+|压缩进程 CPU 时间|1240.0 / 1860.0|1320.0 / 1840.0|1300.0 / 1990.0|
+|压缩进程 CPU 秒 / 实耗秒|0.958 / 0.995|0.954 / 0.993|0.945 / 0.998|
+|服务 RSS，MiB|28.64 / 28.65|27.05 / 27.06|27.04 / 27.06|
+|服务 PSS，MiB|25.53 / 25.54|23.95 / 23.96|23.94 / 23.96|
+|浏览器树 RSS，MiB|567.98 / 573.77|564.28 / 573.62|565.66 / 572.02|
+|浏览器树 PSS，MiB|298.86 / 304.33|295.90 / 304.64|296.63 / 303.59|
+|超过 1,500 ms|8 / 20|8 / 20|6 / 20|
+
+RC3b 在同轮中有 12 / 20 组快于 RC2。固定压缩工作并未锁定宿主调度或每核速度。
+超线的 6 个 RC3b 样本，其启动至就绪和就绪至检查的 P50 分别为 1207 和 695 ms。
+达线的 14 个 RC3b 样本，其启动至就绪和就绪至检查的 P50 分别为 867 和 400 ms。
+该分组只帮助定位等待。冷开收件页时，RC2 和 RC3b 的应用导入列表相同，没有加载计划、模板或完整业务核心。不能将首屏争用波动直接归因于计划重构，亦不以其他轮次抵消本轮未过的样本。
+
+## 成本去向
+
+每格为 RC3b 相对同轮 RC2 的耗时差中位数（ms）和更快的组数（共 6 组）。用 6 个配对差的中间两值算术平均，负值表示缩短。此表描述配对变化，报告其余分位数仍使用最近秩。
+
+|平台与操作|八页首读|到计划为止，含该组保存|再计队列状态|同时计入启动|
+|---|---:|---:|---:|---:|
+|原生常规|-1090.5，6 组|-376.7，4 组|+54.0，2 组|+32.7，2 组|
+|原生模板优先并保存|-1133.3，6 组|-270.9，6 组|+155.4，2 组|+154.3，1 组|
+|Docker常规|-980.9，6 组|-368.2，4 组|+75.6，2 组|+83.4，2 组|
+|Docker模板优先并保存|-1220.2，6 组|-884.8，6 组|-622.1，4 组|-606.0，4 组|
+
+## 本轮可定位的边界
+
+- 24 组中，八页均更快，计入计划后 20 组更快，再计入交接状态只有 10 组更快，连启动也计入后为 9 组。模板优先且保存时，Linux P95 到交接状态为 1,644.6 → 1,871.4 ms，Docker 为 2,085.6 → 1,773.3 ms。首次保存单步分别从 25.8 增至 1,047.5 ms、从 50.1 增至 785.6 ms。串行执行全部动作的收益依平台、顺序和是否已有 ORM 而异。保留拆分基于浏览和纯计划工作流、内存和安全回归。该决定不替代完整业务工作流的性能验收。
+- 同期三版的争用 P95 都超过 1.9 秒。RC3b 超线组在健康检查前已占用约 1.2 秒的中位等待。另做[一次有标记的启动诊断](results/plan/stages.json)，复用压缩负载与合成万封，省去浏览器，仅定位服务阶段。从创建进程到脚本、开始导入 Uvicorn、配置、Starlette 应用、视图、绑定端口和就绪分别为 32.5、154.5、264.3、313.9、370.5、470.2、481.9 ms。首个收件 HTTP 为 11.1 ms。使用 [Python 审计钩子](startup_stages.py)观察事件时间，模块标记为开始时刻，不能按模块独占耗时解读。这一次没有代表尾部，也未计入 P95。
+- **停止条件**为已把纯查询从完整业务核心分开，并显式测到剩余首次激活开销。冷开收件箱不经过该核心。继续从计划中删依赖无法直接解决这个计时区间。上一轮静态资源内联没有可靠改善。要在此基础上显著降低峰值，需要另证更轻的 HTTP 运行时或共享模型和迁移实现仍满足主机与来源保护、单实例、恢复、审批、令牌和关闭协议。现有结果不足以批准此类替换，更不代表硬件理论极限。没有继续重复抽样挑选有利轮次。
+
+## 逐页和组合 HTTP 实测
+
+### Linux 原生
+
+**常规顺序**
+
+|P50 / P95，ms|旧 RC|RC2|RC3b|
+|---|---:|---:|---:|
+|启动至就绪|339.0 / 381.6|346.4 / 467.3|330.1 / 381.7|
+|首页首读|120.1 / 130.7|14.7 / 29.8|15.6 / 35.0|
+|收件箱首读|39.0 / 43.4|5.0 / 8.4|5.4 / 6.3|
+|通讯录首读|21.1 / 26.7|14.5 / 23.4|14.4 / 20.9|
+|CRM首读|1126.9 / 1536.8|9.5 / 16.2|7.9 / 12.4|
+|发送记录首读|24.2 / 43.6|5.3 / 8.2|5.9 / 8.0|
+|邮件模板首读|22.5 / 33.0|1077.9 / 1307.5|10.4 / 14.0|
+|设置首读|40.4 / 62.4|17.4 / 27.4|5.7 / 7.7|
+|计划器首读|94.3 / 115.1|8.0 / 14.9|12.7 / 16.0|
+|模板暖读，18 次|5.7 / 9.4|5.2 / 8.0|3.6 / 7.1|
+|CRM、发送记录与模板首读之和|1193.3 / 1587.4|1095.8 / 1328.9|26.2 / 29.9|
+|八页首读之和|1535.7 / 1916.7|1167.3 / 1399.0|83.7 / 95.8|
+|首次实际运行计划|104.7 / 202.7|104.3 / 156.7|816.8 / 907.6|
+|再次运行计划|100.0 / 120.5|93.0 / 169.0|100.6 / 134.6|
+|含计划的全部首次动作|1647.3 / 2043.7|1271.7 / 1513.9|906.1 / 996.5|
+|计入启动至计划|1986.3 / 2370.0|1606.7 / 1864.0|1248.0 / 1304.0|
+|首次队列状态读取|7.7 / 10.6|7.2 / 9.4|445.4 / 547.3|
+|全部首次动作加队列状态|1657.9 / 2051.4|1281.0 / 1518.8|1311.3 / 1543.8|
+|含启动至队列状态|1996.9 / 2377.7|1616.1 / 1872.0|1641.4 / 1843.8|
+
+|服务中位 RSS / PSS，MiB|旧 RC|RC2|RC3b|
+|---|---:|---:|---:|
+|就绪|26.27 / 22.16|26.28 / 22.17|26.27 / 22.15|
+|模板首次响应后|70.64 / 66.37|67.77 / 63.49|28.18 / 23.99|
+|八页后|71.15 / 66.87|68.06 / 63.77|28.36 / 24.16|
+|运行计划后|76.04 / 71.78|73.75 / 69.47|61.97 / 57.71|
+|队列状态后|76.04 / 71.78|73.75 / 69.47|68.98 / 64.72|
+|6 轮最高 VmHWM|76.08|73.97|69.13|
+
+|静置 12 秒，CPU 增量 ms / 主线程自愿切换次数|旧 RC|RC2|RC3b|
+|---|---:|---:|---:|
+|队列状态后|10 / 0|0 / 0|0 / 0|
+
+RC3b 与同轮 RC2 配对，八页首读更快 6 / 6，含计划的全部首次动作更快 4 / 6，计入启动后更快 5 / 6，再计入队列状态后更快 2 / 6。
+
+**模板优先并新增一个版本**
+
+|P50 / P95，ms|旧 RC|RC2|RC3b|
+|---|---:|---:|---:|
+|启动至就绪|343.9 / 434.2|310.7 / 474.3|335.9 / 543.9|
+|邮件模板首读|1248.8 / 1801.2|1058.8 / 1321.3|20.5 / 29.6|
+|首页首读|141.7 / 191.2|46.2 / 63.7|13.8 / 18.3|
+|收件箱首读|50.2 / 60.5|4.5 / 6.8|4.1 / 7.8|
+|通讯录首读|20.7 / 40.9|9.1 / 14.0|14.2 / 20.1|
+|CRM首读|60.4 / 93.9|27.8 / 32.0|10.1 / 21.4|
+|发送记录首读|119.3 / 129.1|14.8 / 19.0|6.5 / 9.7|
+|设置首读|40.5 / 61.6|13.4 / 18.2|9.0 / 13.0|
+|计划器首读|17.1 / 24.5|6.8 / 9.7|12.6 / 16.9|
+|模板暖读，18 次|6.8 / 11.0|5.4 / 11.9|4.0 / 7.2|
+|CRM、发送记录与模板首读之和|1417.6 / 1980.9|1104.7 / 1363.0|44.1 / 49.2|
+|八页首读之和|1664.8 / 2274.6|1189.1 / 1469.2|97.9 / 112.0|
+|首次保存至 303|28.4 / 33.3|18.2 / 25.8|697.9 / 1047.5|
+|保存后返回列表|6.2 / 8.3|5.2 / 20.8|6.9 / 10.9|
+|八页首读加保存和返回|1695.2 / 2309.5|1217.2 / 1513.2|811.8 / 1140.7|
+|首次实际运行计划|113.0 / 147.6|112.4 / 125.2|151.6 / 231.8|
+|再次运行计划|92.5 / 225.3|92.9 / 122.8|107.8 / 159.3|
+|含计划的全部首次动作|1798.0 / 2422.5|1332.2 / 1638.4|963.4 / 1372.6|
+|计入启动至计划|2223.1 / 2605.1|1718.7 / 2088.8|1351.2 / 1696.5|
+|首次队列状态读取|7.6 / 9.4|6.3 / 9.2|423.4 / 498.8|
+|全部首次动作加队列状态|1806.0 / 2430.9|1341.0 / 1644.6|1444.7 / 1871.4|
+|含启动至队列状态|2232.5 / 2613.5|1725.9 / 2095.0|1802.6 / 2195.3|
+
+|服务中位 RSS / PSS，MiB|旧 RC|RC2|RC3b|
+|---|---:|---:|---:|
+|就绪|26.27 / 22.16|26.28 / 22.17|26.27 / 22.15|
+|模板首次响应后|68.18 / 63.92|67.27 / 63.01|27.38 / 23.22|
+|八页后|74.34 / 70.06|70.25 / 65.96|28.44 / 24.24|
+|保存后|74.39 / 70.10|72.00 / 67.71|59.73 / 55.47|
+|运行计划后|75.35 / 71.06|73.18 / 68.89|62.27 / 58.00|
+|队列状态后|75.35 / 71.07|73.18 / 68.89|69.30 / 65.00|
+|6 轮最高 VmHWM|75.62|73.41|69.38|
+
+RC3b 与同轮 RC2 配对，八页首读更快 6 / 6，含计划的全部首次动作更快 6 / 6，计入启动后更快 6 / 6，再计入队列状态后更快 1 / 6。
+
+### Linux Docker
+
+**常规顺序**
+
+|P50 / P95，ms|旧 RC|RC2|RC3b|
+|---|---:|---:|---:|
+|启动至就绪|294.9 / 663.4|415.3 / 450.8|389.7 / 469.3|
+|首页首读|127.7 / 140.6|15.4 / 34.5|18.2 / 26.7|
+|收件箱首读|74.8 / 89.4|3.9 / 8.2|4.4 / 7.2|
+|通讯录首读|15.5 / 19.7|7.4 / 11.0|6.8 / 11.2|
+|CRM首读|1114.8 / 1403.2|10.7 / 18.5|12.2 / 18.0|
+|发送记录首读|27.2 / 32.1|4.2 / 15.2|5.6 / 9.4|
+|邮件模板首读|21.7 / 122.5|887.2 / 1412.6|10.4 / 13.1|
+|设置首读|48.5 / 76.5|19.0 / 31.3|7.1 / 112.1|
+|计划器首读|15.4 / 27.8|8.0 / 10.7|13.5 / 15.9|
+|模板暖读，18 次|6.0 / 9.6|5.2 / 9.7|3.9 / 5.5|
+|CRM、发送记录与模板首读之和|1163.7 / 1483.2|908.3 / 1438.5|30.4 / 35.9|
+|八页首读之和|1447.5 / 1814.3|981.6 / 1501.4|84.4 / 203.0|
+|首次实际运行计划|116.4 / 122.8|71.7 / 121.9|829.7 / 1140.2|
+|再次运行计划|104.9 / 112.0|65.8 / 128.1|112.2 / 124.5|
+|含计划的全部首次动作|1570.3 / 1930.8|1043.7 / 1618.5|932.2 / 1236.7|
+|计入启动至计划|1865.2 / 2451.2|1455.9 / 2033.8|1137.4 / 1626.4|
+|首次队列状态读取|6.7 / 11.9|4.6 / 10.4|408.4 / 515.4|
+|全部首次动作加队列状态|1575.6 / 1941.1|1048.3 / 1628.8|1351.6 / 1752.1|
+|含启动至队列状态|1870.5 / 2461.5|1460.4 / 2044.2|1561.7 / 2141.8|
+
+|服务中位 RSS / PSS，MiB|旧 RC|RC2|RC3b|
+|---|---:|---:|---:|
+|就绪|34.54 / 28.28|34.44 / 28.31|34.47 / 28.17|
+|模板首次响应后|79.16 / 72.84|76.06 / 69.77|35.98 / 29.69|
+|八页后|79.68 / 73.36|76.32 / 70.04|36.16 / 29.86|
+|运行计划后|84.79 / 78.47|82.21 / 75.94|69.94 / 63.64|
+|队列状态后|84.79 / 78.47|82.21 / 75.94|77.16 / 70.93|
+|6 轮最高 VmHWM|84.94|82.32|77.39|
+
+|静置 12 秒，CPU 增量 ms / 主线程自愿切换次数|旧 RC|RC2|RC3b|
+|---|---:|---:|---:|
+|队列状态后|10 / 1|0 / 0|0 / 0|
+
+RC3b 与同轮 RC2 配对，八页首读更快 6 / 6，含计划的全部首次动作更快 4 / 6，计入启动后更快 4 / 6，再计入队列状态后更快 2 / 6。
+
+**模板优先并新增一个版本**
+
+|P50 / P95，ms|旧 RC|RC2|RC3b|
+|---|---:|---:|---:|
+|启动至就绪|468.6 / 634.5|266.7 / 454.8|285.7 / 406.5|
+|邮件模板首读|915.9 / 1348.3|1119.0 / 1723.6|21.8 / 55.9|
+|首页首读|134.6 / 172.1|53.1 / 64.8|10.6 / 18.7|
+|收件箱首读|87.4 / 149.9|6.3 / 10.8|3.5 / 8.4|
+|通讯录首读|18.0 / 22.5|8.0 / 14.8|7.8 / 12.1|
+|CRM首读|67.5 / 128.1|31.1 / 39.3|12.0 / 17.1|
+|发送记录首读|29.5 / 36.9|14.4 / 24.1|3.4 / 5.5|
+|设置首读|103.1 / 133.6|14.6 / 21.2|7.2 / 9.7|
+|计划器首读|17.4 / 54.0|7.7 / 30.4|8.8 / 16.8|
+|模板暖读，18 次|7.6 / 13.9|5.9 / 36.0|3.5 / 6.3|
+|CRM、发送记录与模板首读之和|1034.7 / 1450.7|1161.0 / 1781.6|41.3 / 71.6|
+|八页首读之和|1406.1 / 1879.3|1262.5 / 1901.7|79.7 / 127.8|
+|首次保存至 303|24.1 / 30.8|17.7 / 50.1|499.6 / 785.6|
+|保存后返回列表|5.3 / 9.7|5.0 / 15.7|4.0 / 5.0|
+|八页首读加保存和返回|1429.3 / 1899.6|1309.0 / 1940.8|594.5 / 885.0|
+|首次实际运行计划|137.7 / 228.2|122.8 / 168.6|116.8 / 186.7|
+|再次运行计划|121.4 / 152.2|109.6 / 127.0|63.1 / 174.2|
+|含计划的全部首次动作|1608.0 / 2082.1|1451.4 / 2076.2|694.9 / 1067.5|
+|计入启动至计划|2083.2 / 2716.7|1718.2 / 2531.0|991.3 / 1414.7|
+|首次队列状态读取|5.4 / 10.2|9.0 / 10.2|227.4 / 737.0|
+|全部首次动作加队列状态|1613.2 / 2092.3|1461.7 / 2085.6|922.3 / 1773.3|
+|含启动至队列状态|2087.7 / 2726.8|1728.4 / 2540.4|1209.5 / 1989.3|
+
+|服务中位 RSS / PSS，MiB|旧 RC|RC2|RC3b|
+|---|---:|---:|---:|
+|就绪|34.58 / 28.33|34.44 / 28.28|34.48 / 28.27|
+|模板首次响应后|76.73 / 70.39|75.66 / 69.39|35.58 / 29.34|
+|八页后|84.42 / 78.17|78.52 / 72.25|36.23 / 29.99|
+|保存后|84.42 / 78.17|80.28 / 74.01|67.55 / 61.31|
+|运行计划后|84.55 / 78.30|81.55 / 75.28|70.32 / 64.03|
+|队列状态后|84.55 / 78.30|81.55 / 75.29|77.58 / 71.30|
+|6 轮最高 VmHWM|85.74|81.85|77.67|
+
+RC3b 与同轮 RC2 配对，八页首读更快 6 / 6，含计划的全部首次动作更快 6 / 6，计入启动后更快 6 / 6，再计入队列状态后更快 4 / 6。
+
+## 验收矩阵
+
+|项目|本候选的结论和现场证据|
+|---|---|
+|Linux 合成回归|[324 项中 323 通过、1 跳过](results/plan/tests.txt)，230.640 秒。PowerShell 更新安装测试跳过。日志保留原有弃用告警。|
+|模板、计划和业务数据|[新用例](../scripts/test_catalog610.py)验证冷路径与完整路径内容相同、保存版本与继承、并发编辑仅一个成功、提交后异常不重试。计划覆盖普通和 multipart 请求、Dealer 和 Terminal、无效库、通用与个人地址排序、禁联和退订、区域限制。逐表导出比较无改变，后续完整核心能在同一引擎正常启动。|
+|收件箱和按需通讯录|[协议与工具测试](../scripts/test_mail610.py)覆盖合成增量、部分失败后补齐、UIDVALIDITY 换代隔离、未读、按需正文及附件、HTML 转义、跨站拦截、本地分组查重、独立只读客户库映射和分页。未挂接真实客户库。|
+|发信和队列|[本地假 SMTP](../scripts/test_protocol610.py)在接受后丢弃最终 250。重启后用同一 ID 跨入口复查，显示“接受状态未知、待核实”，接受总数仍为 1。仅回环 sink 和 mock，未对外发信。原审批、抑制名单、恢复和队列回归通过。|
+|Codex MCP 与 Hermes|[隔离实装](results/plan/install.txt)首次启动收件箱 200，9 个默认只读工具，无真实收发账户，第二实例拒绝。插件注册夹具和 stdio schema 一致，允许批准后入队的工具无直接批准或发送接口。未修改全局插件，未连接用户当前宿主。|
+|Apple 风格界面|[Chromium 156 与 Linux WebKit 26.5](results/plan/browser.jsonl)各一次独立启动，焦点、未读、键盘、320 至 640 像素回排、通讯录、CRM 展开、保存模板、设置、真实点击运行计划和查询交接状态通过。页面错误 0。保存至列表单次 1,738 / 3,229 ms，与回归和构建工作重叠，仅作为功能样本。保留[WebKit 运行库提示](results/plan/engines.txt)。|
+|Linux Docker|[构建](results/plan/build.txt)与[默认入口](results/plan/docker-smoke.txt)通过。新建空配置在收件箱、通讯录、CRM、历史之后仍未激活核心。首次打开模板须建表和生成持久 ID，会激活完整核心。上表性能适用于已初始化快照。|
+|同步、暖切换和长期成本|计时组均关闭后台同步。RC2 [手动立即刷新与 IDLE 对照](results/cold/idle.json)为同一假账户、50 封积压，启动至本地可查 377 / 514 ms，均为 n=1。[Chromium](results/cold/mail.json) 和 [WebKit](results/cold/webkit.json) 点击至显示 50 封约 677 / 685 ms，各 n=1。RC2 无额外负载的万封冷启 P95 为 1,401 / 1,341 ms，各 n=20，[暖切换](results/cold/newlarge.json) 100 次的第二帧 P95 为 80.1 ms。这些是历史证据。此次未改同步实现和收件页，不把历史样本计为 RC3b 的新实测。|
+|待实机或本人处理|未触碰 Mac。旧 RC 的安装不覆盖本候选。仍需 Mac mini Apple Silicon 原生实装、Mac Docker、Safari、VoiceOver、真实 200% 缩放、当前 Codex 与 Hermes 宿主、PowerShell、长期能耗与硬件唤醒、真实租户和客户端授权、长期 IDLE、独立验收签字。SMTP 配置不能证明有 IMAP 或 IDLE。妙搭可选，未做真实接入。|
+
+## 固定制品和命令
+
+- 保持原仓库和版本 6.1.0，分支 codex/6.1.0-coldpath。工作区 /workspace/cold，固定源码检出 /workspace/next/fixed-plan。main 和旧 RC 的提交保持不动。未发布、未覆盖旧安装、未操作桌面或现有服务。
+- [候选 GitHub ZIP](https://github.com/WJY0413/overseas-marketing-workbench/archive/35eefd4921588d851afee4e2290b3b48622b203c.zip) 本次下载 SHA256 为 e718587e083c5745bfabac8db862f9d09fc644b5d5e7b99c7f2f252c34ffc674。原环境 /workspace/Workbench-6.1.0-plan-35eefd4.zip 的 git archive 封装 SHA256 为 de44656efe357e630fc91471d534d90c1e82bd78a9159899dcf994fe47d3a459。两包去顶层目录后 309 个文件逐字节一致。[源码清单](https://github.com/WJY0413/overseas-marketing-workbench/blob/35eefd4921588d851afee4e2290b3b48622b203c/SHA256SUMS.txt)覆盖其他 308 项，清单自身 SHA256 为 f539aa0540b18a62bb27bed7a51f215831a48342f4a84bfa5951cb6fc29ddcf4。GitHub 未来可能更换封装。
+- [身份记录](results/plan/identity.json)和[核验输出](results/plan/files.txt)覆盖源码、Linux 隔离安装 /workspace/next/plan-fixture 和容器内共同的 86 个程序文件，另核验两个入口、三个插件文件、容器配置和全部 11 层。linux/amd64 镜像 ID 为 sha256:2b8574faa4cb6cc83d115b16afd8ae86dd2af6da3c00b077b43c03630763693b，逻辑大小 212,505,326 字节。原环境 /workspace/Workbench-6.1.0-plan-35eefd4-linux-amd64.tar 共 221,135,872 字节，SHA256 为 a204eeafb0b6ce40af0412a27433501e9687468885fd4d1c1b0a2c7389401d5e。安装目录和 tar 仅在原环境，未上传镜像。虚拟环境、运行时缓存不在 86 项应用范围内。
+- [事件记录](events.jsonl)为步骤摘要，原始测试、浏览器与基准日志另存。没有完整平台原生事件流。在线程内由同一集成人执行及复算。
+
+从本证据提交根目录离线复算。后两条引用保留的原环境制品，不执行归档内程序。
+
+```sh
+sha256sum -c SHA256SUMS.txt
+python3 -I benchmarks/catalog_report.py | cmp - benchmarks/results/catalog/summary.json
+python3 -I benchmarks/catalog_report.py --plan | cmp - benchmarks/results/plan/summary.json
+python3 -I benchmarks/verify_artifacts.py --plan /workspace/next/github-35eefd4.zip
+python3 -I benchmarks/verify_artifacts.py --plan /workspace/Workbench-6.1.0-plan-35eefd4.zip \
+  --fixture /workspace/next/plan-fixture --tar /workspace/Workbench-6.1.0-plan-35eefd4-linux-amd64.tar
+```
+
+重新测量需独立工作目录和[原测试驱动](COLD-REPRODUCE.md)，先在各自的源码目录为 RC2 和 RC3b 构建模板缓存。用证据提交的脚本，v3 指向 35eefd4 的独立 Git 检出。原环境执行时 /workspace/cold 的 HEAD 为 35eefd4。新实验生成的 SQLite 时间戳会变化，比较同一轮中散列一致的快照。计时程序按序执行，不与构建和回归重叠。Python 驱动的 psutil 为 7.2.2，Playwright 为 1.62.0。使用已有 Linux 测试引擎库，避免在不支持的机器上忽略系统依赖。
+
+```sh
+set -eu
+umask 077
+lab=$(mktemp -d)
+mkdir "$lab/home"
+export HOME="$lab/home" DRY_RUN_EMAIL=true WORKBENCH_DATA_DIR="$lab/data"
+py=/workspace/rc/bin/python
+v1=/workspace/rc7
+v2=/workspace/next/rc2
+v3=/workspace/cold
+(cd "$v3" && "$py" -m unittest discover -s scripts -p 'test_*.py' -v)
+LD_LIBRARY_PATH=/workspace/kit PLAYWRIGHT_BROWSERS_PATH=/workspace/browsers \
+  python benchmarks/keyboard_views.py --python "$py" --catalog --deferred-plan
+python benchmarks/catalog_imports.py --deferred-plan --roots "$v1" "$v2" "$v3" --python "$py" >"$lab/imports.json"
+python benchmarks/contended.py "$v1" "$v2" --third "$v3" --python "$py" >"$lab/contention.json"
+python benchmarks/catalog_bench.py --dispatch --roots "$v1" "$v2" "$v3" \
+  --images wb:rc wb:night wb:plan --source "$v2" --driver /workspace/driver \
+  --python "$py" >"$lab/catalog.jsonl"
+python benchmarks/startup_stages.py --python "$py" >"$lab/stages.json"
+```

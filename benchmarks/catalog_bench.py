@@ -30,7 +30,7 @@ PAGES = [
 ORDERS = ("123", "321", "231", "132", "312", "213")
 
 
-def trial(home, root, python, mode, idle):
+def trial(home, root, python, mode, idle, dispatch):
     import psutil
     from measure import LAUNCH, measure, diff, get
 
@@ -99,7 +99,7 @@ def trial(home, root, python, mode, idle):
         ready = round(1000 * (monotonic() - start), 3)
         service = psutil.Process(proc.pid)
         out = dict(ready_ms=ready, ready=sample(), pages={})
-        if idle:
+        if idle and not dispatch:
             out["idle_ready"] = quiet()
         pages = PAGES.copy()
         if mode == "direct":
@@ -110,7 +110,7 @@ def trial(home, root, python, mode, idle):
             out["pages"][path] = dict(ms=t, bytes=n, **sample())
         out["views"] = sample()
         out["core_views"] = request("/health")[1]["core"]
-        if idle:
+        if idle and not dispatch:
             out["idle_views"] = quiet()
         out["warm_ms"] = {
             path: [get(port, path)[0] for _ in range(3)] for path in pages
@@ -133,6 +133,11 @@ def trial(home, root, python, mode, idle):
         )
         assert plan["ok"] and plan["read_only"]
         out["summary"] = plan["summary"]
+        if dispatch:
+            out["core_plan"] = request("/health")[1]["core"]
+            out["planned"] = sample()
+            out["force_ms"], handoff = request("/queue/handoff/status")
+            assert handoff["status"] == "idle" and handoff["queued"] == 0
         assert request("/health")[1]["core"]
         out["full"] = sample()
         if idle:
@@ -162,10 +167,10 @@ def worker():
     seed = zlib.decompress(base64.b64decode(sys.stdin.readline()))
     print(hashlib.sha256(seed).hexdigest(), sys.version.split()[0], flush=True)
     for line in sys.stdin:
-        mode, idle = json.loads(line)
+        mode, idle, dispatch = json.loads(line)
         with TemporaryDirectory() as home:
             Path(home, "workbench.db").write_bytes(seed)
-            print(json.dumps(trial(home, root, python, mode, idle)), flush=True)
+            print(json.dumps(trial(home, root, python, mode, idle, dispatch)), flush=True)
 
 
 def compare(args):
@@ -273,7 +278,7 @@ def compare(args):
                     for k in order:
                         proc = procs[k][0]
                         proc.stdin.write(
-                            json.dumps([mode, mode == "sequence" and index == 0]) + "\n"
+                            json.dumps([mode, mode == "sequence" and index == 0, args.dispatch]) + "\n"
                         )
                         proc.stdin.flush()
                         row = json.loads(proc.stdout.readline())
@@ -305,6 +310,7 @@ if __name__ == "__main__":
         worker()
     else:
         parser = argparse.ArgumentParser(description=__doc__)
+        parser.add_argument("--dispatch", action="store_true")
         parser.add_argument("--roots", nargs=3, required=True)
         parser.add_argument("--images", nargs=3, required=True)
         parser.add_argument("--driver", required=True)

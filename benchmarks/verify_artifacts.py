@@ -105,11 +105,14 @@ if __name__ == "__main__":
     parser.add_argument("zip", type=Path)
     parser.add_argument("--tar", type=Path)
     parser.add_argument("--fixture", type=Path)
-    parser.add_argument("--catalog", action="store_true", help="Use the RC3 identity")
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument("--plan", action="store_true", help="Use the RC3b identity")
+    which.add_argument("--catalog", action="store_true", help="Use the RC3 identity")
     args = parser.parse_args()
-    if args.catalog:
+    if args.catalog or args.plan:
+        section = "plan" if args.plan else "catalog"
         REF = json.loads(
-            (Path(__file__).parent / "results/catalog/identity.json").read_text()
+            (Path(__file__).parent / "results" / section / "identity.json").read_text()
         )
     selected = source(args.zip)
     if args.fixture:

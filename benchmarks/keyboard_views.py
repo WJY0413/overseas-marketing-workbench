@@ -101,6 +101,10 @@ def check(pw, args, url, engine):
         with page.expect_response(url + "/api/planner/run") as response:
             page.get_by_role("button", name="运行计划").click()
         assert response.value.ok and response.value.json()["read_only"]
+        if args.deferred_plan:
+            assert not page.request.get(url + "/health").json()["core"]
+            observations["plan_without_dispatch"] = True
+            assert page.request.get(url + "/queue/handoff/status").ok
         assert page.request.get(url + "/health").json()["core"]
         observations["plan_clicked"] = True
     observations["page_errors"] = len(errors)
@@ -157,6 +161,7 @@ def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--python", required=True)
+    parser.add_argument("--deferred-plan", action="store_true")
     parser.add_argument("--catalog", action="store_true")
     parser.add_argument("--browser", default="/usr/bin/chromium")
     parser.add_argument("--engines", nargs="+", default=["chromium", "webkit"])

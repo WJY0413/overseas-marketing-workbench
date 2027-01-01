@@ -40,6 +40,8 @@ with TestClient(app) as client:
     response=client.post("/api/planner/run",data=dict(customer_library="dealer",limit=50))
     assert response.status_code==200 and response.json()["read_only"]
     snapshot("run")
+    assert client.get("/queue/handoff/status").status_code==200
+    snapshot("dispatch")
 print(json.dumps(result))
 """
 
@@ -67,12 +69,20 @@ def capture(args):
     assert result["rc2"]["/templates"]["core"]
     assert not result["rc3"]["/planner"]["core"]
     assert "app.scheduler" not in result["rc3"]["save"]["app"]
-    assert all(data["run"]["core"] for data in result.values())
+    assert all(data["dispatch"]["core"] for data in result.values())
+    assert result["rc1"]["run"]["core"] and result["rc2"]["run"]["core"]
+    assert result["rc3"]["run"]["core"] != args.deferred_plan
+    if args.deferred_plan:
+        assert not set(result["rc3"]["run"]["app"]) & {
+            "app.main", "app.scheduler", "app.services.queue",
+            "app.services.importer", "app.services.mailer",
+        }
     print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--deferred-plan", action="store_true")
     parser.add_argument("--python", required=True)
     parser.add_argument("--roots", required=True, nargs=3)
     capture(parser.parse_args())

@@ -1,0 +1,8 @@
+No broken requirements found.
+Installed with no running services in /workspace/next/plan-fixture
+Use Workbench.command and open http://127.0.0.1:18615/inbox
+Choose a new absolute path. No files were overwritten.
+Native inbox status 200
+read-only tools 9
+dry-run and clean profile confirmed
+second instance refused

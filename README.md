@@ -1,6 +1,6 @@
 # Workbench 6.1.0 · 本地邮箱与业务工作台候选版
 
-[第三轮模板与业务核心拆分](benchmarks/CATALOG.md) 显示浏览显著改善，运行计划仍有延迟转移，万封争用目标未过。
+[6.1.0 RC3b 验收](benchmarks/PLAN.md) · [模板与业务核心拆分](benchmarks/CATALOG.md)。模板和计划预览可独立使用，首次进入完整业务核心仍有额外等待，万封争用目标未过。
 
 [RC2 争用与完整负载复核](benchmarks/CHECKPOINT.md) · [第二轮 CRM 与万封收件箱验收](benchmarks/COLD.md) · [复测方法](benchmarks/COLD-REPRODUCE.md)
 

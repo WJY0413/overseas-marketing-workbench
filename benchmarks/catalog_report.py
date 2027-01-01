@@ -1,8 +1,10 @@
 """Recompute RC3 acceptance from raw records only. Python 3.12 standard library."""
 
+import argparse
 import json
 from math import ceil, isfinite
 from pathlib import Path
+from statistics import median
 
 ROOT = Path(__file__).with_name("results") / "catalog"
 VERSIONS = (
@@ -88,7 +90,7 @@ def steps(row):
     three = sum(first[p] for p in PAGES[3:6])
     eight = sum(first.values())
     editor = row.get("save_ms", 0) + row.get("back_to_list_ms", 0)
-    return dict(
+    result = dict(
         ready=row["ready_ms"],
         three=three,
         eight=eight,
@@ -99,14 +101,25 @@ def steps(row):
         all_actions=eight + editor + row["plan_ms"],
         with_startup=row["ready_ms"] + eight + editor + row["plan_ms"],
     )
+    if "force_ms" in row:
+        result.update(
+            dispatch=row["force_ms"],
+            through_dispatch=result["all_actions"] + row["force_ms"],
+            start_through_dispatch=result["with_startup"] + row["force_ms"],
+        )
+    return result
 
 
 def routes(group, mode):
+    dispatch = "force_ms" in group[0]
     pages = list(PAGES)
     if mode == "direct":
         pages.insert(0, pages.pop(5))
     result = {}
     for r in group:
+        assert ("force_ms" in r) == dispatch
+        if dispatch:
+            assert r["core_plan"] == (r["rc"] != "3")
         assert list(r["pages"]) == pages
         assert all(page["bytes"] > 0 for page in r["pages"].values())
         assert r["core_views"] == (r["rc"] != "3")
@@ -146,6 +159,7 @@ def routes(group, mode):
         for stage in (
             ["ready", "/templates", "views"]
             + (["editor"] if mode == "direct" else [])
+            + (["planned"] if dispatch else [])
             + ["full"]
         ):
             snapshots = [r[stage] if stage in r else r["pages"][stage] for r in rows]
@@ -158,7 +172,7 @@ def routes(group, mode):
         stats = dict(first_ms=first, warm_ms=warm, actions_ms=values, stages=stages)
         if mode == "sequence":
             stats["idle"] = {}
-            for stage in ("ready", "views", "full"):
+            for stage in (("full",) if dispatch else ("ready", "views", "full")):
                 observation = rows[0]["idle_" + stage]
                 assert observation["seconds"] >= 12
                 stats["idle"][stage] = {
@@ -173,36 +187,56 @@ def routes(group, mode):
                 }
         result["rc" + version] = stats
     compare = {}
-    for k in ["three", "eight", "all_actions", "with_startup"]:
+    differences = {}
+    comparisons = ["three", "eight", "all_actions", "with_startup"]
+    if dispatch:
+        comparisons.extend(["through_dispatch", "start_through_dispatch"])
+    for k in comparisons:
         by_id = {(r["trial"], r["rc"]): steps(r)[k] for r in group}
-        compare[k] = sum(by_id[i, "3"] < by_id[i, "2"] for i in range(6))
+        paired = [by_id[i, "3"] - by_id[i, "2"] for i in range(6)]
+        compare[k] = sum(v < 0 for v in paired)
+        differences[k] = round(median(paired), 3)
+    if dispatch:
+        result["rc3_minus_rc2_paired_median_ms"] = differences
     result["rc3_faster_than_rc2"] = compare
     return result
 
 
-def suite():
+def suite(plan=False):
+    test_count = 324 if plan else 323
+    manifest_count = 308 if plan else 288
+    versions, images = VERSIONS, IMAGES
+    if plan:
+        versions = (*VERSIONS[:2], "35eefd4921588d851afee4e2290b3b48622b203c")
+        images = (*IMAGES[:2], "2b8574faa4cb6cc83d115b16afd8ae86dd2af6da3c00b077b43c03630763693b")
+        activation = read("imports.json")["rc3"]
+        assert not activation["run"]["core"] and activation["dispatch"]["core"]
+        assert not {"app.main", "app.scheduler", "app.services.mailer",
+                    "app.services.importer", "app.services.queue"} & set(activation["run"]["app"])
+        assert "fastapi" not in activation["run"]["libraries"]
     logs = (ROOT / "tests.txt").read_text()
     assert (
-        "Ran 323 tests" in logs
+        f"Ran {test_count} tests" in logs
         and "OK (skipped=1)" in logs
         and "PowerShell required" in logs
     )
-    assert len([s for s in logs.splitlines() if s.startswith("test_")]) == 323
+    assert len([s for s in logs.splitlines() if s.startswith("test_")]) == test_count
     checks = lines("browser.jsonl")
     assert [s["engine"] for s in checks] == ["chromium", "webkit"]
     assert all(
         not s["page_errors"]
+        and s.get("plan_without_dispatch", False) == plan
         and s["plan_clicked"]
         and s["write_and_views_without_dispatch"]
         for s in checks
     )
     ident = read("identity.json")
     assert (
-        ident["image_id"] == "sha256:" + IMAGES[2]
-        and ident["application"] == VERSIONS[2]
+        ident["image_id"] == "sha256:" + images[2]
+        and ident["application"] == versions[2]
     )
     assert (
-        ident["verified_digests"] == 288 and ident["equal_source_install_image"] == 86
+        ident["verified_digests"] == manifest_count and ident["equal_source_install_image"] == 86
     )
     records = lines("catalog.jsonl")
     assert len(records) == 74
@@ -213,7 +247,7 @@ def suite():
         assert meta["platform"] == platform
         ids = [meta["versions"][v]["id"] for v in "123"]
         assert ids == list(
-            VERSIONS if platform == "linux" else ("sha256:" + h for h in IMAGES)
+            versions if platform == "linux" else ("sha256:" + h for h in images)
         )
         out[platform] = {}
         for mode, start in (("sequence", offset + 1), ("direct", offset + 19)):
@@ -222,6 +256,7 @@ def suite():
                 (i, v) for i, order in enumerate(ORDER) for v in order
             ]
             assert all(r["platform"] == platform and r["mode"] == mode for r in group)
+            assert all(("force_ms" in r) == plan for r in group)
             out[platform][mode] = routes(group, mode)
     return out
 
@@ -229,4 +264,9 @@ def suite():
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run with assertions")
-    print(json.dumps(suite(), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--plan", action="store_true", help="Check RC3b through dispatch")
+    args = parser.parse_args()
+    if args.plan:
+        ROOT = ROOT.with_name("plan")
+    print(json.dumps(suite(args.plan), indent=2))

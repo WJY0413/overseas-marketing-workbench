@@ -1,0 +1,74 @@
+{
+  "marks": [
+    {
+      "stage": "script",
+      "elapsed_ms": 32.546,
+      "process_cpu_ms": 32.076
+    },
+    {
+      "stage": "app.server",
+      "elapsed_ms": 37.708,
+      "process_cpu_ms": 37.235
+    },
+    {
+      "stage": "uvicorn",
+      "elapsed_ms": 154.523,
+      "process_cpu_ms": 154.052
+    },
+    {
+      "stage": "app.config",
+      "elapsed_ms": 264.264,
+      "process_cpu_ms": 263.778
+    },
+    {
+      "stage": "desktop",
+      "elapsed_ms": 268.203,
+      "process_cpu_ms": 267.716
+    },
+    {
+      "stage": "anyio",
+      "elapsed_ms": 307.279,
+      "process_cpu_ms": 306.792
+    },
+    {
+      "stage": "starlette.applications",
+      "elapsed_ms": 313.929,
+      "process_cpu_ms": 313.442
+    },
+    {
+      "stage": "app.agent_api",
+      "elapsed_ms": 369.469,
+      "process_cpu_ms": 368.177
+    },
+    {
+      "stage": "app.features",
+      "elapsed_ms": 370.235,
+      "process_cpu_ms": 368.943
+    },
+    {
+      "stage": "app.views",
+      "elapsed_ms": 370.479,
+      "process_cpu_ms": 369.186
+    },
+    {
+      "stage": "jinja2",
+      "elapsed_ms": 370.654,
+      "process_cpu_ms": 369.36
+    },
+    {
+      "stage": "bind",
+      "elapsed_ms": 470.208,
+      "process_cpu_ms": 468.494
+    },
+    {
+      "stage": "app.services.inbox",
+      "elapsed_ms": 484.633,
+      "process_cpu_ms": 472.867
+    }
+  ],
+  "ready_ms": 481.864,
+  "ready_cpu_ms": 460,
+  "worker_cpu_ms": 480,
+  "inbox_http_ms": 11.105,
+  "bytes": 22321
+}
