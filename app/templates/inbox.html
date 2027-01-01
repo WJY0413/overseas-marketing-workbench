@@ -8,7 +8,7 @@
 <p>发件邮箱不会自动授予收件权限。配置后，点击「刷新」读取最近 50 封邮件的标题。</p></section>
 {% else %}
 <section class="panel">
-{% if watch %}<p role="status">{{ watch }} · 重新查看列表可显示新邮件。</p>{% endif %}
+{% if watch %}<p role="status">{{ watch }} · 此页可见时自动更新列表。</p>{% endif %}
 <form class="mail-tools">
 <label>收件账户<select name="account">{% for a in accounts %}<option {% if a==account %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
 <label>本地搜索<input type="search" name="q" value="{{ q }}" placeholder="发件人或主题"></label>
@@ -19,7 +19,8 @@
 <button name="action" value="sync">刷新 · {{ account }}</button><button class="secondary" name="action" value="older">加载更早邮件</button></form>
 </section>
 <div class="reader{% if selected %} open{% endif %}">
-<section class="panel mail-list" aria-label="邮件列表"><h2>邮件列表</h2>
+<section class="panel mail-list" aria-label="邮件列表"{% if revision %}
+ data-revision="{{ revision }}" data-account="{{ account }}" data-list-url="{{ base }}&before={{ before }}"{% endif %}><h2>邮件列表</h2>
 {% for row in rows %}
 <a class="mail-row" id="m{{ row.id }}" href="{{ base }}&before={{ before }}&item={{ row.id }}" {% if selected and row.id==selected.id %}aria-current="true"{% endif %}>
 <span>{{ row.sender }}</span><strong>{% if row.unread %}<i role="img" aria-label="未读"></i>{% endif %}{{ row.subject or '无主题' }}</strong>

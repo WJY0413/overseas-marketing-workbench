@@ -1,14 +1,65 @@
 """One explicitly selected IMAP IDLE connection, owned by the mail process."""
 
+import asyncio
+import secrets
 import select
 import socket
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 from time import monotonic
 
 from imapclient.exceptions import LoginError
 from app.services import inbox
 
 _status = "未启用后台收件"
+
+
+# One configured IDLE account per process. Keep only an opaque revision, never
+# headers, credentials or a history. Registration and revision checks are atomic.
+_lock = Lock()
+_revision = secrets.token_hex(12)
+_waiters = set()
+
+
+def revision():
+    with _lock:
+        return _revision
+
+
+def _publish():
+    global _revision
+    with _lock:
+        _revision = secrets.token_hex(12)
+        listeners = tuple(_waiters)
+    for loop, event in listeners:
+        try:
+            loop.call_soon_threadsafe(event.set)
+        except RuntimeError:
+            # A disconnected UI must never take down the IMAP connection.
+            pass
+
+
+async def notification(seen):
+    # An asynchronous body lets Starlette cancel the wait on HTTP disconnect.
+    # Bound the wait for graceful shutdown, without querying SQLite on timeout.
+    listener = asyncio.get_running_loop(), asyncio.Event()
+    with _lock:
+        pending = seen == _revision
+        # Reserve browser connections for interactive requests, even with many tabs.
+        busy = pending and len(_waiters) >= 4
+        if pending and not busy:
+            _waiters.add(listener)
+    if busy:
+        yield "busy"
+        return
+    if pending:
+        try:
+            await asyncio.wait_for(listener[1].wait(), timeout=8)
+        except TimeoutError:
+            pass
+        finally:
+            with _lock:
+                _waiters.discard(listener)
+    yield revision()
 
 
 def state():
@@ -43,10 +94,16 @@ class Watcher:
                     if not client.has_capability("IDLE"):
                         _status = "服务器不支持 IDLE，请手动刷新"
                         return
+                    draining = False
                     while not self.done.is_set():
                         with inbox.sync_gate:
                             result = inbox.sync_selected(key, client, info)
-                        if result["more_possible"]:
+                        # The header transaction has committed. An exact 50-row
+                        # batch also causes an empty follow-up check, not a new page.
+                        if result["received"] or not draining:
+                            _publish()
+                        draining = result["more_possible"]
+                        if draining:
                             # Drain forward gaps in bounded transactions. Older pages remain manual.
                             continue
                         client.idle()

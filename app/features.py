@@ -17,7 +17,11 @@ def install(app, templates):
         return templates.TemplateResponse(
             request,
             template + ".html",
-            dict(app_version=APP_VERSION, **values),
+            dict(
+                app_version=APP_VERSION,
+                live_enabled=bool(get_settings().workbench_idle_account),
+                **values,
+            ),
             headers={"Cache-Control": "no-store", "Referrer-Policy": "same-origin"},
         )
 
@@ -34,6 +38,13 @@ def install(app, templates):
 
         accounts = inbox.accounts()
         account = account or next(iter(accounts), "")
+        live = account in accounts and account == get_settings().workbench_idle_account
+        revision = watch = ""
+        if live:
+            from app.services import idle
+
+            # Sample before the read so a commit racing rendering cannot be lost.
+            revision, watch = idle.revision(), idle.state()
         rows, thread, content, selected = [], [], None, None
         try:
             if account:
@@ -44,11 +55,6 @@ def install(app, templates):
                 content = inbox.read(account, item)
         except inbox.MailError as exc:
             note = str(exc)
-        watch = ""
-        if account and account == get_settings().workbench_idle_account:
-            from app.services.idle import state
-
-            watch = state()
         base = "/inbox?" + urlencode(dict(account=account, q=q, unread=int(unread)))
         return page(
             "inbox",
@@ -56,6 +62,7 @@ def install(app, templates):
             rows=rows,
             accounts=accounts,
             watch=watch,
+            revision=revision,
             account=account,
             base=base,
             selected=selected,
@@ -65,6 +72,26 @@ def install(app, templates):
             q=q,
             before=before,
             unread=unread,
+        )
+
+    async def inbox_changes(request):
+        account = request.query_params.get("account")
+        settings = get_settings()
+        if (
+            not account
+            or account != settings.workbench_idle_account
+            or account not in settings.workbench_inboxes
+            or request.headers.get("x-workbench-view") != "inbox"
+            or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"
+        ):
+            raise HTTPException(404)
+        from starlette.responses import StreamingResponse
+        from app.services.idle import notification
+
+        return StreamingResponse(
+            notification(request.query_params.get("seen")),
+            media_type="text/plain",
+            headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
         )
 
     def inbox_action(account: str, action: str, item: int = 0):
@@ -203,6 +230,7 @@ def install(app, templates):
 
     route("/inbox", "GET", inbox_page)
     route("/inbox", "POST", inbox_action)
+    app.add_route("/inbox/changes", inbox_changes, methods=["GET"])
     route("/inbox/file", "GET", inbox_file)
     route("/address-book", "GET", address_page)
     route("/address-book", "POST", save_card)

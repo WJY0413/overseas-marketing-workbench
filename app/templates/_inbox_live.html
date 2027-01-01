@@ -1,0 +1,102 @@
+<script>
+(() => {
+  if (!window.AbortController || !window.fetch) return;
+  let active, retry;
+  const account = 'select[name="account"]';
+  const listSelector = '.mail-list[data-revision]';
+
+  function patch(list, next) {
+    const current = list.querySelector('[aria-current="true"]')?.id;
+    const focus = list.contains(document.activeElement) ? document.activeElement : null;
+    const top = list.scrollTop, y = scrollY;
+    const rows = new Map(Array.from(list.querySelectorAll('.mail-row'), row => [row.id, row]));
+    const anchor = top && Array.from(rows.values()).find(row =>
+      row.getBoundingClientRect().bottom > list.getBoundingClientRect().top);
+    const offset = anchor && anchor.getBoundingClientRect().top;
+
+    // Retain existing row nodes. Never replace the reader, search or detail forms.
+    let cursor = list.firstElementChild;
+    for (const incoming of Array.from(next.children)) {
+      if (incoming.id === current) incoming.setAttribute("aria-current", "true");
+      const old = rows.get(incoming.id);
+      let node = incoming;
+      if (old) {
+        node = old;
+        if (!old.isEqualNode(incoming)) old.replaceChildren(...incoming.childNodes);
+      } else if (cursor?.isEqualNode(incoming)) {
+        node = cursor;
+      }
+      if (node !== cursor) list.insertBefore(node, cursor);
+      cursor = node.nextElementSibling;
+    }
+    while (cursor) {
+      const removed = cursor;
+      cursor = cursor.nextElementSibling;
+      if (removed !== focus) {
+        removed.remove();
+      } else if (!removed.hasAttribute("data-retained")) {
+        // A full page of arrivals can displace the focused row. Retain just
+        // its keyboard target, outside the filtered rows, until focus leaves.
+        removed.dataset.retained = "";
+        removed.removeAttribute("id");
+        removed.removeAttribute("class");
+        removed.removeAttribute("aria-current");
+        removed.textContent = "原位置已移出列表 · 返回原链接";
+        removed.addEventListener("blur", () => removed.remove(), {once:true});
+      }
+    }
+    if (focus && document.activeElement !== focus) {
+      focus.focus({preventScroll:true});
+    }
+    if (anchor?.isConnected) list.scrollTop += anchor.getBoundingClientRect().top - offset;
+    else list.scrollTop = top;
+    if (scrollY !== y) scrollTo(scrollX, y);
+    list.dataset.revision = next.dataset.revision;
+  }
+
+  function stop() {
+    active?.abort();
+    active = null;
+    clearTimeout(retry);
+  }
+  function start(delay = 1000) {
+    stop();
+    const list = document.querySelector(listSelector);
+    if (!list || document.hidden || document.querySelector(account)?.value !== list.dataset.account) return;
+    const task = active = new AbortController();
+    const live = () => task === active && list.isConnected && !document.hidden &&
+      document.querySelector(account)?.value === list.dataset.account;
+    const options = {signal:task.signal, cache:"no-store", mode:"same-origin", redirect:"error"};
+    (async () => {
+      while (live()) {
+        const params = new URLSearchParams({account:list.dataset.account, seen:list.dataset.revision});
+        const event = await fetch("/inbox/changes?" + params,
+          {...options, headers:{"X-Workbench-View":"inbox"}});
+        if (event.status === 404) return;
+        if (!event.ok) throw Error();
+        const revision = await event.text();
+        if (!live()) return;
+        if (!/^[0-9a-f]{24}$/.test(revision)) throw Error();
+        if (revision === list.dataset.revision) continue;
+        // Only the submitted filter and cursor. No item, body or attachment request.
+        const response = await fetch(list.dataset.listUrl, options);
+        if (!response.ok) throw Error();
+        const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+        const next = doc.querySelector(listSelector);
+        if (!live()) return;
+        if (!next || next.dataset.account !== list.dataset.account ||
+            next.dataset.listUrl !== list.dataset.listUrl) throw Error();
+        patch(list, next);
+        delay = 1000;
+      }
+    })().catch(() => {
+      if (live()) retry = setTimeout(() => start(Math.min(30000, delay * 2)), delay);
+    });
+  }
+  for (const name of ["mailview", "visibilitychange"]) document.addEventListener(name, () => start());
+  document.addEventListener("change", event => { if (event.target.matches(account)) start(); });
+  window.addEventListener("pagehide", stop);
+  window.addEventListener("pageshow", event => { if (event.persisted) start(); });
+  start();
+})();
+</script>
