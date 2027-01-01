@@ -70,6 +70,39 @@ def check(pw, args, url, engine):
     page.locator(".crm-company[open] .crm-contact-summary").first.press("Enter")
     assert page.locator(".crm-contact[open] .crm-route-value").first.is_visible()
     observations["crm_nested_details"] = True
+    if args.catalog:
+        from time import monotonic
+
+        assert page.goto(url + "/templates").ok
+        assert page.locator("h1").inner_text() == "邮件模板"
+        form = page.locator('form[action="/templates"]')
+        form.locator('[name="name"]').fill("Browser Fixture " + engine)
+        form.locator('[name="subject"]').fill("Hello {{ company }}")
+        form.locator(".rich-editor").fill("Local synthetic text")
+        started = monotonic()
+        with page.expect_navigation() as request:
+            form.get_by_role("button", name="保存模板").click()
+        assert request.value.ok
+        assert "new immutable ID" in page.locator(".notice").first.inner_text()
+        assert (
+            page.locator("summary").filter(has_text="Browser Fixture " + engine).count()
+            == 1
+        )
+        observations["save_to_list_ms"] = round((monotonic() - started) * 1000, 3)
+        assert page.goto(url + "/settings").ok
+        assert page.locator('input[name="smtp_password"]').first.input_value() == ""
+        assert page.goto(url + "/planner").ok
+        assert (
+            page.locator("summary").filter(has_text="Browser Fixture " + engine).count()
+            == 1
+        )
+        assert not page.request.get(url + "/health").json()["core"]
+        observations["write_and_views_without_dispatch"] = True
+        with page.expect_response(url + "/api/planner/run") as response:
+            page.get_by_role("button", name="运行计划").click()
+        assert response.value.ok and response.value.json()["read_only"]
+        assert page.request.get(url + "/health").json()["core"]
+        observations["plan_clicked"] = True
     observations["page_errors"] = len(errors)
     assert not errors
     browser.close()
@@ -124,6 +157,12 @@ def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--python", required=True)
+    parser.add_argument("--catalog", action="store_true")
     parser.add_argument("--browser", default="/usr/bin/chromium")
     parser.add_argument("--engines", nargs="+", default=["chromium", "webkit"])
-    run(parser.parse_args())
+    args = parser.parse_args()
+    if args.catalog:
+        for engine in args.engines:
+            run(argparse.Namespace(**{**vars(args), "engines": [engine]}))
+    else:
+        run(args)

@@ -1,4 +1,4 @@
-"""Offline RC2 verification. Never unpack to disk, import Workbench or open a profile."""
+"""Offline RC2/RC3 verification. Never unpack to disk, import Workbench or open a profile."""
 
 import argparse
 import hashlib
@@ -105,7 +105,12 @@ if __name__ == "__main__":
     parser.add_argument("zip", type=Path)
     parser.add_argument("--tar", type=Path)
     parser.add_argument("--fixture", type=Path)
+    parser.add_argument("--catalog", action="store_true", help="Use the RC3 identity")
     args = parser.parse_args()
+    if args.catalog:
+        REF = json.loads(
+            (Path(__file__).parent / "results/catalog/identity.json").read_text()
+        )
     selected = source(args.zip)
     if args.fixture:
         installed(args.fixture, selected)

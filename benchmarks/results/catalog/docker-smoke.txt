@@ -1,0 +1,9 @@
+read-only compiled views OK
+/inbox 200 7382
+/address-book 200 8261
+/crm?library=dealer 200 8262
+/send-records 200 5378
+/health 200 b'{"status":"ok","core":false,"version":"6.1.0"}'
+/templates 200 28076
+/health 200 b'{"status":"ok","core":true,"version":"6.1.0"}'
+smoke passed

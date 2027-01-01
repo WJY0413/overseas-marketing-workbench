@@ -1,0 +1,14 @@
+
+======================================================================
+ERROR: test_template_page_examples_pass_the_save_validator (test_template_versions.TemplateVersionTests.test_template_page_examples_pass_the_save_validator)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/cold/scripts/test_template_versions.py", line 266, in test_template_page_examples_pass_the_save_validator
+    self.main.validate_template_source(subject="Examples", body_html=examples)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'app.main' has no attribute 'validate_template_source'
+
+----------------------------------------------------------------------
+Ran 318 tests in 170.374s
+
+FAILED (errors=1, skipped=1)

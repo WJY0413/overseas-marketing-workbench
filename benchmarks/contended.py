@@ -101,6 +101,12 @@ def trial(app, env, browser, worker):
 
 def compare(args):
     roots = [str(Path(x).resolve()) for x in [args.before, args.after]]
+    names = ["before", "after"]
+    orders = [(0, 1), (1, 0)]
+    if args.third:
+        roots.append(str(Path(args.third).resolve()))
+        names = ["rc1", "rc2", "rc3"]
+        orders = [(0, 1, 2), (2, 1, 0), (1, 2, 0), (0, 2, 1), (2, 0, 1), (1, 0, 2)]
     pairs = []
     with TemporaryDirectory() as home, sync_playwright() as pw:
         env = dict(
@@ -128,15 +134,13 @@ def compare(args):
             worker = psutil.Process(load.pid)
             for i in range(args.pairs):
                 row = {}
-                for j in (i % 2, 1 - i % 2):
+                for j in orders[i % len(orders)]:
                     env["PYTHONPATH"] = roots[j]
-                    row[["before", "after"][j]] = trial(
-                        args.python, env, browser, worker
-                    )
+                    row[names[j]] = trial(args.python, env, browser, worker)
                 pairs.append(row)
                 print(
                     i + 1,
-                    *(round(row[x]["checked"]) for x in ["before", "after"]),
+                    *(round(row[x]["checked"]) for x in names),
                     file=sys.stderr,
                     flush=True,
                 )
@@ -150,7 +154,7 @@ def compare(args):
             load.terminate()
             load.wait(10)
             browser.close()
-    for version in ["before", "after"]:
+    for version in names:
         result[version] = {
             key: p([r[version][key] for r in pairs])
             for key in ("ready", "checked", "worker_cpu_ms", "service_cpu_ms")
@@ -163,6 +167,9 @@ if __name__ == "__main__":
     ap.add_argument("before")
     ap.add_argument("after")
     ap.add_argument("--python", required=True)
+    ap.add_argument(
+        "--third", help="Optional third checkout for alternating RC1/2/3 trials"
+    )
     ap.add_argument("--browser", default="/usr/bin/chromium")
     ap.add_argument("--pairs", type=int, default=20)
     compare(ap.parse_args())
