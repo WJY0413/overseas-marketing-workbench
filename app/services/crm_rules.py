@@ -48,6 +48,21 @@ def email_match_key(value: str | None) -> str:
     return normalized
 
 
+def primary_contact_rank(contact: Contact) -> tuple[int, int, int, int]:
+    email = (contact.email or "").strip().casefold()
+    generic = email.startswith(("info@", "sales@", "contact@", "hello@", "enquiries@", "office@"))
+    try:
+        priority_rank = int(contact.priority_contact_rank)
+    except (TypeError, ValueError):
+        priority_rank = 999999
+    return (
+        0 if contact.is_primary else 1,
+        priority_rank,
+        1 if generic else 0,
+        contact.id or 0,
+    )
+
+
 def _primary_email_route(
     routes: Sequence[ContactRoute], email: str
 ) -> ContactRoute | None:

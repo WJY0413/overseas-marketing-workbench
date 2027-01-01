@@ -20,8 +20,7 @@ from sqlmodel import Session, select
 from app.models import Company, Contact, EmailDraft, EmailTemplate, SendRecord, Suppression, TemplateRotationPolicy
 from app.services.no_go_companies import is_no_go_company
 from app.services.email_quality import validate_contact_email
-from app.services.importer import email_match_key
-from app.services.queue import primary_contact_rank
+from app.services.crm_rules import email_match_key, primary_contact_rank
 from app.services.rotation import (
     SCOPE_GENERAL, SCOPE_MANUAL_ONLY, SCOPE_SPORTS_LINE_MARKING, VALID_SCOPES,
     SPECIALIST_DEFAULT_KEYWORDS, _normal, ensure_rotation_policies, ensure_rotation_policy,
@@ -175,6 +174,7 @@ def build_batch_plan(
     *,
     customer_library: str,
     limit: int | None = None,
+    preview_backfill: bool = False,
 ) -> dict:
     """Build a read-only plan; it never creates drafts, queue rows, or sends."""
     customer_library = (customer_library or "").strip().lower()
@@ -191,6 +191,16 @@ def build_batch_plan(
             EmailTemplate.template_type == "first_touch",
         )
     ).all()
+    if preview_backfill:
+        # Project the same startup rules without modifying a persisted policy,
+        # even when the profile still needs its first policy backfill.
+        from types import SimpleNamespace
+        from app.services.rotation import policy_values
+
+        policies = {
+            t.id: SimpleNamespace(**policy_values(t, policies.get(t.id)))
+            for t in templates
+        }
     enabled_templates = [
         template for template in templates
         if (policy := policies.get(template.id)) and _matches_policy_placeholder(policy)
@@ -312,3 +322,19 @@ def update_rotation_policy(
     policy.updated_at = utc_now()
     session.add(policy)
     return policy
+
+
+def preview(session: Session, customer_library: str, limit: int, *, before_startup: bool = False):
+    """One request contract for the deferred and initialized applications."""
+    from starlette.responses import JSONResponse
+
+    try:
+        result = build_batch_plan(
+            session,
+            customer_library=customer_library,
+            limit=max(1, min(limit, 5000)),
+            preview_backfill=before_startup,
+        )
+    except ValueError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=422)
+    return JSONResponse(result)

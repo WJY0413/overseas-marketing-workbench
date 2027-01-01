@@ -1835,12 +1835,9 @@ def run_integrated_planner(
     session: Session = Depends(get_session),
 ):
     """Read-only planning endpoint; it cannot create a draft, queue item, or send."""
-    bounded_limit = max(1, min(limit, 5000))
-    try:
-        plan = build_batch_plan(session, customer_library=customer_library, limit=bounded_limit)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return JSONResponse(plan)
+    from app.services.batch_planner import preview
+
+    return preview(session, customer_library, limit)
 
 
 @app.post("/templates")

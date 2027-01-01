@@ -16,6 +16,7 @@ from app.services.sender_windows import (
     _sender_day_bounds, format_sender_windows, parse_sender_windows_text,
     sender_timezone, sender_windows, validate_sender_timezone,
 )
+from app.services.crm_rules import primary_contact_rank
 from app.services.email_quality import validate_contact_email
 from app.services.feishu_native_reply import is_native_reply_draft, native_reply_metadata, send_queued_native_reply
 from app.services.app_settings import is_queue_paused, set_app_setting
@@ -114,21 +115,6 @@ def _active_suppression_for_email(session: Session, email: str | None) -> Suppre
             if item and suppression_matches_email(item, email):
                 return item
     return None
-
-
-def primary_contact_rank(contact: Contact) -> tuple[int, int, int, int]:
-    email = (contact.email or "").strip().casefold()
-    generic = email.startswith(("info@", "sales@", "contact@", "hello@", "enquiries@", "office@"))
-    try:
-        priority_rank = int(contact.priority_contact_rank)
-    except (TypeError, ValueError):
-        priority_rank = 999999
-    return (
-        0 if contact.is_primary else 1,
-        priority_rank,
-        1 if generic else 0,
-        contact.id or 0,
-    )
 
 
 def resolve_primary_contact(session: Session, company_id: str) -> Contact | None:

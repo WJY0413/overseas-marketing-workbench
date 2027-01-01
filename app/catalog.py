@@ -308,3 +308,73 @@ def local_save(route, form, requires_recovery):
             session, editor_name=fields["name"], edit_id=fields.get("template_id")
         )
         return save_form(session, **fields)
+
+
+def preview_plan(form, requires_recovery):
+    """Run the existing read-only planner under one non-writing SQLite snapshot."""
+    import os
+    from pathlib import Path
+
+    config = get_settings()
+    if (
+        config.database_url
+        or config.bd_database_path
+        or not config.dry_run_email
+        or config.bounce_scan_enabled
+        or config.bundled_nogo_seed_library_path.is_file()
+        or os.getenv("WORKBENCH_EAGER") == "1"
+    ):
+        return None
+    if (
+        not set(form) <= {"customer_library", "limit"}
+        or len(form.multi_items()) != len(form)
+        or any(not isinstance(v, str) for v in form.values())
+    ):
+        return None
+    limit = form.get("limit") or "5000"
+    if not (limit.isascii() and limit.isdecimal() and len(limit) <= 9):
+        return None
+    path = database()
+    if not path.is_file() or path != config.data_dir.resolve() / "workbench.db":
+        return None
+
+    from sqlmodel import Session
+    from sqlalchemy.exc import OperationalError
+    from app.db import engine
+    from app.services.batch_planner import preview
+
+    if (
+        engine.url.get_backend_name() != "sqlite"
+        or Path(engine.url.database).resolve() != path
+    ):
+        return None
+    try:
+        with Session(engine, autoflush=False) as session:
+            connection = session.connection()
+            connection.exec_driver_sql("BEGIN")
+            db = connection.connection.driver_connection
+            if requires_recovery(db) or not initialized(db):
+                return None
+            # Protect the shared pool from both writes and a leaked read-only flag.
+            old = db.execute("PRAGMA query_only").fetchone()[0]
+            db.execute("PRAGMA query_only=ON")
+            try:
+                return preview(
+                    session,
+                    form.get("customer_library", ""),
+                    int(limit),
+                    before_startup=True,
+                )
+            finally:
+                if not old:
+                    try:
+                        db.execute("PRAGMA query_only=OFF")
+                    except sqlite3.Error:
+                        connection.invalidate()
+                        raise
+    except (sqlite3.OperationalError, OperationalError) as exc:
+        # Only a pre-migration SQLite schema is eligible for the normal fallback.
+        error = getattr(exc, "orig", exc)
+        if str(error).startswith(("no such column:", "no such table:")):
+            return None
+        raise

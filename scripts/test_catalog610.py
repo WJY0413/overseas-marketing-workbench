@@ -39,6 +39,9 @@ class Catalog(TestCase):
             run("seed")
             return run(test)
 
+    def test_actual_plan_matches_dispatch_without_sending_or_writing(self):
+        self.probe("plan")
+
     def test_cold_views_equal_full_without_side_effects(self):
         self.probe("read")
 
@@ -62,6 +65,9 @@ def seed():
     from app.db import create_db_and_tables, engine
     from app.models import (
         AppSetting,
+        Company,
+        Contact,
+        Suppression,
         EmailTemplate,
         SenderAccount,
         SendRecord,
@@ -75,6 +81,15 @@ def seed():
     with Session(engine) as s:
         s.add_all(
             [
+                Company(id="ok", name="Stadium", country="UK", company_type="dealer"),
+                Company(id="stop", name="Blocked", is_blacklisted=True),
+                Company(
+                    id="optout", name="Sports", country="UK", company_type="dealer"
+                ),
+                Contact(id=10, company_id="ok", email="info@local.example.org"),
+                Contact(id=11, company_id="ok", email="person@local.example.org"),
+                Contact(id=12, company_id="optout", email="unsub@local.example.org"),
+                Suppression(email="unsub@local.example.org"),
                 SenderAccount(
                     id=1,
                     name="A & B",
@@ -161,6 +176,44 @@ def check(mode):
             return datetime.fromisoformat(stamp).isoformat()
 
         assert not active()
+        if mode == "plan":
+            endpoint = "/api/planner/run"
+
+            def preview():
+                outputs = []
+                for kwargs in (
+                    {"data": {"customer_library": "dealer", "limit": "1"}},
+                    {"files": {"customer_library": (None, "dealer")}},
+                    {"data": {"customer_library": "terminal"}},
+                    {"data": {"customer_library": "wrong"}},
+                ):
+                    response = client.post(endpoint, **kwargs)
+                    data = response.json()
+                    data.pop("generated_at", None)
+                    outputs.append([response.status_code, data])
+                return outputs
+
+            before = list(db.iterdump())
+            cold = preview()
+            assert [s[0] for s in cold] == [200, 200, 200, 422]
+            assert cold[0][1]["planned"][0]["contact_id"] == 11, cold
+            assert {r["reason"] for r in cold[0][1]["excluded"]} == {
+                "no_go_company",
+                "primary_recipient_suppressed",
+            }
+            assert not active()
+            assert list(db.iterdump()) == before
+            assert not set(sys.modules) & {
+                "fastapi",
+                "app.main",
+                "app.scheduler",
+                "app.services.queue",
+                "app.services.mailer",
+                "app.services.importer",
+            }
+            assert client.get("/queue/handoff/status").status_code == 200 and active()
+            assert preview() == cold
+            return
         if mode == "read":
             paths = ["/templates?message=%3Cunsafe%3E", "/settings", "/planner"] + [
                 f"/templates/{k}/preview" for k in (1, 3, 4, 999)

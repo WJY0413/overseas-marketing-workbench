@@ -91,12 +91,28 @@ class Core:
                 self.failed = False
             return self.app
 
+    async def handle_form(self, path, form):
+        async with self.lock:
+            if self.app is not None or self.failed:
+                return None
+            if path == "/api/planner/run":
+                from app.catalog import preview_plan
+
+                return await run_in_threadpool(preview_plan, form, _requires_recovery)
+            if path == "/crm/companies":
+                from app.services.company_entry import local_insert
+
+                return await run_in_threadpool(local_insert, form, _requires_recovery)
+            from app.catalog import local_save
+
+            return await run_in_threadpool(local_save, path, form, _requires_recovery)
+
     async def __call__(self, scope, receive, send):
         if (
             scope["type"] == "http"
             and scope["method"] == "POST"
             and (
-                scope["path"] in ("/crm/companies", "/templates")
+                scope["path"] in ("/crm/companies", "/templates", "/api/planner/run")
                 or re.fullmatch(r"/templates/[0-9]{1,18}/settings", scope["path"])
             )
             and self.app is None
@@ -106,32 +122,23 @@ class Core:
 
             request = Request(scope, receive)
             length = request.headers.get("content-length", "")
+            is_plan = scope["path"] == "/api/planner/run"
+            content_type = request.headers.get("content-type", "").split(";")[0]
             if (
-                request.headers.get("content-type", "").split(";")[0]
-                == "application/x-www-form-urlencoded"
+                (
+                    content_type == "application/x-www-form-urlencoded"
+                    or (is_plan and content_type == "multipart/form-data")
+                )
                 and length.isascii()
                 and length.isdecimal()
                 and len(length) <= 5
                 and int(length) <= 65536
             ):
                 body = await request.body()
-                form = await request.form()
-                async with self.lock:
-                    if self.app is None and not self.failed:
-                        if scope["path"] == "/crm/companies":
-                            from app.services.company_entry import local_insert
-
-                            response = await run_in_threadpool(
-                                local_insert, form, _requires_recovery
-                            )
-                        else:
-                            from app.catalog import local_save
-
-                            response = await run_in_threadpool(
-                                local_save, scope["path"], form, _requires_recovery
-                            )
-                        if response is not None:
-                            return await response(scope, receive, send)
+                async with request.form() as form:
+                    response = await self.handle_form(scope["path"], form)
+                    if response is not None:
+                        return await response(scope, receive, send)
                 # No transaction was applied. Let the canonical form validator run.
                 original = receive
 
