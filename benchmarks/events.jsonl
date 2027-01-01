@@ -23,3 +23,13 @@
 {"step": 23, "source": "Chrome", "event": "Real installed Chrome in temporary headless profile passed mail flow, IMAP recovery, 10k mail and card stress. CLI symlink attempt stalled, retried wrapper with binary path."}
 {"step": 24, "source": "unittest", "event": "macOS nonbrowser run skipped 14. Browser retry exposed 3 non-native shortcut failures. Switched test inputs only to Darwin keys. Final 314 cases, 313 passed, 1 missing PowerShell, 19.210 s."}
 {"step": 25, "source": "installer", "event": "Finder launcher started in no-browser mode and stopped after health and empty inbox checks. No production settings or services changed."}
+{"step":26,"source":"git","event":"Isolated new worktrees from verified 7b9a3ad. No production or installed Mac profile selected."}
+{"step":27,"source":"trace","event":"Instrumented CRM load dominated by app.main import and dispatch startup. First read projection exposed first company submission as a separate cold cost."}
+{"step":28,"source":"implementation","event":"Shared CRM rules, bounded history projection, cache fixed UI at build time, split MIME parsing, serialize local manual entry behind physical lock and recovery checks."}
+{"step":29,"source":"git","ref":"cbd50b2a4973de09966a77ff020f5ba5a29e1bf4","event":"Candidate cloud branch created. Remote tree matched staged tree. Separate installation checkout validated 239 source digests."}
+{"step":30,"source":"Linux","event":"Native isolated install with read-only MCP, duplicate refusal and Docker read-only default command passed. 318 tests, 317 passed, only PowerShell skipped."}
+{"step":31,"source":"browser","event":"Separate keyboard checks started during first large run due to nested completion marker. Keep that run labelled concurrent. Require completion of outer meter before solo repeat."}
+{"step":32,"source":"Linux","event":"Five starts per build and ten warm repeats per page on native and isolated Docker, plus twenty alternating browser pairs. No account or external endpoint enabled."}
+{"step":33,"source":"protocol","event":"Manual and IDLE synthetic 50-message groups, Chromium disconnect recovery, Linux WebKit and Chromium keyboard checks passed. No Safari or VoiceOver session."}
+{"step":34,"source":"Chromium","event":"Alternating 20 pairs gave 1341.371 ms P95. Repeated standalone run gave 1401.478 ms P95. Concurrent observation missed 1500 ms at 1534.086 ms."}
+{"step":35,"source":"black box","event":"Old RC and isolated Linux install returned equal results on 10 synthetic requests. 23 stable columns matched after reopening with old RC. Separate v6.0.5 two-restart check passed."}

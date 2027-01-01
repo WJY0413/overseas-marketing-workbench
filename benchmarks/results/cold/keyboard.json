@@ -1,0 +1,28 @@
+[
+  {
+    "engine": "chromium",
+    "version": "156.0.8078.79",
+    "unread_count": 50,
+    "reflow": [
+      640,
+      375,
+      320
+    ],
+    "nav_focus": "通讯录",
+    "crm_nested_details": true,
+    "page_errors": 0
+  },
+  {
+    "engine": "webkit",
+    "version": "26.5",
+    "unread_count": 50,
+    "reflow": [
+      640,
+      375,
+      320
+    ],
+    "nav_focus": "通讯录",
+    "crm_nested_details": true,
+    "page_errors": 0
+  }
+]

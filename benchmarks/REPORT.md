@@ -1,5 +1,7 @@
 # Workbench 6.1.0 候选验收
 
+本页保留第一轮 6.1.0 实测。[第二轮候选实测](COLD.md) 使用本轮重跑的同机对照，另见 [独立复算入口](verify_cold.py)。
+
 [Apple Silicon 实装结果](MAC.md) · [Linux 与 Docker 完整结果](TABLES.md) · [冻结指标](PLAN.md) · [架构与删减依据](ARCHITECTURE.md) · [重跑指引](REPRODUCE.md) · [原始样本](results/) · [检查点](events.jsonl)
 
 ## 范围

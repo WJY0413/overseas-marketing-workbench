@@ -1,0 +1,17 @@
+Linux x86_64 • 6.1.0 at cbd50b2 • independent installation folder
+Choose a new absolute path. No files were overwritten.
+Native inbox status 200
+read-only tools 9
+dry-run and clean profile confirmed
+second instance refused
+
+Docker default CMD • network none • read-only image • disposable /profile and /tmp
+read-only compiled views OK
+/inbox 200 7382
+/address-book 200 8261
+/crm?library=dealer 200 8262
+/send-records 200 5378
+/health 200 b'{"status":"ok","core":false,"version":"6.1.0"}'
+/templates 200 28076
+/health 200 b'{"status":"ok","core":true,"version":"6.1.0"}'
+smoke passed

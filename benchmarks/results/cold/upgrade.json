@@ -1,0 +1,13 @@
+{
+  "restarts": 2,
+  "unchanged_rows": {
+    "companies": 1000,
+    "contacts": 1000,
+    "email_drafts": 100,
+    "draft_prep_items": 1,
+    "sender_accounts": 1,
+    "activity_records": 0,
+    "suppressions": 0,
+    "email_templates": 2
+  }
+}

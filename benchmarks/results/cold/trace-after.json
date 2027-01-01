@@ -1,0 +1,269 @@
+{
+  "chromium": "156.0.8078.79",
+  "runs": [
+    {
+      "ready": 214.53,
+      "inbox": {
+        "ttfb": 40,
+        "responseEnd": 48.5,
+        "load": 313.79999999981374,
+        "checked_frame": 631.1999999992549
+      },
+      "crm": {
+        "ttfb": 32.09999999962747,
+        "responseEnd": 39.200000000186265,
+        "load": 262.20000000018626,
+        "checked_frame": 444.70000000018626
+      },
+      "repeat": {
+        "ttfb": 10.799999999813735,
+        "responseEnd": 15.5,
+        "load": 107.5,
+        "checked_frame": 326.80000000074506
+      },
+      "next": {
+        "ttfb": 18.700000000186265,
+        "responseEnd": 26.09999999962747,
+        "load": 107.8999999994412,
+        "checked_frame": 192
+      },
+      "first_write_ms": 46.842,
+      "core_after_write": false,
+      "first_templates_ms": 1029.466,
+      "spans": {
+        "process": {
+          "import:uvicorn": 32.53,
+          "import:app.server": 74.47,
+          "import:app.agent_api": 0.546,
+          "import:jinja2": 15.002,
+          "import:starlette.templating": 0.367,
+          "import:app.entry": 38.247,
+          "sqlite_execute": 1.84
+        },
+        "/inbox": {
+          "wait_worker": 28.946,
+          "import:app.services.inbox": 0.557,
+          "sqlite_execute": 9.473,
+          "search": 17.737,
+          "template": 9.172,
+          "ASGI": 37.311
+        },
+        "/crm": {
+          "wait_worker": 3.072,
+          "import:app.crm_view": 8.212,
+          "sqlite_execute": 13.711,
+          "read_projection": 14.973,
+          "template": 7.32,
+          "ASGI": 34.084
+        },
+        "repeat": {
+          "wait_worker": 5.267,
+          "sqlite_execute": 6.606,
+          "read_projection": 7.831,
+          "template": 0.68,
+          "ASGI": 10.817
+        },
+        "/send-records": {
+          "wait_worker": 7.711,
+          "sqlite_execute": 9.93,
+          "read_projection": 12.489,
+          "template": 1.578,
+          "ASGI": 18.889
+        },
+        "/crm/companies": {
+          "wait_worker": 0.124,
+          "sqlite_execute": 2.035,
+          "ASGI": 14.811
+        },
+        "/templates": {
+          "wait_worker": 2.8,
+          "import:fastapi": 295.764,
+          "import:sqlalchemy": 195.784,
+          "import:sqlmodel": 11.278,
+          "import:app.models": 107.819,
+          "import:app.main": 887.092,
+          "sqlite_execute": 13.014,
+          "dispatch_startup": 117.021,
+          "template": 3.125,
+          "ASGI": 1019.867
+        }
+      }
+    },
+    {
+      "ready": 175.11,
+      "inbox": {
+        "ttfb": 40.200000000186265,
+        "responseEnd": 54.59999999962747,
+        "load": 295,
+        "checked_frame": 500.79999999981374
+      },
+      "crm": {
+        "ttfb": 27.09999999962747,
+        "responseEnd": 29.699999999254942,
+        "load": 192.5,
+        "checked_frame": 376.3999999994412
+      },
+      "repeat": {
+        "ttfb": 10.799999999813735,
+        "responseEnd": 13,
+        "load": 71,
+        "checked_frame": 229.19999999925494
+      },
+      "next": {
+        "ttfb": 3.2999999998137355,
+        "responseEnd": 5.699999999254942,
+        "load": 70.8999999994412,
+        "checked_frame": 193.69999999925494
+      },
+      "first_write_ms": 13.926,
+      "core_after_write": false,
+      "first_templates_ms": 791.116,
+      "spans": {
+        "process": {
+          "import:uvicorn": 40.008,
+          "import:app.server": 82.741,
+          "import:app.agent_api": 0.453,
+          "import:jinja2": 13.693,
+          "import:starlette.templating": 0.165,
+          "import:app.entry": 35.007,
+          "sqlite_execute": 0.873
+        },
+        "/inbox": {
+          "wait_worker": 33.307,
+          "import:app.services.inbox": 3.514,
+          "sqlite_execute": 10.984,
+          "search": 20.448,
+          "template": 4.984,
+          "ASGI": 39.809
+        },
+        "/crm": {
+          "wait_worker": 2.947,
+          "import:app.crm_view": 9.644,
+          "sqlite_execute": 9.226,
+          "read_projection": 10.861,
+          "template": 4.463,
+          "ASGI": 26.57
+        },
+        "repeat": {
+          "wait_worker": 4.666,
+          "sqlite_execute": 6.27,
+          "read_projection": 8.176,
+          "template": 0.641,
+          "ASGI": 10.085
+        },
+        "/send-records": {
+          "wait_worker": 3.784,
+          "sqlite_execute": 0.646,
+          "read_projection": 1.357,
+          "template": 0.562,
+          "ASGI": 3.019
+        },
+        "/crm/companies": {
+          "wait_worker": 0.149,
+          "sqlite_execute": 0.789,
+          "ASGI": 9.881
+        },
+        "/templates": {
+          "wait_worker": 1.212,
+          "import:fastapi": 331.453,
+          "import:sqlalchemy": 185.529,
+          "import:sqlmodel": 8.11,
+          "import:app.models": 66.377,
+          "import:app.main": 729.769,
+          "sqlite_execute": 8.292,
+          "dispatch_startup": 38.815,
+          "template": 1.536,
+          "ASGI": 783.049
+        }
+      }
+    },
+    {
+      "ready": 628.58,
+      "inbox": {
+        "ttfb": 8.5,
+        "responseEnd": 38.299999999813735,
+        "load": 252.19999999925494,
+        "checked_frame": 400.69999999925494
+      },
+      "crm": {
+        "ttfb": 10.700000000186265,
+        "responseEnd": 13.300000000745058,
+        "load": 245.1000000005588,
+        "checked_frame": 489.5
+      },
+      "repeat": {
+        "ttfb": 8.5,
+        "responseEnd": 12.200000000186265,
+        "load": 96.5,
+        "checked_frame": 272.20000000018626
+      },
+      "next": {
+        "ttfb": 11.5,
+        "responseEnd": 15.900000000372529,
+        "load": 65.6000000005588,
+        "checked_frame": 222.5
+      },
+      "first_write_ms": 20.338,
+      "core_after_write": false,
+      "first_templates_ms": 583.426,
+      "spans": {
+        "process": {
+          "import:uvicorn": 130.32,
+          "import:app.server": 299.67,
+          "import:app.agent_api": 1.342,
+          "import:jinja2": 63.523,
+          "import:starlette.templating": 0.153,
+          "import:app.entry": 149.822,
+          "sqlite_execute": 1.181
+        },
+        "/inbox": {
+          "wait_worker": 95.704,
+          "import:app.services.inbox": 0.419,
+          "sqlite_execute": 1.573,
+          "search": 2.385,
+          "template": 1.302,
+          "ASGI": 8.166
+        },
+        "/crm": {
+          "wait_worker": 14.536,
+          "import:app.crm_view": 3.263,
+          "sqlite_execute": 2.769,
+          "read_projection": 3.366,
+          "template": 2.07,
+          "ASGI": 10.371
+        },
+        "repeat": {
+          "wait_worker": 1.76,
+          "sqlite_execute": 5.403,
+          "read_projection": 6.167,
+          "template": 0.595,
+          "ASGI": 8.191
+        },
+        "/send-records": {
+          "wait_worker": 7.832,
+          "sqlite_execute": 2.788,
+          "read_projection": 4.451,
+          "template": 0.594,
+          "ASGI": 10.932
+        },
+        "/crm/companies": {
+          "wait_worker": 0.176,
+          "sqlite_execute": 0.753,
+          "ASGI": 11.527
+        },
+        "/templates": {
+          "wait_worker": 1.033,
+          "import:fastapi": 152.075,
+          "import:sqlalchemy": 111.305,
+          "import:sqlmodel": 8.225,
+          "import:app.models": 78.087,
+          "import:app.main": 522.197,
+          "sqlite_execute": 5.445,
+          "dispatch_startup": 42.179,
+          "template": 1.317,
+          "ASGI": 578.23
+        }
+      }
+    }
+  ]
+}

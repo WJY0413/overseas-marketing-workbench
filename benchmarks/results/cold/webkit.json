@@ -1,0 +1,133 @@
+{
+  "browser": [
+    "webkit",
+    "26.5"
+  ],
+  "click_sync50_ms": 685.1875470001687,
+  "sync_delta": {
+    "rss": 4087808,
+    "pss": 4011008,
+    "threads": 0,
+    "cpu_ms": 130.0,
+    "voluntary": 5,
+    "forced": 2,
+    "read_count": 81,
+    "write_count": 32,
+    "read_bytes": 0,
+    "write_bytes": 73728,
+    "read_chars": 516529,
+    "write_chars": 66116,
+    "peak_rss": 4087808
+  },
+  "layout": [
+    320,
+    375,
+    768,
+    1280
+  ],
+  "mail_view": {
+    "rss": 32522240,
+    "pss": 29593600,
+    "threads": 3,
+    "cpu_ms": 710.0,
+    "voluntary": 38,
+    "forced": 26,
+    "read_count": 886,
+    "write_count": 96,
+    "read_bytes": 0,
+    "write_bytes": 253952,
+    "read_chars": 6966801,
+    "write_chars": 192744,
+    "peak_rss": 32522240
+  },
+  "mcp_init_ms": 51.68219400002272,
+  "mcp_search_ms": [
+    37.123,
+    6.341,
+    7.414,
+    6.667,
+    7.102,
+    5.459,
+    8.049,
+    7.673,
+    7.229,
+    4.762
+  ],
+  "mcp_sync_no_change_ms": [
+    56.359,
+    57.158,
+    55.113,
+    58.676,
+    54.876,
+    56.836,
+    51.098,
+    51.565,
+    57.195,
+    50.881
+  ],
+  "mcp": {
+    "rss": 12500992,
+    "pss": 9292800,
+    "threads": 1,
+    "cpu_ms": 80.0,
+    "voluntary": 44,
+    "forced": 1,
+    "read_count": 174,
+    "write_count": 21,
+    "read_bytes": 0,
+    "write_bytes": 0,
+    "read_chars": 1347770,
+    "write_chars": 73127,
+    "peak_rss": 12500992
+  },
+  "plugin_register_ms": 5.19246500061854,
+  "plugin_search_ms": [
+    3.54,
+    6.779,
+    6.304,
+    4.04,
+    2.226,
+    3.18,
+    2.829,
+    4.806,
+    6.585,
+    2.354
+  ],
+  "plugin_host_delta": {
+    "rss": 286720,
+    "pss": 270336,
+    "threads": 0,
+    "cpu_ms": 30.0,
+    "voluntary": 10,
+    "forced": 0,
+    "read_count": 19,
+    "write_count": 2,
+    "read_bytes": 0,
+    "write_bytes": 12288,
+    "read_chars": 11036,
+    "write_chars": 7746,
+    "peak_rss": 286720
+  },
+  "fetch_counts": {
+    "body": 1,
+    "structure": 2,
+    "headers": 1,
+    "file": 1,
+    "flags": 10
+  },
+  "after": {
+    "rss": 32595968,
+    "pss": 29685760,
+    "threads": 3,
+    "cpu_ms": 820.0,
+    "voluntary": 129,
+    "forced": 28,
+    "read_count": 1396,
+    "write_count": 96,
+    "read_bytes": 0,
+    "write_bytes": 253952,
+    "read_chars": 8124081,
+    "write_chars": 192744,
+    "peak_rss": 32595968
+  }
+}

@@ -1,0 +1,498 @@
+{
+  "old-linux": {
+    "ready": [
+      339.442,
+      493.242
+    ],
+    "first_sum": [
+      1572.8,
+      2744.9
+    ],
+    "requests": {
+      "/": [
+        [
+          129.958,
+          299.219
+        ],
+        [
+          5.766,
+          16.615
+        ]
+      ],
+      "/inbox": [
+        [
+          45.881,
+          56.923
+        ],
+        [
+          2.582,
+          5.992
+        ]
+      ],
+      "/address-book": [
+        [
+          23.877,
+          37.099
+        ],
+        [
+          7.864,
+          16.559
+        ]
+      ],
+      "/crm?library=dealer": [
+        [
+          1344.086,
+          2165.651
+        ],
+        [
+          20.821,
+          165.722
+        ]
+      ],
+      "/send-records": [
+        [
+          24.859,
+          39.227
+        ],
+        [
+          6.341,
+          30.024
+        ]
+      ],
+      "/templates": [
+        [
+          26.646,
+          61.398
+        ],
+        [
+          6.366,
+          11.003
+        ]
+      ],
+      "/settings": [
+        [
+          51.645,
+          68.188
+        ],
+        [
+          8.949,
+          13.785
+        ]
+      ],
+      "/planner": [
+        [
+          16.005,
+          17.694
+        ],
+        [
+          4.947,
+          8.403
+        ]
+      ]
+    },
+    "idle_mib": [
+      26.26,
+      23.79
+    ],
+    "active_mib": [
+      71.46,
+      68.89
+    ],
+    "peak_mib": 71.46,
+    "idle_cpu_ms": 0.0,
+    "threads": 1,
+    "browser_mib": 470.76
+  },
+  "new-linux": {
+    "ready": [
+      311.787,
+      509.632
+    ],
+    "first_sum": [
+      1030.4,
+      1328.8
+    ],
+    "requests": {
+      "/": [
+        [
+          18.734,
+          52.487
+        ],
+        [
+          6.746,
+          9.619
+        ]
+      ],
+      "/inbox": [
+        [
+          6.891,
+          7.178
+        ],
+        [
+          2.291,
+          5.081
+        ]
+      ],
+      "/address-book": [
+        [
+          7.894,
+          13.609
+        ],
+        [
+          6.406,
+          10.902
+        ]
+      ],
+      "/crm?library=dealer": [
+        [
+          11.503,
+          13.652
+        ],
+        [
+          7.158,
+          33.263
+        ]
+      ],
+      "/send-records": [
+        [
+          5.293,
+          13.599
+        ],
+        [
+          3.541,
+          6.215
+        ]
+      ],
+      "/templates": [
+        [
+          957.971,
+          1210.478
+        ],
+        [
+          4.229,
+          8.65
+        ]
+      ],
+      "/settings": [
+        [
+          19.099,
+          22.469
+        ],
+        [
+          7.329,
+          12.717
+        ]
+      ],
+      "/planner": [
+        [
+          7.502,
+          9.531
+        ],
+        [
+          4.491,
+          8.46
+        ]
+      ]
+    },
+    "idle_mib": [
+      26.28,
+      23.77
+    ],
+    "active_mib": [
+      68.06,
+      65.46
+    ],
+    "peak_mib": 68.44,
+    "idle_cpu_ms": 0.0,
+    "threads": 1,
+    "browser_mib": 469.69
+  },
+  "old-docker": {
+    "ready": [
+      494.305,
+      536.737
+    ],
+    "first_sum": [
+      1531.2,
+      1904.2
+    ],
+    "requests": {
+      "/": [
+        [
+          121.665,
+          136.703
+        ],
+        [
+          6.019,
+          9.538
+        ]
+      ],
+      "/inbox": [
+        [
+          79.787,
+          91.67
+        ],
+        [
+          2.39,
+          5.377
+        ]
+      ],
+      "/address-book": [
+        [
+          19.186,
+          21.564
+        ],
+        [
+          6.249,
+          8.249
+        ]
+      ],
+      "/crm?library=dealer": [
+        [
+          1173.443,
+          1524.268
+        ],
+        [
+          16.147,
+          77.789
+        ]
+      ],
+      "/send-records": [
+        [
+          25.241,
+          31.603
+        ],
+        [
+          5.437,
+          9.945
+        ]
+      ],
+      "/templates": [
+        [
+          26.029,
+          28.537
+        ],
+        [
+          4.983,
+          8.438
+        ]
+      ],
+      "/settings": [
+        [
+          47.027,
+          62.55
+        ],
+        [
+          7.793,
+          11.32
+        ]
+      ],
+      "/planner": [
+        [
+          18.48,
+          60.745
+        ],
+        [
+          4.393,
+          8.312
+        ]
+      ]
+    },
+    "idle_mib": [
+      34.72,
+      28.72
+    ],
+    "active_mib": [
+      79.98,
+      73.93
+    ],
+    "peak_mib": 80.35,
+    "idle_cpu_ms": 0.0,
+    "threads": 1,
+    "browser_mib": null
+  },
+  "new-docker": {
+    "ready": [
+      382.4,
+      408.921
+    ],
+    "first_sum": [
+      1372.3,
+      1649.6
+    ],
+    "requests": {
+      "/": [
+        [
+          28.478,
+          50.7
+        ],
+        [
+          6.411,
+          10.288
+        ]
+      ],
+      "/inbox": [
+        [
+          3.865,
+          6.331
+        ],
+        [
+          2.195,
+          5.251
+        ]
+      ],
+      "/address-book": [
+        [
+          7.983,
+          11.573
+        ],
+        [
+          8.349,
+          12.98
+        ]
+      ],
+      "/crm?library=dealer": [
+        [
+          14.994,
+          15.486
+        ],
+        [
+          10.497,
+          15.219
+        ]
+      ],
+      "/send-records": [
+        [
+          4.819,
+          5.586
+        ],
+        [
+          4.22,
+          7.913
+        ]
+      ],
+      "/templates": [
+        [
+          1289.732,
+          1525.249
+        ],
+        [
+          6.692,
+          11.143
+        ]
+      ],
+      "/settings": [
+        [
+          23.425,
+          35.467
+        ],
+        [
+          8.128,
+          14.027
+        ]
+      ],
+      "/planner": [
+        [
+          10.05,
+          13.852
+        ],
+        [
+          5.973,
+          12.281
+        ]
+      ]
+    },
+    "idle_mib": [
+      34.34,
+      28.52
+    ],
+    "active_mib": [
+      76.25,
+      70.41
+    ],
+    "peak_mib": 76.45,
+    "idle_cpu_ms": 0.0,
+    "threads": 1,
+    "browser_mib": null
+  },
+  "oldlarge": {
+    "cold": [
+      1496.578,
+      2143.073
+    ],
+    "switch": [
+      58.1,
+      92.6
+    ],
+    "idle_cpu_ms": 0.0
+  },
+  "newlarge": {
+    "cold": [
+      1134.311,
+      1401.478
+    ],
+    "switch": [
+      49.8,
+      80.1
+    ],
+    "idle_cpu_ms": 0.0
+  },
+  "paired-before": {
+    "ready": [
+      751.203,
+      899.756
+    ],
+    "checked": [
+      1178.878,
+      1462.859
+    ]
+  },
+  "trace-before": {
+    "wait_worker": 6.96,
+    "sqlite_execute": 17.88,
+    "template": 46.04,
+    "import:app.main": 1043.88,
+    "dispatch_startup": 95.3,
+    "ASGI": 1218.68,
+    "first_write_ms": 23.94,
+    "first_templates_ms": 21.01,
+    "checked_frame": 1675.9,
+    "response_to_checked_frame": 336.1,
+    "repeat_checked_frame": 311.5
+  },
+  "paired-after": {
+    "ready": [
+      605.398,
+      871.528
+    ],
+    "checked": [
+      928.819,
+      1341.371
+    ]
+  },
+  "trace-after": {
+    "wait_worker": 3.07,
+    "sqlite_execute": 9.23,
+    "template": 4.46,
+    "import:app.main": 0,
+    "dispatch_startup": 0,
+    "ASGI": 26.57,
+    "first_write_ms": 20.34,
+    "first_templates_ms": 791.12,
+    "checked_frame": 444.7,
+    "response_to_checked_frame": 405.5,
+    "repeat_checked_frame": 272.2
+  },
+  "targets": {
+    "concurrent_observation": false,
+    "mail_50": true,
+    "webkit_50": true,
+    "list_standalone": true,
+    "list_alternating": true,
+    "switch": true,
+    "linux_idle": true,
+    "linux_crm": true,
+    "docker_idle": true,
+    "docker_crm": true
+  }
+}

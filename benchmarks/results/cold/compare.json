@@ -1,0 +1,17 @@
+{
+  "equal_http_responses": 10,
+  "equal_stable_company_columns": 23,
+  "core_loaded": [
+    true,
+    false
+  ],
+  "legacy_reopen": true,
+  "integrity": "ok",
+  "no_go_preserved": true,
+  "contacts_drafts_events_activity": [
+    0,
+    0,
+    0,
+    0
+  ]
+}
