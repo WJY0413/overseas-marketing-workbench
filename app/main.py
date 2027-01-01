@@ -72,7 +72,6 @@ from app.services.queue import (
     validate_sender_timezone,
 )
 from app.services.reports import attempt_metadata, export_sending_report, failed_activity_filter
-from app.services.bounce_scanner import bounce_log_path, scan_bounces
 from app.services.batch_planner import build_batch_plan, ensure_rotation_policies, ensure_rotation_policy, update_rotation_policy
 from app.services.template_targeting import normalize_tag_text, template_target_issues
 from app.services.queue_state import reconcile_queue_state
@@ -137,8 +136,7 @@ templates.env.globals["attachment_paths_text"] = attachment_paths_text
 
 def _clear_startup_workspace(session: Session) -> None:
     # 桌面重开或升级后保留准备区，投递中断仍须按原流程核验。
-    if not getattr(app.state, "desktop", False):
-        discard_prep(session)
+    # Preserve the preparation roster on server/container restarts too.
     # The previous process exited after persisting intent. Before starting
     # our scheduler, retain that evidence and require manual verification.
     interrupted = session.exec(
@@ -218,7 +216,7 @@ def startup() -> None:
 
 @app.on_event("shutdown")
 def shutdown() -> None:
-    stop_scheduler(wait=getattr(app.state, "desktop", False))
+    stop_scheduler(wait=True)
     release_system_awake()
 
 
@@ -1286,6 +1284,7 @@ def send_records_page(request: Request, message: str = "", session: Session = De
 
 @app.post("/bounces/scan")
 def scan_bounces_now(session: Session = Depends(get_session)):
+    from app.services.bounce_scanner import bounce_log_path, scan_bounces
     result = scan_bounces(session)
     return _redirect_to(
         "/send-records",
@@ -1302,6 +1301,7 @@ def scan_bounces_now(session: Session = Depends(get_session)):
 
 @app.get("/bounces/log")
 def download_bounce_log():
+    from app.services.bounce_scanner import bounce_log_path
     path = bounce_log_path()
     if not path.exists():
         path.write_text("", encoding="utf-8")
@@ -1316,6 +1316,7 @@ def update_send_mode(dry_run_email: str = Form("true")):
         return _redirect_to("/settings", "发送模式由启动环境变量固定，本次未切换。请修改启动配置后重启对应实例。")
     with QUEUE_PROCESSING_LOCK:
         _update_env_value("DRY_RUN_EMAIL", dry_run_email)
+        scheduler.changed.set()
     if get_settings().dry_run_email != (dry_run_email == "true"):
         return _redirect_to("/settings", "发送模式未生效，请检查启动配置。")
     mode = "演练模式" if dry_run_email == "true" else "真实发送模式"

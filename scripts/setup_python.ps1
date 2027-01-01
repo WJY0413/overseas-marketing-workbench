@@ -130,7 +130,7 @@ function Initialize-WorkbenchPython {
   $installed = if (Test-Path -LiteralPath $stamp) { Get-Content -LiteralPath $stamp -Raw } else { '' }
   $importsOk = $false
   try {
-    & $venvPython -c 'import fastapi,uvicorn,sqlmodel,pandas,openpyxl,apscheduler,docx,cryptography,pydantic_settings,multipart,jinja2,email_validator' 2>$null
+    & $venvPython -c 'import fastapi,uvicorn,sqlmodel,openpyxl,docx,cryptography,pydantic_settings,multipart,jinja2,email_validator' 2>$null
     $importsOk = $LASTEXITCODE -eq 0
   } catch { $importsOk = $false }
   if ($installed -cne $wanted -or -not $importsOk) {
@@ -140,7 +140,7 @@ function Initialize-WorkbenchPython {
     if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed. Check network/proxy or select another Python with -PythonPath.' }
     & $venvPython -m pip check
     if ($LASTEXITCODE -ne 0) { throw 'Dependency compatibility check failed.' }
-    & $venvPython -c 'import fastapi,uvicorn,sqlmodel,pandas,openpyxl,apscheduler,docx,cryptography,pydantic_settings,multipart,jinja2,email_validator'
+    & $venvPython -c 'import fastapi,uvicorn,sqlmodel,openpyxl,docx,cryptography,pydantic_settings,multipart,jinja2,email_validator'
     if ($LASTEXITCODE -ne 0) { throw 'Dependency import check failed.' }
     [IO.File]::WriteAllText($stamp, $wanted)
   }

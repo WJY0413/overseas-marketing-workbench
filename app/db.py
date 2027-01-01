@@ -13,7 +13,9 @@ settings.data_dir.mkdir(parents=True, exist_ok=True)
 settings.reports_dir.mkdir(parents=True, exist_ok=True)
 
 connect_args = {"check_same_thread": False, "timeout": 30} if settings.resolved_database_url.startswith("sqlite") else {}
-engine = create_engine(settings.resolved_database_url, connect_args=connect_args, pool_pre_ping=True)
+pool_options = {"pool_size": 3, "max_overflow": 2} if connect_args and settings.resolved_database_url not in ("sqlite://", "sqlite:///:memory:") else {}
+engine = create_engine(settings.resolved_database_url, connect_args=connect_args,
+                       pool_pre_ping=not connect_args, **pool_options)
 
 logger = logging.getLogger(__name__)
 COMPACT_STORAGE_VERSION_KEY = "compact_template_storage_version"
@@ -143,6 +145,7 @@ def _migrate_sqlite_columns(target_engine: Engine) -> None:
             if "product_tags" not in columns:
                 conn.execute(text("ALTER TABLE email_templates ADD COLUMN product_tags TEXT NOT NULL DEFAULT '通用'"))
         if "email_drafts" in tables:
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_draft_due ON email_drafts(status, scheduled_at)"))
             columns = {column["name"] for column in inspector.get_columns("email_drafts")}
             indexes = {index["name"] for index in inspector.get_indexes("email_drafts")}
             if "cc_emails" not in columns:

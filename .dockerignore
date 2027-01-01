@@ -1,0 +1,10 @@
+*
+!app/
+!app/**
+!VERSION
+!requirements-py312.lock
+!requirements.txt
+!desktop.py
+!workbench_mcp.py
+**/__pycache__/
+**/*.pyc

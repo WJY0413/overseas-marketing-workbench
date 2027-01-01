@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     default_imap_host: str = "imap.feishu.cn"
     default_imap_port: int = 993
     dry_run_email: bool = True
+    workbench_inboxes: dict[str, dict] = {}
+    workbench_books: dict[str, dict] = {}
+    workbench_agent_token: str = ""
+    workbench_agent_write: bool = False
     default_sender_name: str = "Your Name"
     # The operational BDdb read model is SQLite. JSON remains an explicit
     # compatibility input for archived/legacy exports only.

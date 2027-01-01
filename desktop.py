@@ -141,6 +141,7 @@ def backup_before_update(home: Path, version: str) -> None:
 def local_server(listener: socket.socket):
     import uvicorn
     from app.main import app
+    from app.server import LocalServer
     from starlette.responses import PlainTextResponse
 
     app.state.desktop = True
@@ -155,7 +156,7 @@ def local_server(listener: socket.socket):
             return PlainTextResponse("Local Workbench only", 403)
         return await call_next(request)
 
-    server = uvicorn.Server(uvicorn.Config(app, host=HOST, port=PORT, log_config=None, access_log=False))
+    server = LocalServer(uvicorn.Config(app, host=HOST, port=PORT, log_config=None, access_log=False, date_header=False, ws="none"))
     thread = Thread(target=server.run, kwargs={"sockets": [listener]})
     thread.start()
     try:
@@ -165,7 +166,7 @@ def local_server(listener: socket.socket):
             time.sleep(0.01)
         yield
     finally:
-        server.should_exit = True
+        server.request_exit()
         thread.join()
 
 
@@ -604,7 +605,7 @@ if __name__ == "__main__":
         if sys.platform != "win32":
             raise
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, str(exc), "Workbench 6.0.5", 0x30)
+        ctypes.windll.user32.MessageBoxW(None, str(exc), "Workbench 6.1.0", 0x30)
         sys.exit(12)
     except ProgramChanged as exc:
         logging.error("%s", exc)
@@ -614,7 +615,7 @@ if __name__ == "__main__":
             raise
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, f"{exc}\n\n已停止启动。请恢复原文件或重新安装程序，保留业务数据目录。",
-                                        "Workbench 6.0.5 · 文件检查", 0x10)
+                                        "Workbench 6.1.0 · 文件检查", 0x10)
         sys.exit(12)
     except Exception:
         logging.exception("Desktop launch failed")

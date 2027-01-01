@@ -1,6 +1,6 @@
-Package: Workbench 6.0.5
+Package: Workbench 6.1.0
 Distribution: Source, clean
-Release date: 2026-12-17
+Status: Candidate, unpublished
 Desktop entry: desktop.py
 Windows source launcher: start.cmd
 Includes Workbench Skills: 10

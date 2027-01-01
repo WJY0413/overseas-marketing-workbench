@@ -37,8 +37,13 @@ def audit(event,args):
         print('blocked connect',flush=True)
         raise PermissionError("offline test")
 sys.addaudithook(audit)
-import uvicorn
-uvicorn.run('app.main:app',host='127.0.0.1',port=int(sys.argv[1]),log_level='warning',access_log=False)
+import importlib.util
+if importlib.util.find_spec('app.server'):
+    from app.server import serve
+    serve(int(sys.argv[1]))
+else:
+    import uvicorn
+    uvicorn.run('app.main:app',host='127.0.0.1',port=int(sys.argv[1]),log_level='warning',access_log=False)
 """
 
 

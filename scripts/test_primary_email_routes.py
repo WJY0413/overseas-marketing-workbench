@@ -421,7 +421,7 @@ class PrimaryEmailRouteTests(WorkbenchCase):
         for suppressed, removed in [(0, 1), (1, 0)]:
             scan = BounceScanResult(scanned_messages=1, detected_bounces=suppressed, suppressed_emails=suppressed)
             with patch("app.services.bounce_scanner.scan_sender_bounces", return_value=scan), \
-                    patch.object(self.main, "bounce_log_path", return_value="bounce_scan.log"):
+                    patch("app.services.bounce_scanner.bounce_log_path", return_value="bounce_scan.log"):
                 response = self.main.scan_bounces_now(self.session)
             notice = unquote(response.headers["location"])
             self.assertIn(f"本次抑制 {suppressed} 个", notice)
