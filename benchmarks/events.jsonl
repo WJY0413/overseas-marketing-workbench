@@ -1,0 +1,19 @@
+{"step":1,"source":"git","ref":"7ee8335d441471082b84f20d5f0012a0086e53cf","event":"v6.0.5 and main verified before development","input":"public code only"}
+{"step":2,"source":"git","ref":"3fcf0a0","event":"pilot Linux baseline and thresholds frozen","scope":"first pilot lacked explicit seed_defaults, replaced by matched runs"}
+{"step":3,"source":"git","ref":"181f509","event":"dispatch deadlines, smaller runtime, isolated container"}
+{"step":4,"source":"unittest","event":"initial integration","tests":307,"failures":2,"errors":1,"skipped":14,"action":"repair version marker cases and bounce scan integration, add browser dependencies"}
+{"step":5,"source":"unittest","event":"second integration","tests":313,"failures":1,"skipped":14,"action":"isolate cached config from legacy test discovery patches"}
+{"step":6,"source":"browser","event":"local form POST initially blocked","action":"preserve same-origin referrer and retest with native forms"}
+{"step":7,"source":"docker","event":"permission and dependency installation retries","action":"readable image code for uid 10001, temporary BuildKit CA mount during build, no bundled host credentials"}
+{"step":8,"source":"git","ref":"11190d8","event":"mail-first entry, inbox, address book, local tool clients, approval boundary pushed to isolated branch"}
+{"step":9,"source":"unittest","tests":313,"skipped":1,"event":"intermediate suite passed except PowerShell"}
+{"step":10,"source":"fixture","event":"STARTTLS final acknowledgement lost after test relay acceptance, restart and cross-client replay","result":"send_unknown, accepted once"}
+{"step":11,"source":"browser","event":"Firefox startup stalled under constrained host and WebKit required runtime libraries","action":"retry Firefox with reviewed execution, supply WebKit libraries only in test workspace","result":"Chromium, Firefox and WebKit fixture flow passed before partial navigation change"}
+{"step":12,"source":"fixture","event":"first IDLE test did not reach ready","cause":"missing index schema on a fresh profile","action":"initialize before opening mailbox","result":"same-account manual and IDLE comparison passed"}
+{"step":13,"source":"git","ref":"a2cfd0129b8bf914c5250d824b93ade473aa34dc","event":"candidate application checkpoint with explicit IDLE, bounded read views and protocol replay"}
+{"step":14,"source":"docker","event":"network none, read-only root, no capabilities, ephemeral profile","result":"health, inbox, address book, dashboard, CRM and health returned 200, core flag false then true"}
+{"step":15,"source":"installer","event":"Linux venv in new path containing spaces","result":"pip check, fresh profile, 9 read-only tools, fixed dry-run, existing path and second instance refused"}
+{"step":16,"source":"sqlite","event":"v6.0.5 fixture reopened twice on RC","result":"integrity_check passed and eight table snapshots equal","evidence":"results/upgrade.json"}
+{"step":17,"source":"unittest","event":"final code suite","tests":314,"failures":0,"errors":0,"skipped":1,"seconds":216.931,"gap":"PowerShell"}
+{"step":18,"source":"matched driver","event":"rerun after suite, sequential same host, docker 605 then RC, native 605 then RC, Chromium mail fixture","code":"a2cfd01","notes":"discard no outliers, report misses including first CRM, controls in separate files"}
+{"step":19,"source":"playwright","event":"final application smoke across Chromium 156, Firefox 153, WebKit 26.5, large synthetic profile and partial-navigation measurements","evidence":["results/large.json","results/large-contended.json","results/mail.json","results/firefox.json","results/webkit.json"]}

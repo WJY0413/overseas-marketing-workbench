@@ -1,3 +1,11 @@
+# Workbench 6.1.0 · 本地邮箱与业务工作台候选版
+
+请先看 [隔离安装和操作指南](CANDIDATE.md)、[基准与验收报告](benchmarks/REPORT.md) 和 [兼容清单](benchmarks/inventory.md)。候选新增收件箱、可选 IMAP IDLE、轻量通讯录、Codex stdio MCP、Hermes 插件及按事件驱动的队列。默认演练，禁止对生产目录覆盖安装。Linux Docker 和 macOS 源码入口共用同一核心。
+
+下文保留旧版 Windows 历史说明，不是本候选的安装步骤。
+
+---
+
 # Workbench 6.0.5 · Windows 系统托盘
 
 小窗口顶部可直达工作台、发送记录、邮件模板和发件邮箱。工作台内的流程导航随页面滚动保留。

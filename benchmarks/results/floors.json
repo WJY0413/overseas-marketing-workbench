@@ -1,0 +1,62 @@
+{
+  "base": {
+    "rss": 6393856,
+    "pss": 3438592,
+    "threads": 1,
+    "cpu_ms": 120.0,
+    "voluntary": 1,
+    "forced": 36,
+    "read_count": 27,
+    "write_count": 1,
+    "read_bytes": 0,
+    "write_bytes": 0,
+    "read_chars": 31874,
+    "write_chars": 6,
+    "peak_rss": 6393856
+  },
+  "sqlite": {
+    "rss": 7622656,
+    "pss": 4335616,
+    "threads": 1,
+    "cpu_ms": 160.0,
+    "voluntary": 1,
+    "forced": 17,
+    "read_count": 50,
+    "write_count": 1,
+    "read_bytes": 0,
+    "write_bytes": 0,
+    "read_chars": 221174,
+    "write_chars": 6,
+    "peak_rss": 7622656
+  },
+  "async": {
+    "rss": 18952192,
+    "pss": 15353856,
+    "threads": 1,
+    "cpu_ms": 750.0,
+    "voluntary": 0,
+    "forced": 90,
+    "read_count": 331,
+    "write_count": 1,
+    "read_bytes": 0,
+    "write_bytes": 0,
+    "read_chars": 3718928,
+    "write_chars": 6,
+    "peak_rss": 18964480
+  },
+  "shell": {
+    "rss": 24231936,
+    "pss": 20157440,
+    "threads": 1,
+    "cpu_ms": 930.0,
+    "voluntary": 1,
+    "forced": 161,
+    "read_count": 486,
+    "write_count": 1,
+    "read_bytes": 0,
+    "write_bytes": 0,
+    "read_chars": 5238794,
+    "write_chars": 6,
+    "peak_rss": 24231936
+  }
+}
