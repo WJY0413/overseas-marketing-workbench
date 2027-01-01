@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "<string>", line 2, in <module>
+ModuleNotFoundError: No module named 'psutil'
+Traceback (most recent call last):
+  File "/workspace/cold/benchmarks/docker_probe.py", line 166, in <module>
+    compare(ap.parse_args())
+  File "/workspace/cold/benchmarks/docker_probe.py", line 135, in compare
+    assert c.stdout.readline().strip() == "ready"
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

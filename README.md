@@ -1,6 +1,6 @@
 # Workbench 6.1.0 · 本地邮箱与业务工作台候选版
 
-[第二轮 CRM 与万封收件箱验收](benchmarks/COLD.md) · [复测方法](benchmarks/COLD-REPRODUCE.md)
+[RC2 争用与完整负载复核](benchmarks/CHECKPOINT.md) · [第二轮 CRM 与万封收件箱验收](benchmarks/COLD.md) · [复测方法](benchmarks/COLD-REPRODUCE.md)
 
 请先看 [隔离安装和操作指南](CANDIDATE.md)、[基准与验收报告](benchmarks/REPORT.md) 和 [兼容清单](benchmarks/inventory.md)。候选新增收件箱、可选 IMAP IDLE、轻量通讯录、Codex stdio MCP、Hermes 插件及按事件驱动的队列。默认演练，禁止对生产目录覆盖安装。Linux Docker 和 macOS 源码入口共用同一核心。
 

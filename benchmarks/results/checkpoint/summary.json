@@ -1,0 +1,1053 @@
+{
+  "initial": {
+    "before": {
+      "ready": [
+        966.72,
+        1102.547
+      ],
+      "checked": [
+        1587.094,
+        2113.281
+      ],
+      "service_cpu_ms": [
+        1060.0,
+        1340.0
+      ],
+      "worker_cpu_ms": [
+        1560.0,
+        2060.0
+      ],
+      "above_1500": 12,
+      "load_worker_cpu_per_elapsed": [
+        0.973,
+        0.991
+      ],
+      "ready_to_checked": [
+        765.985,
+        1039.469
+      ],
+      "ttfb": [
+        169.4,
+        268.7
+      ],
+      "responseEnd": [
+        185,
+        306
+      ],
+      "DOMContentLoaded": [
+        388.9,
+        669
+      ],
+      "load": [
+        460.9,
+        679.8
+      ],
+      "other_elapsed": [
+        271.079,
+        403.705
+      ],
+      "service_rss_MiB": [
+        28.645,
+        28.656
+      ],
+      "service_pss_MiB": [
+        25.525,
+        25.541
+      ],
+      "browser_rss_MiB": [
+        569.156,
+        575.445
+      ],
+      "browser_pss_MiB": [
+        299.796,
+        305.054
+      ],
+      "met_target_and_missed": {
+        "met": {
+          "n": 8,
+          "ready_ms": [
+            249.754,
+            883.616
+          ],
+          "service_cpu_ms": [
+            350.0,
+            920.0
+          ],
+          "ready_to_checked_ms": [
+            428.898,
+            941.457
+          ]
+        },
+        "missed": {
+          "n": 12,
+          "ready_ms": [
+            1028.42,
+            1504.6
+          ],
+          "service_cpu_ms": [
+            1160.0,
+            1650.0
+          ],
+          "ready_to_checked_ms": [
+            858.297,
+            1258.005
+          ]
+        }
+      }
+    },
+    "after": {
+      "ready": [
+        992.975,
+        1269.205
+      ],
+      "checked": [
+        1475.622,
+        1983.923
+      ],
+      "service_cpu_ms": [
+        960.0,
+        1180.0
+      ],
+      "worker_cpu_ms": [
+        1390.0,
+        1870.0
+      ],
+      "above_1500": 10,
+      "load_worker_cpu_per_elapsed": [
+        0.96,
+        0.991
+      ],
+      "ready_to_checked": [
+        572.699,
+        767.456
+      ],
+      "ttfb": [
+        29.5,
+        62.5
+      ],
+      "responseEnd": [
+        44.4,
+        81.7
+      ],
+      "DOMContentLoaded": [
+        231.5,
+        421.8
+      ],
+      "load": [
+        336.4,
+        429.9
+      ],
+      "other_elapsed": [
+        260.385,
+        379.556
+      ],
+      "service_rss_MiB": [
+        27.047,
+        27.066
+      ],
+      "service_pss_MiB": [
+        23.941,
+        23.961
+      ],
+      "browser_rss_MiB": [
+        565.363,
+        572.363
+      ],
+      "browser_pss_MiB": [
+        296.334,
+        302.436
+      ],
+      "met_target_and_missed": {
+        "met": {
+          "n": 10,
+          "ready_ms": [
+            403.411,
+            1043.892
+          ],
+          "service_cpu_ms": [
+            400.0,
+            990.0
+          ],
+          "ready_to_checked_ms": [
+            473.701,
+            614.95
+          ]
+        },
+        "missed": {
+          "n": 10,
+          "ready_ms": [
+            1078.763,
+            1348.889
+          ],
+          "service_cpu_ms": [
+            1120.0,
+            1340.0
+          ],
+          "ready_to_checked_ms": [
+            703.322,
+            865.426
+          ]
+        }
+      }
+    },
+    "faster_pairs": 11
+  },
+  "assets": {
+    "before": {
+      "ready": [
+        937.769,
+        1382.469
+      ],
+      "checked": [
+        1263.223,
+        2262.078
+      ],
+      "service_cpu_ms": [
+        960.0,
+        1330.0
+      ],
+      "worker_cpu_ms": [
+        1220.0,
+        2120.0
+      ],
+      "above_1500": 8,
+      "load_worker_cpu_per_elapsed": [
+        0.958,
+        0.992
+      ],
+      "ready_to_checked": [
+        627.164,
+        936.196
+      ],
+      "ttfb": [
+        33.8,
+        52.2
+      ],
+      "responseEnd": [
+        44.7,
+        89.8
+      ],
+      "DOMContentLoaded": [
+        252.6,
+        522.5
+      ],
+      "load": [
+        319.7,
+        558.1
+      ],
+      "other_elapsed": [
+        298.739,
+        453.509
+      ],
+      "service_rss_MiB": [
+        27.055,
+        27.062
+      ],
+      "service_pss_MiB": [
+        23.948,
+        23.958
+      ],
+      "browser_rss_MiB": [
+        552.645,
+        570.387
+      ],
+      "browser_pss_MiB": [
+        287.856,
+        301.945
+      ],
+      "met_target_and_missed": {
+        "met": {
+          "n": 12,
+          "ready_ms": [
+            261.839,
+            1130.719
+          ],
+          "service_cpu_ms": [
+            230.0,
+            1100.0
+          ],
+          "ready_to_checked_ms": [
+            486.339,
+            936.196
+          ]
+        },
+        "missed": {
+          "n": 8,
+          "ready_ms": [
+            1121.257,
+            1829.153
+          ],
+          "service_cpu_ms": [
+            1030.0,
+            1860.0
+          ],
+          "ready_to_checked_ms": [
+            727.423,
+            1133.796
+          ]
+        }
+      }
+    },
+    "after": {
+      "ready": [
+        1072.156,
+        2052.922
+      ],
+      "checked": [
+        1571.163,
+        2771.023
+      ],
+      "service_cpu_ms": [
+        960.0,
+        1980.0
+      ],
+      "worker_cpu_ms": [
+        1470.0,
+        2640.0
+      ],
+      "above_1500": 12,
+      "load_worker_cpu_per_elapsed": [
+        0.941,
+        0.994
+      ],
+      "ready_to_checked": [
+        535.774,
+        1130.771
+      ],
+      "ttfb": [
+        34.4,
+        70.8
+      ],
+      "responseEnd": [
+        47.3,
+        140.1
+      ],
+      "DOMContentLoaded": [
+        149.4,
+        700.3
+      ],
+      "load": [
+        284.1,
+        812.9
+      ],
+      "other_elapsed": [
+        261.402,
+        416.627
+      ],
+      "service_rss_MiB": [
+        26.598,
+        26.605
+      ],
+      "service_pss_MiB": [
+        23.505,
+        23.513
+      ],
+      "browser_rss_MiB": [
+        565.25,
+        571.238
+      ],
+      "browser_pss_MiB": [
+        295.972,
+        302.824
+      ],
+      "met_target_and_missed": {
+        "met": {
+          "n": 8,
+          "ready_ms": [
+            234.558,
+            1160.561
+          ],
+          "service_cpu_ms": [
+            190.0,
+            1130.0
+          ],
+          "ready_to_checked_ms": [
+            396.689,
+            1130.771
+          ]
+        },
+        "missed": {
+          "n": 12,
+          "ready_ms": [
+            1197.44,
+            2089.483
+          ],
+          "service_cpu_ms": [
+            1110.0,
+            2070.0
+          ],
+          "ready_to_checked_ms": [
+            594.21,
+            1199.132
+          ]
+        }
+      }
+    },
+    "faster_pairs": 7
+  },
+  "docker": {
+    "sequence": {
+      "before": {
+        "crm_records_templates_first_ms": [
+          1481.119,
+          1748.704
+        ],
+        "all_first_ms": [
+          2030.945,
+          2192.447
+        ],
+        "startup_plus_first_ms": [
+          2658.784,
+          2899.135
+        ],
+        "crm_first_ms": [
+          1421.405,
+          1695.008
+        ],
+        "ready_ms": [
+          593.841,
+          868.19
+        ],
+        "templates_first_ms": [
+          28.5,
+          43.559
+        ],
+        "templates_repeat_ms": [
+          7.056,
+          18.079
+        ],
+        "ready": {
+          "rss_MiB": [
+            34.789,
+            34.891
+          ],
+          "pss_MiB": [
+            28.852,
+            28.965
+          ]
+        },
+        "/crm?library=dealer": {
+          "rss_MiB": [
+            79.316,
+            79.41
+          ],
+          "pss_MiB": [
+            73.346,
+            73.428
+          ]
+        },
+        "/templates": {
+          "rss_MiB": [
+            79.375,
+            79.477
+          ],
+          "pss_MiB": [
+            73.404,
+            73.494
+          ]
+        },
+        "full": {
+          "rss_MiB": [
+            79.898,
+            79.996
+          ],
+          "pss_MiB": [
+            73.928,
+            74.014
+          ]
+        },
+        "settled": {
+          "rss_MiB": [
+            79.898,
+            79.996
+          ],
+          "pss_MiB": [
+            73.928,
+            74.014
+          ]
+        }
+      },
+      "after": {
+        "crm_records_templates_first_ms": [
+          1550.037,
+          1844.465
+        ],
+        "all_first_ms": [
+          1628.097,
+          1984.286
+        ],
+        "startup_plus_first_ms": [
+          2066.375,
+          2478.626
+        ],
+        "crm_first_ms": [
+          17.045,
+          22.372
+        ],
+        "ready_ms": [
+          438.278,
+          494.34
+        ],
+        "templates_first_ms": [
+          1527.114,
+          1812.36
+        ],
+        "templates_repeat_ms": [
+          8.6,
+          18.859
+        ],
+        "ready": {
+          "rss_MiB": [
+            34.52,
+            34.535
+          ],
+          "pss_MiB": [
+            28.559,
+            28.568
+          ]
+        },
+        "/crm?library=dealer": {
+          "rss_MiB": [
+            35.918,
+            35.938
+          ],
+          "pss_MiB": [
+            29.961,
+            29.975
+          ]
+        },
+        "/templates": {
+          "rss_MiB": [
+            76.004,
+            76.211
+          ],
+          "pss_MiB": [
+            69.99,
+            70.221
+          ]
+        },
+        "full": {
+          "rss_MiB": [
+            76.27,
+            76.469
+          ],
+          "pss_MiB": [
+            70.256,
+            70.479
+          ]
+        },
+        "settled": {
+          "rss_MiB": [
+            76.27,
+            76.469
+          ],
+          "pss_MiB": [
+            70.256,
+            70.479
+          ]
+        }
+      },
+      "faster_all_first_pairs": 3
+    },
+    "direct": {
+      "before": {
+        "crm_records_templates_first_ms": [
+          1435.343,
+          1567.059
+        ],
+        "all_first_ms": [
+          1911.492,
+          2188.432
+        ],
+        "startup_plus_first_ms": [
+          2499.884,
+          2752.565
+        ],
+        "crm_first_ms": [
+          65.467,
+          204.526
+        ],
+        "ready_ms": [
+          564.133,
+          790.563
+        ],
+        "templates_first_ms": [
+          1281.509,
+          1416.231
+        ],
+        "templates_repeat_ms": [
+          7.984,
+          13.873
+        ],
+        "ready": {
+          "rss_MiB": [
+            34.707,
+            34.73
+          ],
+          "pss_MiB": [
+            28.822,
+            28.85
+          ]
+        },
+        "/crm?library=dealer": {
+          "rss_MiB": [
+            84.746,
+            84.918
+          ],
+          "pss_MiB": [
+            78.797,
+            79.008
+          ]
+        },
+        "/templates": {
+          "rss_MiB": [
+            76.664,
+            76.941
+          ],
+          "pss_MiB": [
+            70.752,
+            71.02
+          ]
+        },
+        "full": {
+          "rss_MiB": [
+            84.758,
+            84.93
+          ],
+          "pss_MiB": [
+            78.809,
+            79.02
+          ]
+        },
+        "settled": {
+          "rss_MiB": [
+            84.758,
+            84.93
+          ],
+          "pss_MiB": [
+            78.809,
+            79.02
+          ]
+        }
+      },
+      "after": {
+        "crm_records_templates_first_ms": [
+          1284.383,
+          1699.84
+        ],
+        "all_first_ms": [
+          1416.005,
+          1800.943
+        ],
+        "startup_plus_first_ms": [
+          1834.818,
+          2187.254
+        ],
+        "crm_first_ms": [
+          35.499,
+          39.146
+        ],
+        "ready_ms": [
+          395.533,
+          418.813
+        ],
+        "templates_first_ms": [
+          1233.439,
+          1653.149
+        ],
+        "templates_repeat_ms": [
+          7.565,
+          14.87
+        ],
+        "ready": {
+          "rss_MiB": [
+            34.477,
+            34.523
+          ],
+          "pss_MiB": [
+            28.498,
+            28.527
+          ]
+        },
+        "/crm?library=dealer": {
+          "rss_MiB": [
+            78.348,
+            78.492
+          ],
+          "pss_MiB": [
+            72.334,
+            72.451
+          ]
+        },
+        "/templates": {
+          "rss_MiB": [
+            75.656,
+            75.805
+          ],
+          "pss_MiB": [
+            69.643,
+            69.764
+          ]
+        },
+        "full": {
+          "rss_MiB": [
+            78.562,
+            78.707
+          ],
+          "pss_MiB": [
+            72.549,
+            72.666
+          ]
+        },
+        "settled": {
+          "rss_MiB": [
+            78.562,
+            78.707
+          ],
+          "pss_MiB": [
+            72.549,
+            72.666
+          ]
+        }
+      },
+      "faster_all_first_pairs": 3
+    }
+  },
+  "ranges": {
+    "sequence": {
+      "before": {
+        "crm_records_templates_first_ms": [
+          1308.216,
+          1508.986
+        ],
+        "all_first_ms": [
+          1374.622,
+          1668.641
+        ],
+        "startup_plus_first_ms": [
+          1755.553,
+          2163.407
+        ],
+        "crm_first_ms": [
+          13.499,
+          27.902
+        ],
+        "ready_ms": [
+          411.069,
+          506.031
+        ],
+        "templates_first_ms": [
+          1290.981,
+          1489.131
+        ],
+        "templates_repeat_ms": [
+          7.159,
+          13.023
+        ],
+        "ready": {
+          "rss_MiB": [
+            34.477,
+            34.516
+          ],
+          "pss_MiB": [
+            28.555,
+            28.609
+          ]
+        },
+        "/crm?library=dealer": {
+          "rss_MiB": [
+            35.914,
+            35.949
+          ],
+          "pss_MiB": [
+            29.994,
+            30.057
+          ]
+        },
+        "/templates": {
+          "rss_MiB": [
+            75.996,
+            76.129
+          ],
+          "pss_MiB": [
+            70.014,
+            70.125
+          ]
+        },
+        "full": {
+          "rss_MiB": [
+            76.27,
+            76.387
+          ],
+          "pss_MiB": [
+            70.287,
+            70.402
+          ]
+        },
+        "settled": {
+          "rss_MiB": [
+            76.27,
+            76.387
+          ],
+          "pss_MiB": [
+            70.287,
+            70.402
+          ]
+        }
+      },
+      "after": {
+        "crm_records_templates_first_ms": [
+          1347.627,
+          1746.632
+        ],
+        "all_first_ms": [
+          1433.542,
+          1831.204
+        ],
+        "startup_plus_first_ms": [
+          1833.039,
+          2275.733
+        ],
+        "crm_first_ms": [
+          15.303,
+          17.338
+        ],
+        "ready_ms": [
+          399.497,
+          444.529
+        ],
+        "templates_first_ms": [
+          1329.612,
+          1727.16
+        ],
+        "templates_repeat_ms": [
+          7.834,
+          20.885
+        ],
+        "ready": {
+          "rss_MiB": [
+            34.34,
+            34.418
+          ],
+          "pss_MiB": [
+            28.453,
+            28.525
+          ]
+        },
+        "/crm?library=dealer": {
+          "rss_MiB": [
+            35.723,
+            35.789
+          ],
+          "pss_MiB": [
+            29.83,
+            29.896
+          ]
+        },
+        "/templates": {
+          "rss_MiB": [
+            75.633,
+            75.695
+          ],
+          "pss_MiB": [
+            69.678,
+            69.758
+          ]
+        },
+        "full": {
+          "rss_MiB": [
+            75.883,
+            75.957
+          ],
+          "pss_MiB": [
+            69.928,
+            70.02
+          ]
+        },
+        "settled": {
+          "rss_MiB": [
+            75.883,
+            75.957
+          ],
+          "pss_MiB": [
+            69.928,
+            70.02
+          ]
+        }
+      },
+      "faster_all_first_pairs": 2
+    },
+    "direct": {
+      "before": {
+        "crm_records_templates_first_ms": [
+          1456.757,
+          1702.009
+        ],
+        "all_first_ms": [
+          1560.306,
+          1889.922
+        ],
+        "startup_plus_first_ms": [
+          1994.041,
+          2817.227
+        ],
+        "crm_first_ms": [
+          36.051,
+          42.109
+        ],
+        "ready_ms": [
+          529.821,
+          927.305
+        ],
+        "templates_first_ms": [
+          1408.829,
+          1643.126
+        ],
+        "templates_repeat_ms": [
+          7.872,
+          18.82
+        ],
+        "ready": {
+          "rss_MiB": [
+            34.457,
+            34.52
+          ],
+          "pss_MiB": [
+            28.467,
+            28.607
+          ]
+        },
+        "/crm?library=dealer": {
+          "rss_MiB": [
+            78.289,
+            78.562
+          ],
+          "pss_MiB": [
+            72.236,
+            72.582
+          ]
+        },
+        "/templates": {
+          "rss_MiB": [
+            75.605,
+            75.859
+          ],
+          "pss_MiB": [
+            69.553,
+            69.879
+          ]
+        },
+        "full": {
+          "rss_MiB": [
+            78.504,
+            78.82
+          ],
+          "pss_MiB": [
+            72.451,
+            72.84
+          ]
+        },
+        "settled": {
+          "rss_MiB": [
+            78.504,
+            78.82
+          ],
+          "pss_MiB": [
+            72.451,
+            72.84
+          ]
+        }
+      },
+      "after": {
+        "crm_records_templates_first_ms": [
+          1270.367,
+          1318.507
+        ],
+        "all_first_ms": [
+          1367.438,
+          1426.938
+        ],
+        "startup_plus_first_ms": [
+          1772.5,
+          1850.785
+        ],
+        "crm_first_ms": [
+          28.892,
+          134.604
+        ],
+        "ready_ms": [
+          423.847,
+          469.076
+        ],
+        "templates_first_ms": [
+          1230.811,
+          1272.161
+        ],
+        "templates_repeat_ms": [
+          6.118,
+          10.54
+        ],
+        "ready": {
+          "rss_MiB": [
+            34.316,
+            34.367
+          ],
+          "pss_MiB": [
+            28.412,
+            28.469
+          ]
+        },
+        "/crm?library=dealer": {
+          "rss_MiB": [
+            77.945,
+            78.07
+          ],
+          "pss_MiB": [
+            71.969,
+            72.084
+          ]
+        },
+        "/templates": {
+          "rss_MiB": [
+            75.277,
+            75.402
+          ],
+          "pss_MiB": [
+            69.32,
+            69.416
+          ]
+        },
+        "full": {
+          "rss_MiB": [
+            78.148,
+            78.273
+          ],
+          "pss_MiB": [
+            72.188,
+            72.285
+          ]
+        },
+        "settled": {
+          "rss_MiB": [
+            78.148,
+            78.273
+          ],
+          "pss_MiB": [
+            72.188,
+            72.285
+          ]
+        }
+      },
+      "faster_all_first_pairs": 5
+    }
+  },
+  "same_rc2_combined": [
+    1397.611,
+    2255.053
+  ],
+  "same_rc2_missed": 18,
+  "meets_1500_ms_p95": {
+    "initial": false,
+    "assets": false
+  }
+}

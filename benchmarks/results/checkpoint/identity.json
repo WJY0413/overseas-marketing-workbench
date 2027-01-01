@@ -1,0 +1,36 @@
+{
+  "candidate": "7bc17bd15709fff14089ede4d91dc41891b0c588",
+  "application": "cbd50b2a4973de09966a77ff020f5ba5a29e1bf4",
+  "github_zip": "9f6bb4aab273d8bbb1556d87139e2a9bb9a28be2d043dd84c14af6d8689d0a29",
+  "git_archive": "715282f954de8a99f6787840907304e2f69054469dde950d4690b8ea2f51d75a",
+  "manifest_sha256": "317d6f4de0d142fabaf2f5bcf6d2431166d98cb29ce5ac2aba86a01e04fe640a",
+  "equal_zip_entries": 266,
+  "verified_digests": 265,
+  "equal_source_install_image": 82,
+  "program_manifest_sha256": "887c80a87e30a07dd3715e7c21b50ec49702fc625b6066c55de8bebe2f847a07",
+  "staged_file_sha256": {
+    "Workbench.command": "944fa76260af748bbbea6b5722e3dc4809981f92c49e06414a1d58df3e6cf099",
+    "workbench-mcp": "aa782f12b17f267f903649c8a1809a72723bc161336ad4c1c97f61c8e0d5ada5",
+    "staged/workbench/plugin.yaml": "0f8040ddd1003cecf5f571954a1444c458a4a418d8740da9485cc9c65010fd08",
+    "staged/workbench/agent_client.py": "8d45953d2fe9444e00dfd75414eabb6fc0d4e5aa742c1e2c6dc21c0224c2a4a2",
+    "staged/workbench/__init__.py": "8ba18f5a47f13909f851a4e172218bb8ea7036b0311489ce8746d145403bdad0"
+  },
+  "image_id": "sha256:b55b2779901ca44381c37383408c51b4419ac30a76fde2f6fcf8e4554ccb8b9c",
+  "platform": "linux/amd64",
+  "image_layers": [
+    "sha256:ec942b7e34ffedd8bc90eaa194d0b91defc1448e9ba4e797e025c7fcb0bbc7c2",
+    "sha256:8ca34f78e3ad2524d3ee99d3b3e2de845d8121471bed663e34e824d5034a6822",
+    "sha256:7f994399561c73214bff221ee3589890af6e0759b9849c7d1851957f2d2e3bf3",
+    "sha256:5aaee08f4c362a8feac4765509abfb2a794241a9116ae2ad893d8e87c8f113f6",
+    "sha256:ae282ff8c1bf4488d467f8e86812d7b0ee347e1e13f53c94fbb845a22a4ddf08",
+    "sha256:3fcdafb55e8fbfcbe463976e239a08e4409ef4f393adce0fee7fd84f00f473b2",
+    "sha256:c048ce85aca7a3093f1e3737f7a3b18995620ea7b648e395612b5aec93caa740",
+    "sha256:a28f501b2ca8c7c4e929737800eb01857888331ad2314e54aaa3b709429f9c3b",
+    "sha256:a9f3b98d8d25b199df449b08dd8d1ab4da8536b2c647ece87512f2d37a6dfb4e",
+    "sha256:c73b9d00724f983933251316e46e4a06cd4718fb10ec42822a547c5efef6bf78",
+    "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"
+  ],
+  "logical_bytes": 212444121,
+  "docker_save_bytes": 221064704,
+  "docker_save_sha256": "4c031d5d721febf87900dfac64186bef37c70ee03fbb892e3b7c402de88b9585"
+}

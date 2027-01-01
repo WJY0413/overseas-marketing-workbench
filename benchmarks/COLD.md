@@ -1,5 +1,7 @@
 # Workbench 6.1.0 第二轮候选验收
 
+[续测与交付证据](CHECKPOINT.md) 使用相同应用提交。两组固定 CPU 争用均未达到 1,500 ms，保留 RC2。
+
 [应用提交 cbd50b2](https://github.com/WJY0413/overseas-marketing-workbench/commit/cbd50b2a4973de09966a77ff020f5ba5a29e1bf4) · [旧 RC 7b9a3ad](https://github.com/WJY0413/overseas-marketing-workbench/commit/7b9a3ad9b17361ea5642891f1359d4f0a1e2799d) · [复测方法](COLD-REPRODUCE.md) · [原始样本](results/cold/) · [历史基线](REPORT.md)
 
 当前判断为保留候选。Linux 上的 CRM 浏览和普通公司录入已经脱离完整业务核心。延迟较大的剩余环节是用户第一次执行仍依赖完整业务核心的动作。Mac 现装的第一轮候选和生产系统均未改动。原先 Mac 首次 CRM 约 306 ms 的问题须在新软件上重测。

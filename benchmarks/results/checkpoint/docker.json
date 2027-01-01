@@ -1,0 +1,2592 @@
+{
+  "images": [
+    {
+      "id": "sha256:0cb51f5689783dbca7fe682667fdfe348c26be5ff73781227ce70c37c82fea7d",
+      "bytes": 211523239
+    },
+    {
+      "id": "sha256:b55b2779901ca44381c37383408c51b4419ac30a76fde2f6fcf8e4554ccb8b9c",
+      "bytes": 212444121
+    }
+  ],
+  "sequence": [
+    {
+      "before": {
+        "ready_ms": 868.19,
+        "ready": {
+          "rss": 36368384,
+          "pss": 30199808,
+          "cpu_ms": 850.0,
+          "threads": 1,
+          "peak_rss": 36368384
+        },
+        "path": {
+          "/": {
+            "ms": 306.24,
+            "bytes": 54586,
+            "rss": 41721856,
+            "pss": 35553280,
+            "cpu_ms": 1160.0,
+            "threads": 2,
+            "peak_rss": 41721856
+          },
+          "/inbox": {
+            "ms": 152.847,
+            "bytes": 7382,
+            "rss": 44191744,
+            "pss": 38023168,
+            "cpu_ms": 1310.0,
+            "threads": 2,
+            "peak_rss": 45080576
+          },
+          "/address-book": {
+            "ms": 22.75,
+            "bytes": 8355,
+            "rss": 44191744,
+            "pss": 38023168,
+            "cpu_ms": 1330.0,
+            "threads": 2,
+            "peak_rss": 45080576
+          },
+          "/crm?library=dealer": {
+            "ms": 1421.405,
+            "bytes": 45128,
+            "rss": 82853888,
+            "pss": 76638208,
+            "cpu_ms": 2750.0,
+            "threads": 3,
+            "peak_rss": 82853888
+          },
+          "/send-records": {
+            "ms": 31.214,
+            "bytes": 5378,
+            "rss": 82874368,
+            "pss": 76658688,
+            "cpu_ms": 2780.0,
+            "threads": 3,
+            "peak_rss": 82874368
+          },
+          "/templates": {
+            "ms": 28.5,
+            "bytes": 28076,
+            "rss": 82923520,
+            "pss": 76707840,
+            "cpu_ms": 2800.0,
+            "threads": 3,
+            "peak_rss": 82923520
+          },
+          "/settings": {
+            "ms": 49.899,
+            "bytes": 15726,
+            "rss": 83468288,
+            "pss": 77252608,
+            "cpu_ms": 2870.0,
+            "threads": 3,
+            "peak_rss": 83468288
+          },
+          "/planner": {
+            "ms": 18.09,
+            "bytes": 9804,
+            "rss": 83484672,
+            "pss": 77268992,
+            "cpu_ms": 2880.0,
+            "threads": 3,
+            "peak_rss": 83484672
+          }
+        },
+        "repeat_ms": [
+          8.024,
+          5.985,
+          3.372
+        ],
+        "total_ms": 2030.945,
+        "full": {
+          "rss": 83484672,
+          "pss": 77268992,
+          "cpu_ms": 2880.0,
+          "threads": 3,
+          "peak_rss": 83484672
+        },
+        "settled": {
+          "rss": 83484672,
+          "pss": 77268992,
+          "cpu_ms": 2880.0,
+          "threads": 3,
+          "peak_rss": 83484672
+        }
+      },
+      "after": {
+        "ready_ms": 478.481,
+        "ready": {
+          "rss": 36106240,
+          "pss": 29829120,
+          "cpu_ms": 470.0,
+          "threads": 1,
+          "peak_rss": 36098048
+        },
+        "path": {
+          "/": {
+            "ms": 32.217,
+            "bytes": 54586,
+            "rss": 37208064,
+            "pss": 30939136,
+            "cpu_ms": 500.0,
+            "threads": 2,
+            "peak_rss": 37752832
+          },
+          "/inbox": {
+            "ms": 7.538,
+            "bytes": 7382,
+            "rss": 37249024,
+            "pss": 30980096,
+            "cpu_ms": 500.0,
+            "threads": 2,
+            "peak_rss": 37752832
+          },
+          "/address-book": {
+            "ms": 15.428,
+            "bytes": 8355,
+            "rss": 37273600,
+            "pss": 31004672,
+            "cpu_ms": 520.0,
+            "threads": 2,
+            "peak_rss": 37752832
+          },
+          "/crm?library=dealer": {
+            "ms": 17.026,
+            "bytes": 45128,
+            "rss": 37646336,
+            "pss": 31377408,
+            "cpu_ms": 530.0,
+            "threads": 2,
+            "peak_rss": 37752832
+          },
+          "/send-records": {
+            "ms": 4.837,
+            "bytes": 5378,
+            "rss": 37654528,
+            "pss": 31385600,
+            "cpu_ms": 540.0,
+            "threads": 2,
+            "peak_rss": 37752832
+          },
+          "/templates": {
+            "ms": 1576.995,
+            "bytes": 28076,
+            "rss": 79695872,
+            "pss": 73390080,
+            "cpu_ms": 2100.0,
+            "threads": 3,
+            "peak_rss": 79695872
+          },
+          "/settings": {
+            "ms": 32.334,
+            "bytes": 15726,
+            "rss": 79921152,
+            "pss": 73615360,
+            "cpu_ms": 2140.0,
+            "threads": 3,
+            "peak_rss": 79921152
+          },
+          "/planner": {
+            "ms": 13.622,
+            "bytes": 9804,
+            "rss": 79974400,
+            "pss": 73668608,
+            "cpu_ms": 2160.0,
+            "threads": 3,
+            "peak_rss": 79974400
+          }
+        },
+        "repeat_ms": [
+          8.6,
+          4.171,
+          7.375
+        ],
+        "total_ms": 1699.997,
+        "full": {
+          "rss": 79974400,
+          "pss": 73668608,
+          "cpu_ms": 2160.0,
+          "threads": 3,
+          "peak_rss": 79974400
+        },
+        "settled": {
+          "rss": 79974400,
+          "pss": 73668608,
+          "cpu_ms": 2160.0,
+          "threads": 3,
+          "peak_rss": 79974400
+        }
+      }
+    },
+    {
+      "after": {
+        "ready_ms": 494.34,
+        "ready": {
+          "rss": 36196352,
+          "pss": 29947904,
+          "cpu_ms": 480.0,
+          "threads": 1,
+          "peak_rss": 36188160
+        },
+        "path": {
+          "/": {
+            "ms": 55.945,
+            "bytes": 54586,
+            "rss": 37232640,
+            "pss": 30992384,
+            "cpu_ms": 540.0,
+            "threads": 2,
+            "peak_rss": 37830656
+          },
+          "/inbox": {
+            "ms": 8.741,
+            "bytes": 7382,
+            "rss": 37273600,
+            "pss": 31033344,
+            "cpu_ms": 540.0,
+            "threads": 2,
+            "peak_rss": 37830656
+          },
+          "/address-book": {
+            "ms": 13.46,
+            "bytes": 8355,
+            "rss": 37302272,
+            "pss": 31062016,
+            "cpu_ms": 550.0,
+            "threads": 2,
+            "peak_rss": 37830656
+          },
+          "/crm?library=dealer": {
+            "ms": 22.372,
+            "bytes": 45128,
+            "rss": 37662720,
+            "pss": 31422464,
+            "cpu_ms": 570.0,
+            "threads": 2,
+            "peak_rss": 37830656
+          },
+          "/send-records": {
+            "ms": 9.733,
+            "bytes": 5378,
+            "rss": 37670912,
+            "pss": 31430656,
+            "cpu_ms": 580.0,
+            "threads": 2,
+            "peak_rss": 37830656
+          },
+          "/templates": {
+            "ms": 1812.36,
+            "bytes": 28076,
+            "rss": 79589376,
+            "pss": 73312256,
+            "cpu_ms": 2370.0,
+            "threads": 3,
+            "peak_rss": 79589376
+          },
+          "/settings": {
+            "ms": 42.092,
+            "bytes": 15726,
+            "rss": 79818752,
+            "pss": 73541632,
+            "cpu_ms": 2430.0,
+            "threads": 3,
+            "peak_rss": 79818752
+          },
+          "/planner": {
+            "ms": 19.583,
+            "bytes": 9804,
+            "rss": 79855616,
+            "pss": 73578496,
+            "cpu_ms": 2450.0,
+            "threads": 3,
+            "peak_rss": 79855616
+          }
+        },
+        "repeat_ms": [
+          13.984,
+          17.832,
+          9.27
+        ],
+        "total_ms": 1984.286,
+        "full": {
+          "rss": 79855616,
+          "pss": 73578496,
+          "cpu_ms": 2450.0,
+          "threads": 3,
+          "peak_rss": 79855616
+        },
+        "settled": {
+          "rss": 79855616,
+          "pss": 73578496,
+          "cpu_ms": 2450.0,
+          "threads": 3,
+          "peak_rss": 79855616
+        }
+      },
+      "before": {
+        "ready_ms": 659.953,
+        "ready": {
+          "rss": 36343808,
+          "pss": 30121984,
+          "cpu_ms": 640.0,
+          "threads": 1,
+          "peak_rss": 36343808
+        },
+        "path": {
+          "/": {
+            "ms": 174.988,
+            "bytes": 54586,
+            "rss": 41697280,
+            "pss": 35475456,
+            "cpu_ms": 820.0,
+            "threads": 2,
+            "peak_rss": 41697280
+          },
+          "/inbox": {
+            "ms": 85.591,
+            "bytes": 7382,
+            "rss": 44138496,
+            "pss": 37916672,
+            "cpu_ms": 910.0,
+            "threads": 2,
+            "peak_rss": 45056000
+          },
+          "/address-book": {
+            "ms": 23.644,
+            "bytes": 8355,
+            "rss": 44138496,
+            "pss": 37916672,
+            "cpu_ms": 940.0,
+            "threads": 2,
+            "peak_rss": 45056000
+          },
+          "/crm?library=dealer": {
+            "ms": 1318.52,
+            "bytes": 45128,
+            "rss": 82845696,
+            "pss": 76576768,
+            "cpu_ms": 2240.0,
+            "threads": 3,
+            "peak_rss": 82845696
+          },
+          "/send-records": {
+            "ms": 40.964,
+            "bytes": 5378,
+            "rss": 82870272,
+            "pss": 76601344,
+            "cpu_ms": 2280.0,
+            "threads": 3,
+            "peak_rss": 82870272
+          },
+          "/templates": {
+            "ms": 39.586,
+            "bytes": 28076,
+            "rss": 82919424,
+            "pss": 76650496,
+            "cpu_ms": 2320.0,
+            "threads": 3,
+            "peak_rss": 82919424
+          },
+          "/settings": {
+            "ms": 58.428,
+            "bytes": 15726,
+            "rss": 83439616,
+            "pss": 77170688,
+            "cpu_ms": 2400.0,
+            "threads": 3,
+            "peak_rss": 83439616
+          },
+          "/planner": {
+            "ms": 21.381,
+            "bytes": 9804,
+            "rss": 83451904,
+            "pss": 77182976,
+            "cpu_ms": 2420.0,
+            "threads": 3,
+            "peak_rss": 83451904
+          }
+        },
+        "repeat_ms": [
+          10.141,
+          7.056,
+          11.003
+        ],
+        "total_ms": 1763.102,
+        "full": {
+          "rss": 83451904,
+          "pss": 77182976,
+          "cpu_ms": 2420.0,
+          "threads": 3,
+          "peak_rss": 83451904
+        },
+        "settled": {
+          "rss": 83451904,
+          "pss": 77182976,
+          "cpu_ms": 2420.0,
+          "threads": 3,
+          "peak_rss": 83451904
+        }
+      }
+    },
+    {
+      "before": {
+        "ready_ms": 593.841,
+        "ready": {
+          "rss": 36478976,
+          "pss": 30253056,
+          "cpu_ms": 580.0,
+          "threads": 1,
+          "peak_rss": 36478976
+        },
+        "path": {
+          "/": {
+            "ms": 179.451,
+            "bytes": 54586,
+            "rss": 41828352,
+            "pss": 35602432,
+            "cpu_ms": 760.0,
+            "threads": 2,
+            "peak_rss": 41828352
+          },
+          "/inbox": {
+            "ms": 94.579,
+            "bytes": 7382,
+            "rss": 44290048,
+            "pss": 38064128,
+            "cpu_ms": 850.0,
+            "threads": 2,
+            "peak_rss": 45199360
+          },
+          "/address-book": {
+            "ms": 29.835,
+            "bytes": 8355,
+            "rss": 44290048,
+            "pss": 38064128,
+            "cpu_ms": 880.0,
+            "threads": 2,
+            "peak_rss": 45199360
+          },
+          "/crm?library=dealer": {
+            "ms": 1629.994,
+            "bytes": 45128,
+            "rss": 83267584,
+            "pss": 76994560,
+            "cpu_ms": 2500.0,
+            "threads": 3,
+            "peak_rss": 83267584
+          },
+          "/send-records": {
+            "ms": 39.929,
+            "bytes": 5378,
+            "rss": 83288064,
+            "pss": 77015040,
+            "cpu_ms": 2540.0,
+            "threads": 3,
+            "peak_rss": 83288064
+          },
+          "/templates": {
+            "ms": 43.559,
+            "bytes": 28076,
+            "rss": 83337216,
+            "pss": 77064192,
+            "cpu_ms": 2580.0,
+            "threads": 3,
+            "peak_rss": 83337216
+          },
+          "/settings": {
+            "ms": 80.136,
+            "bytes": 15726,
+            "rss": 83873792,
+            "pss": 77600768,
+            "cpu_ms": 2690.0,
+            "threads": 3,
+            "peak_rss": 83873792
+          },
+          "/planner": {
+            "ms": 32.773,
+            "bytes": 9804,
+            "rss": 83881984,
+            "pss": 77608960,
+            "cpu_ms": 2720.0,
+            "threads": 3,
+            "peak_rss": 83881984
+          }
+        },
+        "repeat_ms": [
+          18.079,
+          10.283,
+          12.139
+        ],
+        "total_ms": 2130.256,
+        "full": {
+          "rss": 83881984,
+          "pss": 77608960,
+          "cpu_ms": 2720.0,
+          "threads": 3,
+          "peak_rss": 83881984
+        },
+        "settled": {
+          "rss": 83881984,
+          "pss": 77608960,
+          "cpu_ms": 2720.0,
+          "threads": 3,
+          "peak_rss": 83881984
+        }
+      },
+      "after": {
+        "ready_ms": 422.22,
+        "ready": {
+          "rss": 36200448,
+          "pss": 29956096,
+          "cpu_ms": 410.0,
+          "threads": 1,
+          "peak_rss": 36208640
+        },
+        "path": {
+          "/": {
+            "ms": 28.823,
+            "bytes": 54586,
+            "rss": 37244928,
+            "pss": 31000576,
+            "cpu_ms": 440.0,
+            "threads": 2,
+            "peak_rss": 37912576
+          },
+          "/inbox": {
+            "ms": 7.54,
+            "bytes": 7382,
+            "rss": 37285888,
+            "pss": 31041536,
+            "cpu_ms": 440.0,
+            "threads": 2,
+            "peak_rss": 37912576
+          },
+          "/address-book": {
+            "ms": 10.221,
+            "bytes": 8355,
+            "rss": 37310464,
+            "pss": 31066112,
+            "cpu_ms": 450.0,
+            "threads": 2,
+            "peak_rss": 37912576
+          },
+          "/crm?library=dealer": {
+            "ms": 15.063,
+            "bytes": 45128,
+            "rss": 37675008,
+            "pss": 31430656,
+            "cpu_ms": 470.0,
+            "threads": 2,
+            "peak_rss": 37912576
+          },
+          "/send-records": {
+            "ms": 4.08,
+            "bytes": 5378,
+            "rss": 37683200,
+            "pss": 31438848,
+            "cpu_ms": 470.0,
+            "threads": 2,
+            "peak_rss": 37912576
+          },
+          "/templates": {
+            "ms": 1309.119,
+            "bytes": 28076,
+            "rss": 79912960,
+            "pss": 73631744,
+            "cpu_ms": 1770.0,
+            "threads": 3,
+            "peak_rss": 79912960
+          },
+          "/settings": {
+            "ms": 26.038,
+            "bytes": 15726,
+            "rss": 80138240,
+            "pss": 73857024,
+            "cpu_ms": 1820.0,
+            "threads": 3,
+            "peak_rss": 80138240
+          },
+          "/planner": {
+            "ms": 14.456,
+            "bytes": 9804,
+            "rss": 80183296,
+            "pss": 73902080,
+            "cpu_ms": 1830.0,
+            "threads": 3,
+            "peak_rss": 80183296
+          }
+        },
+        "repeat_ms": [
+          7.764,
+          4.115,
+          10.296
+        ],
+        "total_ms": 1415.34,
+        "full": {
+          "rss": 80183296,
+          "pss": 73902080,
+          "cpu_ms": 1830.0,
+          "threads": 3,
+          "peak_rss": 80183296
+        },
+        "settled": {
+          "rss": 80183296,
+          "pss": 73902080,
+          "cpu_ms": 1830.0,
+          "threads": 3,
+          "peak_rss": 80183296
+        }
+      }
+    },
+    {
+      "after": {
+        "ready_ms": 438.278,
+        "ready": {
+          "rss": 36081664,
+          "pss": 29841408,
+          "cpu_ms": 430.0,
+          "threads": 1,
+          "peak_rss": 36081664
+        },
+        "path": {
+          "/": {
+            "ms": 21.234,
+            "bytes": 54586,
+            "rss": 37191680,
+            "pss": 30951424,
+            "cpu_ms": 450.0,
+            "threads": 2,
+            "peak_rss": 37773312
+          },
+          "/inbox": {
+            "ms": 8.214,
+            "bytes": 7382,
+            "rss": 37232640,
+            "pss": 30992384,
+            "cpu_ms": 450.0,
+            "threads": 2,
+            "peak_rss": 37773312
+          },
+          "/address-book": {
+            "ms": 10.592,
+            "bytes": 8355,
+            "rss": 37257216,
+            "pss": 31016960,
+            "cpu_ms": 460.0,
+            "threads": 2,
+            "peak_rss": 37773312
+          },
+          "/crm?library=dealer": {
+            "ms": 17.045,
+            "bytes": 45128,
+            "rss": 37621760,
+            "pss": 31381504,
+            "cpu_ms": 480.0,
+            "threads": 2,
+            "peak_rss": 37773312
+          },
+          "/send-records": {
+            "ms": 5.878,
+            "bytes": 5378,
+            "rss": 37629952,
+            "pss": 31389696,
+            "cpu_ms": 490.0,
+            "threads": 2,
+            "peak_rss": 37773312
+          },
+          "/templates": {
+            "ms": 1527.114,
+            "bytes": 28076,
+            "rss": 79486976,
+            "pss": 73211904,
+            "cpu_ms": 2000.0,
+            "threads": 3,
+            "peak_rss": 79486976
+          },
+          "/settings": {
+            "ms": 28.007,
+            "bytes": 15726,
+            "rss": 79732736,
+            "pss": 73457664,
+            "cpu_ms": 2040.0,
+            "threads": 3,
+            "peak_rss": 79732736
+          },
+          "/planner": {
+            "ms": 10.013,
+            "bytes": 9804,
+            "rss": 79765504,
+            "pss": 73490432,
+            "cpu_ms": 2060.0,
+            "threads": 3,
+            "peak_rss": 79765504
+          }
+        },
+        "repeat_ms": [
+          6.554,
+          7.535,
+          8.761
+        ],
+        "total_ms": 1628.097,
+        "full": {
+          "rss": 79765504,
+          "pss": 73490432,
+          "cpu_ms": 2060.0,
+          "threads": 3,
+          "peak_rss": 79765504
+        },
+        "settled": {
+          "rss": 79765504,
+          "pss": 73490432,
+          "cpu_ms": 2060.0,
+          "threads": 3,
+          "peak_rss": 79765504
+        }
+      },
+      "before": {
+        "ready_ms": 592.09,
+        "ready": {
+          "rss": 36585472,
+          "pss": 30371840,
+          "cpu_ms": 580.0,
+          "threads": 1,
+          "peak_rss": 36585472
+        },
+        "path": {
+          "/": {
+            "ms": 97.581,
+            "bytes": 54586,
+            "rss": 41938944,
+            "pss": 35725312,
+            "cpu_ms": 670.0,
+            "threads": 2,
+            "peak_rss": 41938944
+          },
+          "/inbox": {
+            "ms": 71.41,
+            "bytes": 7382,
+            "rss": 44388352,
+            "pss": 38174720,
+            "cpu_ms": 740.0,
+            "threads": 2,
+            "peak_rss": 45285376
+          },
+          "/address-book": {
+            "ms": 14.155,
+            "bytes": 8355,
+            "rss": 44388352,
+            "pss": 38174720,
+            "cpu_ms": 750.0,
+            "threads": 2,
+            "peak_rss": 45285376
+          },
+          "/crm?library=dealer": {
+            "ms": 838.273,
+            "bytes": 45128,
+            "rss": 83218432,
+            "pss": 76957696,
+            "cpu_ms": 1590.0,
+            "threads": 3,
+            "peak_rss": 83218432
+          },
+          "/send-records": {
+            "ms": 18.263,
+            "bytes": 5378,
+            "rss": 83243008,
+            "pss": 76982272,
+            "cpu_ms": 1610.0,
+            "threads": 3,
+            "peak_rss": 83243008
+          },
+          "/templates": {
+            "ms": 15.54,
+            "bytes": 28076,
+            "rss": 83283968,
+            "pss": 77023232,
+            "cpu_ms": 1620.0,
+            "threads": 3,
+            "peak_rss": 83283968
+          },
+          "/settings": {
+            "ms": 38.304,
+            "bytes": 15726,
+            "rss": 83824640,
+            "pss": 77563904,
+            "cpu_ms": 1670.0,
+            "threads": 3,
+            "peak_rss": 83824640
+          },
+          "/planner": {
+            "ms": 12.807,
+            "bytes": 9804,
+            "rss": 83836928,
+            "pss": 77576192,
+            "cpu_ms": 1680.0,
+            "threads": 3,
+            "peak_rss": 83836928
+          }
+        },
+        "repeat_ms": [
+          10.927,
+          6.124,
+          6.133
+        ],
+        "total_ms": 1106.333,
+        "full": {
+          "rss": 83836928,
+          "pss": 77576192,
+          "cpu_ms": 1680.0,
+          "threads": 3,
+          "peak_rss": 83836928
+        },
+        "settled": {
+          "rss": 83836928,
+          "pss": 77576192,
+          "cpu_ms": 1680.0,
+          "threads": 3,
+          "peak_rss": 83836928
+        }
+      }
+    },
+    {
+      "before": {
+        "ready_ms": 466.337,
+        "ready": {
+          "rss": 36585472,
+          "pss": 30371840,
+          "cpu_ms": 450.0,
+          "threads": 1,
+          "peak_rss": 36585472
+        },
+        "path": {
+          "/": {
+            "ms": 226.288,
+            "bytes": 54586,
+            "rss": 41934848,
+            "pss": 35721216,
+            "cpu_ms": 670.0,
+            "threads": 2,
+            "peak_rss": 41934848
+          },
+          "/inbox": {
+            "ms": 122.588,
+            "bytes": 7382,
+            "rss": 44388352,
+            "pss": 38174720,
+            "cpu_ms": 780.0,
+            "threads": 2,
+            "peak_rss": 45154304
+          },
+          "/address-book": {
+            "ms": 22.635,
+            "bytes": 8355,
+            "rss": 44388352,
+            "pss": 38174720,
+            "cpu_ms": 810.0,
+            "threads": 2,
+            "peak_rss": 45154304
+          },
+          "/crm?library=dealer": {
+            "ms": 1695.008,
+            "bytes": 45128,
+            "rss": 83169280,
+            "pss": 76908544,
+            "cpu_ms": 2500.0,
+            "threads": 3,
+            "peak_rss": 83169280
+          },
+          "/send-records": {
+            "ms": 27.246,
+            "bytes": 5378,
+            "rss": 83189760,
+            "pss": 76929024,
+            "cpu_ms": 2520.0,
+            "threads": 3,
+            "peak_rss": 83189760
+          },
+          "/templates": {
+            "ms": 26.45,
+            "bytes": 28076,
+            "rss": 83230720,
+            "pss": 76969984,
+            "cpu_ms": 2550.0,
+            "threads": 3,
+            "peak_rss": 83230720
+          },
+          "/settings": {
+            "ms": 55.097,
+            "bytes": 15726,
+            "rss": 83767296,
+            "pss": 77506560,
+            "cpu_ms": 2610.0,
+            "threads": 3,
+            "peak_rss": 83767296
+          },
+          "/planner": {
+            "ms": 17.135,
+            "bytes": 9804,
+            "rss": 83779584,
+            "pss": 77518848,
+            "cpu_ms": 2630.0,
+            "threads": 3,
+            "peak_rss": 83779584
+          }
+        },
+        "repeat_ms": [
+          5.554,
+          3.981,
+          5.564
+        ],
+        "total_ms": 2192.447,
+        "full": {
+          "rss": 83779584,
+          "pss": 77518848,
+          "cpu_ms": 2630.0,
+          "threads": 3,
+          "peak_rss": 83779584
+        },
+        "settled": {
+          "rss": 83779584,
+          "pss": 77518848,
+          "cpu_ms": 2630.0,
+          "threads": 3,
+          "peak_rss": 83779584
+        }
+      },
+      "after": {
+        "ready_ms": 436.789,
+        "ready": {
+          "rss": 36212736,
+          "pss": 29945856,
+          "cpu_ms": 420.0,
+          "threads": 1,
+          "peak_rss": 36212736
+        },
+        "path": {
+          "/": {
+            "ms": 19.77,
+            "bytes": 54586,
+            "rss": 37253120,
+            "pss": 30986240,
+            "cpu_ms": 440.0,
+            "threads": 2,
+            "peak_rss": 37855232
+          },
+          "/inbox": {
+            "ms": 4.592,
+            "bytes": 7382,
+            "rss": 37294080,
+            "pss": 31027200,
+            "cpu_ms": 440.0,
+            "threads": 2,
+            "peak_rss": 37855232
+          },
+          "/address-book": {
+            "ms": 6.371,
+            "bytes": 8355,
+            "rss": 37318656,
+            "pss": 31051776,
+            "cpu_ms": 450.0,
+            "threads": 2,
+            "peak_rss": 37855232
+          },
+          "/crm?library=dealer": {
+            "ms": 19.215,
+            "bytes": 45128,
+            "rss": 37683200,
+            "pss": 31416320,
+            "cpu_ms": 470.0,
+            "threads": 2,
+            "peak_rss": 37855232
+          },
+          "/send-records": {
+            "ms": 8.548,
+            "bytes": 5378,
+            "rss": 37691392,
+            "pss": 31424512,
+            "cpu_ms": 480.0,
+            "threads": 2,
+            "peak_rss": 37855232
+          },
+          "/templates": {
+            "ms": 1437.441,
+            "bytes": 28076,
+            "rss": 79822848,
+            "pss": 73519104,
+            "cpu_ms": 1900.0,
+            "threads": 3,
+            "peak_rss": 79822848
+          },
+          "/settings": {
+            "ms": 20.437,
+            "bytes": 15726,
+            "rss": 80068608,
+            "pss": 73764864,
+            "cpu_ms": 1950.0,
+            "threads": 3,
+            "peak_rss": 80068608
+          },
+          "/planner": {
+            "ms": 9.94,
+            "bytes": 9804,
+            "rss": 80109568,
+            "pss": 73805824,
+            "cpu_ms": 1960.0,
+            "threads": 3,
+            "peak_rss": 80109568
+          }
+        },
+        "repeat_ms": [
+          12.139,
+          18.859,
+          5.114
+        ],
+        "total_ms": 1526.314,
+        "full": {
+          "rss": 80109568,
+          "pss": 73805824,
+          "cpu_ms": 1960.0,
+          "threads": 3,
+          "peak_rss": 80109568
+        },
+        "settled": {
+          "rss": 80109568,
+          "pss": 73805824,
+          "cpu_ms": 1960.0,
+          "threads": 3,
+          "peak_rss": 80109568
+        }
+      }
+    }
+  ],
+  "direct": [
+    {
+      "before": {
+        "ready_ms": 790.563,
+        "ready": {
+          "rss": 36417536,
+          "pss": 30222336,
+          "cpu_ms": 770.0,
+          "threads": 1,
+          "peak_rss": 36417536
+        },
+        "path": {
+          "/templates": {
+            "ms": 715.081,
+            "bytes": 28076,
+            "rss": 80461824,
+            "pss": 74219520,
+            "cpu_ms": 1480.0,
+            "threads": 3,
+            "peak_rss": 80461824
+          },
+          "/": {
+            "ms": 98.679,
+            "bytes": 54586,
+            "rss": 86233088,
+            "pss": 79990784,
+            "cpu_ms": 1590.0,
+            "threads": 3,
+            "peak_rss": 86233088
+          },
+          "/inbox": {
+            "ms": 63.906,
+            "bytes": 7382,
+            "rss": 88850432,
+            "pss": 82608128,
+            "cpu_ms": 1660.0,
+            "threads": 3,
+            "peak_rss": 89579520
+          },
+          "/address-book": {
+            "ms": 14.151,
+            "bytes": 8355,
+            "rss": 88850432,
+            "pss": 82608128,
+            "cpu_ms": 1680.0,
+            "threads": 3,
+            "peak_rss": 89579520
+          },
+          "/crm?library=dealer": {
+            "ms": 45.019,
+            "bytes": 45128,
+            "rss": 88866816,
+            "pss": 82624512,
+            "cpu_ms": 1720.0,
+            "threads": 3,
+            "peak_rss": 89579520
+          },
+          "/send-records": {
+            "ms": 18.903,
+            "bytes": 5378,
+            "rss": 88866816,
+            "pss": 82624512,
+            "cpu_ms": 1730.0,
+            "threads": 3,
+            "peak_rss": 89579520
+          },
+          "/settings": {
+            "ms": 26.668,
+            "bytes": 15726,
+            "rss": 88875008,
+            "pss": 82632704,
+            "cpu_ms": 1760.0,
+            "threads": 3,
+            "peak_rss": 89579520
+          },
+          "/planner": {
+            "ms": 45.997,
+            "bytes": 9804,
+            "rss": 88879104,
+            "pss": 82636800,
+            "cpu_ms": 1800.0,
+            "threads": 3,
+            "peak_rss": 89579520
+          }
+        },
+        "repeat_ms": [
+          11.026,
+          5.666,
+          7.322
+        ],
+        "total_ms": 1028.404,
+        "full": {
+          "rss": 88879104,
+          "pss": 82636800,
+          "cpu_ms": 1800.0,
+          "threads": 3,
+          "peak_rss": 89579520
+        },
+        "settled": {
+          "rss": 88879104,
+          "pss": 82636800,
+          "cpu_ms": 1800.0,
+          "threads": 3,
+          "peak_rss": 89579520
+        }
+      },
+      "after": {
+        "ready_ms": 410.099,
+        "ready": {
+          "rss": 36151296,
+          "pss": 29882368,
+          "cpu_ms": 400.0,
+          "threads": 1,
+          "peak_rss": 36151296
+        },
+        "path": {
+          "/templates": {
+            "ms": 1182.938,
+            "bytes": 28076,
+            "rss": 79331328,
+            "pss": 73025536,
+            "cpu_ms": 1570.0,
+            "threads": 3,
+            "peak_rss": 79331328
+          },
+          "/": {
+            "ms": 51.873,
+            "bytes": 54586,
+            "rss": 81539072,
+            "pss": 75233280,
+            "cpu_ms": 1650.0,
+            "threads": 3,
+            "peak_rss": 81539072
+          },
+          "/inbox": {
+            "ms": 4.891,
+            "bytes": 7382,
+            "rss": 81584128,
+            "pss": 75274240,
+            "cpu_ms": 1650.0,
+            "threads": 3,
+            "peak_rss": 81584128
+          },
+          "/address-book": {
+            "ms": 9.343,
+            "bytes": 8355,
+            "rss": 81600512,
+            "pss": 75294720,
+            "cpu_ms": 1670.0,
+            "threads": 3,
+            "peak_rss": 81600512
+          },
+          "/crm?library=dealer": {
+            "ms": 31.746,
+            "bytes": 45128,
+            "rss": 82153472,
+            "pss": 75847680,
+            "cpu_ms": 1700.0,
+            "threads": 3,
+            "peak_rss": 82153472
+          },
+          "/send-records": {
+            "ms": 15.126,
+            "bytes": 5378,
+            "rss": 82259968,
+            "pss": 75954176,
+            "cpu_ms": 1710.0,
+            "threads": 3,
+            "peak_rss": 82259968
+          },
+          "/settings": {
+            "ms": 17.389,
+            "bytes": 15726,
+            "rss": 82337792,
+            "pss": 76032000,
+            "cpu_ms": 1730.0,
+            "threads": 3,
+            "peak_rss": 82337792
+          },
+          "/planner": {
+            "ms": 7.673,
+            "bytes": 9804,
+            "rss": 82378752,
+            "pss": 76072960,
+            "cpu_ms": 1730.0,
+            "threads": 3,
+            "peak_rss": 82378752
+          }
+        },
+        "repeat_ms": [
+          7.051,
+          9.719,
+          6.561
+        ],
+        "total_ms": 1320.979,
+        "full": {
+          "rss": 82378752,
+          "pss": 76072960,
+          "cpu_ms": 1730.0,
+          "threads": 3,
+          "peak_rss": 82378752
+        },
+        "settled": {
+          "rss": 82378752,
+          "pss": 76072960,
+          "cpu_ms": 1730.0,
+          "threads": 3,
+          "peak_rss": 82378752
+        }
+      }
+    },
+    {
+      "after": {
+        "ready_ms": 385.225,
+        "ready": {
+          "rss": 36200448,
+          "pss": 29911040,
+          "cpu_ms": 370.0,
+          "threads": 1,
+          "peak_rss": 36200448
+        },
+        "path": {
+          "/templates": {
+            "ms": 1165.999,
+            "bytes": 28076,
+            "rss": 79486976,
+            "pss": 73152512,
+            "cpu_ms": 1530.0,
+            "threads": 3,
+            "peak_rss": 79486976
+          },
+          "/": {
+            "ms": 61.248,
+            "bytes": 54586,
+            "rss": 81702912,
+            "pss": 75368448,
+            "cpu_ms": 1600.0,
+            "threads": 3,
+            "peak_rss": 81702912
+          },
+          "/inbox": {
+            "ms": 4.527,
+            "bytes": 7382,
+            "rss": 81739776,
+            "pss": 75405312,
+            "cpu_ms": 1600.0,
+            "threads": 3,
+            "peak_rss": 81739776
+          },
+          "/address-book": {
+            "ms": 8.405,
+            "bytes": 8355,
+            "rss": 81760256,
+            "pss": 75425792,
+            "cpu_ms": 1610.0,
+            "threads": 3,
+            "peak_rss": 81760256
+          },
+          "/crm?library=dealer": {
+            "ms": 39.146,
+            "bytes": 45128,
+            "rss": 82305024,
+            "pss": 75970560,
+            "cpu_ms": 1650.0,
+            "threads": 3,
+            "peak_rss": 82305024
+          },
+          "/send-records": {
+            "ms": 14.925,
+            "bytes": 5378,
+            "rss": 82411520,
+            "pss": 76077056,
+            "cpu_ms": 1660.0,
+            "threads": 3,
+            "peak_rss": 82411520
+          },
+          "/settings": {
+            "ms": 15.659,
+            "bytes": 15726,
+            "rss": 82489344,
+            "pss": 76154880,
+            "cpu_ms": 1670.0,
+            "threads": 3,
+            "peak_rss": 82489344
+          },
+          "/planner": {
+            "ms": 9.815,
+            "bytes": 9804,
+            "rss": 82530304,
+            "pss": 76195840,
+            "cpu_ms": 1680.0,
+            "threads": 3,
+            "peak_rss": 82530304
+          }
+        },
+        "repeat_ms": [
+          6.477,
+          7.832,
+          7.369
+        ],
+        "total_ms": 1319.724,
+        "full": {
+          "rss": 82530304,
+          "pss": 76195840,
+          "cpu_ms": 1680.0,
+          "threads": 3,
+          "peak_rss": 82530304
+        },
+        "settled": {
+          "rss": 82530304,
+          "pss": 76195840,
+          "cpu_ms": 1680.0,
+          "threads": 3,
+          "peak_rss": 82530304
+        }
+      },
+      "before": {
+        "ready_ms": 564.133,
+        "ready": {
+          "rss": 36392960,
+          "pss": 30240768,
+          "cpu_ms": 550.0,
+          "threads": 1,
+          "peak_rss": 36392960
+        },
+        "path": {
+          "/templates": {
+            "ms": 1321.259,
+            "bytes": 28076,
+            "rss": 80388096,
+            "pss": 74188800,
+            "cpu_ms": 1850.0,
+            "threads": 3,
+            "peak_rss": 80388096
+          },
+          "/": {
+            "ms": 154.77,
+            "bytes": 54586,
+            "rss": 86159360,
+            "pss": 79960064,
+            "cpu_ms": 2010.0,
+            "threads": 3,
+            "peak_rss": 86159360
+          },
+          "/inbox": {
+            "ms": 129.827,
+            "bytes": 7382,
+            "rss": 88842240,
+            "pss": 82642944,
+            "cpu_ms": 2150.0,
+            "threads": 3,
+            "peak_rss": 89620480
+          },
+          "/address-book": {
+            "ms": 49.641,
+            "bytes": 8355,
+            "rss": 88846336,
+            "pss": 82647040,
+            "cpu_ms": 2200.0,
+            "threads": 3,
+            "peak_rss": 89620480
+          },
+          "/crm?library=dealer": {
+            "ms": 204.526,
+            "bytes": 45128,
+            "rss": 88862720,
+            "pss": 82663424,
+            "cpu_ms": 2400.0,
+            "threads": 3,
+            "peak_rss": 89620480
+          },
+          "/send-records": {
+            "ms": 41.274,
+            "bytes": 5378,
+            "rss": 88862720,
+            "pss": 82663424,
+            "cpu_ms": 2430.0,
+            "threads": 3,
+            "peak_rss": 89620480
+          },
+          "/settings": {
+            "ms": 136.687,
+            "bytes": 15726,
+            "rss": 88870912,
+            "pss": 82671616,
+            "cpu_ms": 2550.0,
+            "threads": 3,
+            "peak_rss": 89620480
+          },
+          "/planner": {
+            "ms": 150.448,
+            "bytes": 9804,
+            "rss": 88875008,
+            "pss": 82675712,
+            "cpu_ms": 2690.0,
+            "threads": 3,
+            "peak_rss": 89620480
+          }
+        },
+        "repeat_ms": [
+          8.715,
+          9.477,
+          5.435
+        ],
+        "total_ms": 2188.432,
+        "full": {
+          "rss": 88875008,
+          "pss": 82675712,
+          "cpu_ms": 2690.0,
+          "threads": 3,
+          "peak_rss": 89620480
+        },
+        "settled": {
+          "rss": 88875008,
+          "pss": 82675712,
+          "cpu_ms": 2690.0,
+          "threads": 3,
+          "peak_rss": 89620480
+        }
+      }
+    },
+    {
+      "before": {
+        "ready_ms": 608.648,
+        "ready": {
+          "rss": 36208640,
+          "pss": 29988864,
+          "cpu_ms": 590.0,
+          "threads": 1,
+          "peak_rss": 36208640
+        },
+        "path": {
+          "/templates": {
+            "ms": 1281.509,
+            "bytes": 28076,
+            "rss": 80257024,
+            "pss": 73990144,
+            "cpu_ms": 1870.0,
+            "threads": 3,
+            "peak_rss": 80257024
+          },
+          "/": {
+            "ms": 175.656,
+            "bytes": 54586,
+            "rss": 86044672,
+            "pss": 79777792,
+            "cpu_ms": 2060.0,
+            "threads": 3,
+            "peak_rss": 86044672
+          },
+          "/inbox": {
+            "ms": 110.27,
+            "bytes": 7382,
+            "rss": 88739840,
+            "pss": 82472960,
+            "cpu_ms": 2170.0,
+            "threads": 3,
+            "peak_rss": 89518080
+          },
+          "/address-book": {
+            "ms": 21.999,
+            "bytes": 8355,
+            "rss": 88739840,
+            "pss": 82472960,
+            "cpu_ms": 2190.0,
+            "threads": 3,
+            "peak_rss": 89518080
+          },
+          "/crm?library=dealer": {
+            "ms": 119.487,
+            "bytes": 45128,
+            "rss": 88752128,
+            "pss": 82485248,
+            "cpu_ms": 2300.0,
+            "threads": 3,
+            "peak_rss": 89518080
+          },
+          "/send-records": {
+            "ms": 34.347,
+            "bytes": 5378,
+            "rss": 88752128,
+            "pss": 82485248,
+            "cpu_ms": 2330.0,
+            "threads": 3,
+            "peak_rss": 89518080
+          },
+          "/settings": {
+            "ms": 69.473,
+            "bytes": 15726,
+            "rss": 88760320,
+            "pss": 82493440,
+            "cpu_ms": 2400.0,
+            "threads": 3,
+            "peak_rss": 89518080
+          },
+          "/planner": {
+            "ms": 98.751,
+            "bytes": 9804,
+            "rss": 88764416,
+            "pss": 82497536,
+            "cpu_ms": 2500.0,
+            "threads": 3,
+            "peak_rss": 89518080
+          }
+        },
+        "repeat_ms": [
+          6.115,
+          7.787,
+          7.626
+        ],
+        "total_ms": 1911.492,
+        "full": {
+          "rss": 88764416,
+          "pss": 82497536,
+          "cpu_ms": 2500.0,
+          "threads": 3,
+          "peak_rss": 89518080
+        },
+        "settled": {
+          "rss": 88764416,
+          "pss": 82497536,
+          "cpu_ms": 2500.0,
+          "threads": 3,
+          "peak_rss": 89518080
+        }
+      },
+      "after": {
+        "ready_ms": 395.533,
+        "ready": {
+          "rss": 36012032,
+          "pss": 29804544,
+          "cpu_ms": 380.0,
+          "threads": 1,
+          "peak_rss": 36012032
+        },
+        "path": {
+          "/templates": {
+            "ms": 1404.716,
+            "bytes": 28076,
+            "rss": 79175680,
+            "pss": 72931328,
+            "cpu_ms": 1770.0,
+            "threads": 3,
+            "peak_rss": 79175680
+          },
+          "/": {
+            "ms": 66.204,
+            "bytes": 54586,
+            "rss": 81391616,
+            "pss": 75147264,
+            "cpu_ms": 1850.0,
+            "threads": 3,
+            "peak_rss": 81391616
+          },
+          "/inbox": {
+            "ms": 6.946,
+            "bytes": 7382,
+            "rss": 81432576,
+            "pss": 75188224,
+            "cpu_ms": 1860.0,
+            "threads": 3,
+            "peak_rss": 81432576
+          },
+          "/address-book": {
+            "ms": 12.464,
+            "bytes": 8355,
+            "rss": 81461248,
+            "pss": 75216896,
+            "cpu_ms": 1870.0,
+            "threads": 3,
+            "peak_rss": 81461248
+          },
+          "/crm?library=dealer": {
+            "ms": 36.731,
+            "bytes": 45128,
+            "rss": 81965056,
+            "pss": 75720704,
+            "cpu_ms": 1910.0,
+            "threads": 3,
+            "peak_rss": 81965056
+          },
+          "/send-records": {
+            "ms": 14.06,
+            "bytes": 5378,
+            "rss": 82071552,
+            "pss": 75827200,
+            "cpu_ms": 1920.0,
+            "threads": 3,
+            "peak_rss": 82071552
+          },
+          "/settings": {
+            "ms": 14.72,
+            "bytes": 15726,
+            "rss": 82165760,
+            "pss": 75921408,
+            "cpu_ms": 1930.0,
+            "threads": 3,
+            "peak_rss": 82165760
+          },
+          "/planner": {
+            "ms": 7.822,
+            "bytes": 9804,
+            "rss": 82223104,
+            "pss": 75978752,
+            "cpu_ms": 1930.0,
+            "threads": 3,
+            "peak_rss": 82223104
+          }
+        },
+        "repeat_ms": [
+          9.341,
+          3.019,
+          3.601
+        ],
+        "total_ms": 1563.663,
+        "full": {
+          "rss": 82223104,
+          "pss": 75978752,
+          "cpu_ms": 1930.0,
+          "threads": 3,
+          "peak_rss": 82223104
+        },
+        "settled": {
+          "rss": 82223104,
+          "pss": 75978752,
+          "cpu_ms": 1930.0,
+          "threads": 3,
+          "peak_rss": 82223104
+        }
+      }
+    },
+    {
+      "after": {
+        "ready_ms": 386.311,
+        "ready": {
+          "rss": 35975168,
+          "pss": 29769728,
+          "cpu_ms": 370.0,
+          "threads": 1,
+          "peak_rss": 35975168
+        },
+        "path": {
+          "/templates": {
+            "ms": 1653.149,
+            "bytes": 28076,
+            "rss": 79138816,
+            "pss": 72896512,
+            "cpu_ms": 2010.0,
+            "threads": 3,
+            "peak_rss": 79138816
+          },
+          "/": {
+            "ms": 64.828,
+            "bytes": 54586,
+            "rss": 81346560,
+            "pss": 75104256,
+            "cpu_ms": 2110.0,
+            "threads": 3,
+            "peak_rss": 81346560
+          },
+          "/inbox": {
+            "ms": 5.865,
+            "bytes": 7382,
+            "rss": 81387520,
+            "pss": 75145216,
+            "cpu_ms": 2110.0,
+            "threads": 3,
+            "peak_rss": 81387520
+          },
+          "/address-book": {
+            "ms": 9.145,
+            "bytes": 8355,
+            "rss": 81412096,
+            "pss": 75169792,
+            "cpu_ms": 2120.0,
+            "threads": 3,
+            "peak_rss": 81412096
+          },
+          "/crm?library=dealer": {
+            "ms": 31.404,
+            "bytes": 45128,
+            "rss": 81960960,
+            "pss": 75718656,
+            "cpu_ms": 2150.0,
+            "threads": 3,
+            "peak_rss": 81960960
+          },
+          "/send-records": {
+            "ms": 15.287,
+            "bytes": 5378,
+            "rss": 82067456,
+            "pss": 75825152,
+            "cpu_ms": 2160.0,
+            "threads": 3,
+            "peak_rss": 82067456
+          },
+          "/settings": {
+            "ms": 14.087,
+            "bytes": 15726,
+            "rss": 82137088,
+            "pss": 75894784,
+            "cpu_ms": 2170.0,
+            "threads": 3,
+            "peak_rss": 82137088
+          },
+          "/planner": {
+            "ms": 7.178,
+            "bytes": 9804,
+            "rss": 82182144,
+            "pss": 75939840,
+            "cpu_ms": 2180.0,
+            "threads": 3,
+            "peak_rss": 82182144
+          }
+        },
+        "repeat_ms": [
+          14.87,
+          12.663,
+          7.565
+        ],
+        "total_ms": 1800.943,
+        "full": {
+          "rss": 82182144,
+          "pss": 75939840,
+          "cpu_ms": 2180.0,
+          "threads": 3,
+          "peak_rss": 82182144
+        },
+        "settled": {
+          "rss": 82182144,
+          "pss": 75939840,
+          "cpu_ms": 2180.0,
+          "threads": 3,
+          "peak_rss": 82182144
+        }
+      },
+      "before": {
+        "ready_ms": 559.87,
+        "ready": {
+          "rss": 36290560,
+          "pss": 30140416,
+          "cpu_ms": 530.0,
+          "threads": 1,
+          "peak_rss": 36290560
+        },
+        "path": {
+          "/templates": {
+            "ms": 1173.589,
+            "bytes": 28076,
+            "rss": 80351232,
+            "pss": 74153984,
+            "cpu_ms": 1710.0,
+            "threads": 3,
+            "peak_rss": 80351232
+          },
+          "/": {
+            "ms": 204.702,
+            "bytes": 54586,
+            "rss": 86118400,
+            "pss": 79921152,
+            "cpu_ms": 1940.0,
+            "threads": 3,
+            "peak_rss": 86118400
+          },
+          "/inbox": {
+            "ms": 98.257,
+            "bytes": 7382,
+            "rss": 89030656,
+            "pss": 82833408,
+            "cpu_ms": 2030.0,
+            "threads": 3,
+            "peak_rss": 89530368
+          },
+          "/address-book": {
+            "ms": 21.715,
+            "bytes": 8355,
+            "rss": 89030656,
+            "pss": 82833408,
+            "cpu_ms": 2060.0,
+            "threads": 3,
+            "peak_rss": 89530368
+          },
+          "/crm?library=dealer": {
+            "ms": 65.467,
+            "bytes": 45128,
+            "rss": 89042944,
+            "pss": 82845696,
+            "cpu_ms": 2120.0,
+            "threads": 3,
+            "peak_rss": 89530368
+          },
+          "/send-records": {
+            "ms": 27.115,
+            "bytes": 5378,
+            "rss": 89042944,
+            "pss": 82845696,
+            "cpu_ms": 2150.0,
+            "threads": 3,
+            "peak_rss": 89530368
+          },
+          "/settings": {
+            "ms": 49.173,
+            "bytes": 15726,
+            "rss": 89051136,
+            "pss": 82853888,
+            "cpu_ms": 2200.0,
+            "threads": 3,
+            "peak_rss": 89530368
+          },
+          "/planner": {
+            "ms": 88.37,
+            "bytes": 9804,
+            "rss": 89055232,
+            "pss": 82857984,
+            "cpu_ms": 2290.0,
+            "threads": 3,
+            "peak_rss": 89530368
+          }
+        },
+        "repeat_ms": [
+          10.374,
+          6.926,
+          13.873
+        ],
+        "total_ms": 1728.388,
+        "full": {
+          "rss": 89055232,
+          "pss": 82857984,
+          "cpu_ms": 2290.0,
+          "threads": 3,
+          "peak_rss": 89530368
+        },
+        "settled": {
+          "rss": 89055232,
+          "pss": 82857984,
+          "cpu_ms": 2290.0,
+          "threads": 3,
+          "peak_rss": 89530368
+        }
+      }
+    },
+    {
+      "before": {
+        "ready_ms": 516.25,
+        "ready": {
+          "rss": 36413440,
+          "pss": 30251008,
+          "cpu_ms": 500.0,
+          "threads": 1,
+          "peak_rss": 36413440
+        },
+        "path": {
+          "/templates": {
+            "ms": 1416.231,
+            "bytes": 28076,
+            "rss": 80678912,
+            "pss": 74469376,
+            "cpu_ms": 1900.0,
+            "threads": 3,
+            "peak_rss": 80678912
+          },
+          "/": {
+            "ms": 192.814,
+            "bytes": 54586,
+            "rss": 86433792,
+            "pss": 80224256,
+            "cpu_ms": 2110.0,
+            "threads": 3,
+            "peak_rss": 86433792
+          },
+          "/inbox": {
+            "ms": 120.742,
+            "bytes": 7382,
+            "rss": 88670208,
+            "pss": 82460672,
+            "cpu_ms": 2230.0,
+            "threads": 3,
+            "peak_rss": 89812992
+          },
+          "/address-book": {
+            "ms": 18.308,
+            "bytes": 8355,
+            "rss": 88674304,
+            "pss": 82464768,
+            "cpu_ms": 2250.0,
+            "threads": 3,
+            "peak_rss": 89812992
+          },
+          "/crm?library=dealer": {
+            "ms": 59.359,
+            "bytes": 45128,
+            "rss": 88690688,
+            "pss": 82481152,
+            "cpu_ms": 2300.0,
+            "threads": 3,
+            "peak_rss": 89812992
+          },
+          "/send-records": {
+            "ms": 26.558,
+            "bytes": 5378,
+            "rss": 88690688,
+            "pss": 82481152,
+            "cpu_ms": 2320.0,
+            "threads": 3,
+            "peak_rss": 89812992
+          },
+          "/settings": {
+            "ms": 51.853,
+            "bytes": 15726,
+            "rss": 88698880,
+            "pss": 82489344,
+            "cpu_ms": 2370.0,
+            "threads": 3,
+            "peak_rss": 89812992
+          },
+          "/planner": {
+            "ms": 97.769,
+            "bytes": 9804,
+            "rss": 88702976,
+            "pss": 82493440,
+            "cpu_ms": 2470.0,
+            "threads": 3,
+            "peak_rss": 89812992
+          }
+        },
+        "repeat_ms": [
+          9.234,
+          7.984,
+          12.88
+        ],
+        "total_ms": 1983.634,
+        "full": {
+          "rss": 88702976,
+          "pss": 82493440,
+          "cpu_ms": 2470.0,
+          "threads": 3,
+          "peak_rss": 89812992
+        },
+        "settled": {
+          "rss": 88702976,
+          "pss": 82493440,
+          "cpu_ms": 2470.0,
+          "threads": 3,
+          "peak_rss": 89812992
+        }
+      },
+      "after": {
+        "ready_ms": 418.813,
+        "ready": {
+          "rss": 36163584,
+          "pss": 29913088,
+          "cpu_ms": 410.0,
+          "threads": 1,
+          "peak_rss": 36163584
+        },
+        "path": {
+          "/templates": {
+            "ms": 1233.439,
+            "bytes": 28076,
+            "rss": 79405056,
+            "pss": 73117696,
+            "cpu_ms": 1630.0,
+            "threads": 3,
+            "peak_rss": 79405056
+          },
+          "/": {
+            "ms": 83.321,
+            "bytes": 54586,
+            "rss": 81616896,
+            "pss": 75329536,
+            "cpu_ms": 1730.0,
+            "threads": 3,
+            "peak_rss": 81616896
+          },
+          "/inbox": {
+            "ms": 7.387,
+            "bytes": 7382,
+            "rss": 81657856,
+            "pss": 75370496,
+            "cpu_ms": 1740.0,
+            "threads": 3,
+            "peak_rss": 81657856
+          },
+          "/address-book": {
+            "ms": 9.16,
+            "bytes": 8355,
+            "rss": 81690624,
+            "pss": 75403264,
+            "cpu_ms": 1750.0,
+            "threads": 3,
+            "peak_rss": 81690624
+          },
+          "/crm?library=dealer": {
+            "ms": 35.499,
+            "bytes": 45128,
+            "rss": 82223104,
+            "pss": 75935744,
+            "cpu_ms": 1780.0,
+            "threads": 3,
+            "peak_rss": 82223104
+          },
+          "/send-records": {
+            "ms": 15.445,
+            "bytes": 5378,
+            "rss": 82333696,
+            "pss": 76046336,
+            "cpu_ms": 1780.0,
+            "threads": 3,
+            "peak_rss": 82333696
+          },
+          "/settings": {
+            "ms": 19.856,
+            "bytes": 15726,
+            "rss": 82411520,
+            "pss": 76124160,
+            "cpu_ms": 1800.0,
+            "threads": 3,
+            "peak_rss": 82411520
+          },
+          "/planner": {
+            "ms": 11.898,
+            "bytes": 9804,
+            "rss": 82448384,
+            "pss": 76161024,
+            "cpu_ms": 1810.0,
+            "threads": 3,
+            "peak_rss": 82448384
+          }
+        },
+        "repeat_ms": [
+          7.828,
+          8.982,
+          7.521
+        ],
+        "total_ms": 1416.005,
+        "full": {
+          "rss": 82448384,
+          "pss": 76161024,
+          "cpu_ms": 1810.0,
+          "threads": 3,
+          "peak_rss": 82448384
+        },
+        "settled": {
+          "rss": 82448384,
+          "pss": 76161024,
+          "cpu_ms": 1810.0,
+          "threads": 3,
+          "peak_rss": 82448384
+        }
+      }
+    }
+  ],
+  "trace": [
+    {
+      "before": {
+        "ready_ms": 522.527,
+        "ready": {
+          "rss": 36470784,
+          "pss": 30201856,
+          "cpu_ms": 510.0,
+          "threads": 1,
+          "peak_rss": 36470784
+        },
+        "path": {
+          "/": {
+            "ms": 87.774,
+            "bytes": 54586,
+            "rss": 41807872,
+            "pss": 35538944,
+            "cpu_ms": 590.0,
+            "threads": 2,
+            "peak_rss": 41807872
+          },
+          "/inbox": {
+            "ms": 39.263,
+            "bytes": 7382,
+            "rss": 44244992,
+            "pss": 37976064,
+            "cpu_ms": 630.0,
+            "threads": 2,
+            "peak_rss": 45199360
+          },
+          "/address-book": {
+            "ms": 10.639,
+            "bytes": 8355,
+            "rss": 44244992,
+            "pss": 37976064,
+            "cpu_ms": 640.0,
+            "threads": 2,
+            "peak_rss": 45199360
+          },
+          "/crm?library=dealer": {
+            "ms": 748.289,
+            "bytes": 45128,
+            "rss": 82878464,
+            "pss": 76562432,
+            "cpu_ms": 1390.0,
+            "threads": 3,
+            "peak_rss": 82878464
+          },
+          "/send-records": {
+            "ms": 19.073,
+            "bytes": 5378,
+            "rss": 82898944,
+            "pss": 76582912,
+            "cpu_ms": 1410.0,
+            "threads": 3,
+            "peak_rss": 82898944
+          },
+          "/templates": {
+            "ms": 17.254,
+            "bytes": 28076,
+            "rss": 82960384,
+            "pss": 76644352,
+            "cpu_ms": 1420.0,
+            "threads": 3,
+            "peak_rss": 82960384
+          },
+          "/settings": {
+            "ms": 34.241,
+            "bytes": 15726,
+            "rss": 83509248,
+            "pss": 77193216,
+            "cpu_ms": 1460.0,
+            "threads": 3,
+            "peak_rss": 83509248
+          },
+          "/planner": {
+            "ms": 13.378,
+            "bytes": 9804,
+            "rss": 83517440,
+            "pss": 77201408,
+            "cpu_ms": 1470.0,
+            "threads": 3,
+            "peak_rss": 83517440
+          }
+        },
+        "repeat_ms": [
+          5.544,
+          3.123,
+          6.72
+        ],
+        "total_ms": 969.911,
+        "full": {
+          "rss": 83517440,
+          "pss": 77201408,
+          "cpu_ms": 1470.0,
+          "threads": 3,
+          "peak_rss": 83517440
+        },
+        "settled": {
+          "rss": 83517440,
+          "pss": 77201408,
+          "cpu_ms": 1470.0,
+          "threads": 3,
+          "peak_rss": 83517440
+        },
+        "imports": [
+          [
+            "asyncio",
+            210.276,
+            14319616
+          ],
+          [
+            "uvicorn",
+            95.352,
+            4100096
+          ],
+          [
+            "app.server",
+            306.171,
+            18558976
+          ],
+          [
+            "anyio",
+            1.327,
+            77824
+          ],
+          [
+            "starlette",
+            0.032,
+            0
+          ],
+          [
+            "jinja2",
+            36.186,
+            1437696
+          ],
+          [
+            "app.entry",
+            83.319,
+            2916352
+          ],
+          [
+            "pydantic_core",
+            14.436,
+            2940928
+          ],
+          [
+            "pydantic",
+            20.277,
+            2945024
+          ],
+          [
+            "email_validator",
+            28.631,
+            286720
+          ],
+          [
+            "fastapi",
+            185.523,
+            8634368
+          ],
+          [
+            "sqlalchemy",
+            146.244,
+            11452416
+          ],
+          [
+            "sqlmodel",
+            10.825,
+            266240
+          ],
+          [
+            "app.db",
+            12.14,
+            798720
+          ],
+          [
+            "app.models",
+            95.903,
+            3055616
+          ],
+          [
+            "app.services.email_quality",
+            0.974,
+            8192
+          ],
+          [
+            "app.services.mailer",
+            14.559,
+            1302528
+          ],
+          [
+            "app.services.signatures",
+            1.166,
+            16384
+          ],
+          [
+            "app.services.no_go_companies",
+            0.294,
+            4096
+          ],
+          [
+            "app.services.importer",
+            5.248,
+            28672
+          ],
+          [
+            "app.services.queue",
+            26.987,
+            1392640
+          ],
+          [
+            "app.scheduler",
+            37.655,
+            3108864
+          ],
+          [
+            "app.seed",
+            0.097,
+            4096
+          ],
+          [
+            "app.services.reports",
+            0.418,
+            4096
+          ],
+          [
+            "app.main",
+            646.271,
+            34189312
+          ],
+          [
+            "startup",
+            44.698,
+            1724416
+          ]
+        ]
+      },
+      "after": {
+        "ready_ms": 364.249,
+        "ready": {
+          "rss": 36257792,
+          "pss": 29988864,
+          "cpu_ms": 350.0,
+          "threads": 1,
+          "peak_rss": 36257792
+        },
+        "path": {
+          "/": {
+            "ms": 24.196,
+            "bytes": 54586,
+            "rss": 37355520,
+            "pss": 31086592,
+            "cpu_ms": 370.0,
+            "threads": 2,
+            "peak_rss": 37916672
+          },
+          "/inbox": {
+            "ms": 5.732,
+            "bytes": 7382,
+            "rss": 37388288,
+            "pss": 31119360,
+            "cpu_ms": 380.0,
+            "threads": 2,
+            "peak_rss": 37916672
+          },
+          "/address-book": {
+            "ms": 10.33,
+            "bytes": 8355,
+            "rss": 37408768,
+            "pss": 31139840,
+            "cpu_ms": 390.0,
+            "threads": 2,
+            "peak_rss": 37916672
+          },
+          "/crm?library=dealer": {
+            "ms": 11.133,
+            "bytes": 45128,
+            "rss": 37769216,
+            "pss": 31500288,
+            "cpu_ms": 400.0,
+            "threads": 2,
+            "peak_rss": 37916672
+          },
+          "/send-records": {
+            "ms": 7.911,
+            "bytes": 5378,
+            "rss": 37781504,
+            "pss": 31512576,
+            "cpu_ms": 410.0,
+            "threads": 2,
+            "peak_rss": 37916672
+          },
+          "/templates": {
+            "ms": 1211.312,
+            "bytes": 28076,
+            "rss": 79908864,
+            "pss": 73603072,
+            "cpu_ms": 1610.0,
+            "threads": 3,
+            "peak_rss": 79908864
+          },
+          "/settings": {
+            "ms": 20.036,
+            "bytes": 15726,
+            "rss": 80138240,
+            "pss": 73832448,
+            "cpu_ms": 1630.0,
+            "threads": 3,
+            "peak_rss": 80138240
+          },
+          "/planner": {
+            "ms": 6.314,
+            "bytes": 9804,
+            "rss": 80179200,
+            "pss": 73873408,
+            "cpu_ms": 1640.0,
+            "threads": 3,
+            "peak_rss": 80179200
+          }
+        },
+        "repeat_ms": [
+          4.193,
+          9.322,
+          4.001
+        ],
+        "total_ms": 1296.964,
+        "full": {
+          "rss": 80179200,
+          "pss": 73873408,
+          "cpu_ms": 1640.0,
+          "threads": 3,
+          "peak_rss": 80179200
+        },
+        "settled": {
+          "rss": 80179200,
+          "pss": 73873408,
+          "cpu_ms": 1640.0,
+          "threads": 3,
+          "peak_rss": 80179200
+        },
+        "imports": [
+          [
+            "asyncio",
+            79.535,
+            10559488
+          ],
+          [
+            "uvicorn",
+            96.482,
+            7585792
+          ],
+          [
+            "app.server",
+            176.573,
+            18284544
+          ],
+          [
+            "anyio",
+            0.996,
+            57344
+          ],
+          [
+            "starlette",
+            0.041,
+            0
+          ],
+          [
+            "jinja2",
+            31.247,
+            1523712
+          ],
+          [
+            "app.entry",
+            73.297,
+            2912256
+          ],
+          [
+            "pydantic_core",
+            35.333,
+            3989504
+          ],
+          [
+            "pydantic",
+            48.71,
+            4292608
+          ],
+          [
+            "email_validator",
+            32.98,
+            552960
+          ],
+          [
+            "fastapi",
+            348.708,
+            14176256
+          ],
+          [
+            "sqlalchemy",
+            236.617,
+            11444224
+          ],
+          [
+            "sqlmodel",
+            18.506,
+            274432
+          ],
+          [
+            "app.db",
+            23.765,
+            798720
+          ],
+          [
+            "app.models",
+            165.684,
+            3055616
+          ],
+          [
+            "app.services.email_quality",
+            0.977,
+            8192
+          ],
+          [
+            "app.services.mailer",
+            22.195,
+            1282048
+          ],
+          [
+            "app.services.signatures",
+            1.234,
+            16384
+          ],
+          [
+            "app.services.no_go_companies",
+            0.143,
+            0
+          ],
+          [
+            "app.services.importer",
+            12.928,
+            28672
+          ],
+          [
+            "app.services.queue",
+            45.433,
+            1368064
+          ],
+          [
+            "app.scheduler",
+            65.602,
+            3059712
+          ],
+          [
+            "app.seed",
+            0.059,
+            0
+          ],
+          [
+            "app.services.reports",
+            0.358,
+            0
+          ],
+          [
+            "app.main",
+            1121.432,
+            39997440
+          ],
+          [
+            "startup",
+            72.267,
+            1781760
+          ]
+        ]
+      }
+    }
+  ]
+}
