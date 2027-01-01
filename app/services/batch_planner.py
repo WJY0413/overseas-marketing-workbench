@@ -22,6 +22,10 @@ from app.services.no_go_companies import is_no_go_company
 from app.services.email_quality import validate_contact_email
 from app.services.importer import email_match_key
 from app.services.queue import primary_contact_rank
+from app.services.rotation import (
+    SCOPE_GENERAL, SCOPE_MANUAL_ONLY, SCOPE_SPORTS_LINE_MARKING, VALID_SCOPES,
+    SPECIALIST_DEFAULT_KEYWORDS, _normal, ensure_rotation_policies, ensure_rotation_policy,
+)
 from app.services.render_validation import template_references_field
 from app.services.suppression import suppression_matches_email
 from app.services.template_targeting import product_match_score, template_matches_target
@@ -29,86 +33,11 @@ from app.time_utils import persisted_utc, utc_now
 
 SUCCESS_STATUSES = {"sent", "delivered", "accepted"}
 ACTIVE_DRAFT_STATUSES = {"pending_review", "approved", "queued", "sending", "send_unknown"}
-SCOPE_GENERAL = "general"
-SCOPE_SPORTS_LINE_MARKING = "sports_line_marking"
-SCOPE_MANUAL_ONLY = "manual_only"
-VALID_SCOPES = {SCOPE_GENERAL, SCOPE_SPORTS_LINE_MARKING, SCOPE_MANUAL_ONLY}
-SPECIALIST_DEFAULT_KEYWORDS = "sports,line marking,linemarking,pitch marking,stadium,football,golf,turf"
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 COMPANY_SUCCESS_COOLDOWN_HOURS = 48
 RECIPIENT_SUCCESS_COOLDOWN_DAYS = 7
 PLANNER_BATCH_SIZE = 125
 EMAIL_PLANNER_LIBRARIES = {"terminal", "dealer"}
-
-
-def _normal(value: object) -> str:
-    return " ".join(str(value or "").casefold().split())
-
-
-def _initial_policy(template: EmailTemplate) -> tuple[str, str | None, bool]:
-    """One-time policy defaults for known specialist content, by name not ID."""
-    if template_references_field(template, "region"):
-        return SCOPE_MANUAL_ONLY, None, False
-    name = _normal(template.name)
-    if "robotics portfolio" in name:
-        return SCOPE_MANUAL_ONLY, None, False
-    if "paintmaster" in name and ("tour" in name or "dealer" in name):
-        return SCOPE_SPORTS_LINE_MARKING, SPECIALIST_DEFAULT_KEYWORDS, True
-    return SCOPE_GENERAL, None, True
-
-
-def ensure_rotation_policy(
-    session: Session,
-    template: EmailTemplate,
-    *,
-    replaces_template_id: int | None = None,
-) -> TemplateRotationPolicy:
-    """Create a policy once; immutable template versions inherit their policy."""
-    existing = session.exec(
-        select(TemplateRotationPolicy).where(TemplateRotationPolicy.template_id == template.id)
-    ).first()
-    if existing:
-        if template_references_field(template, "region"):
-            existing.scope = SCOPE_MANUAL_ONLY
-            existing.match_keywords = None
-            existing.is_enabled = False
-            session.add(existing)
-        return existing
-    previous = session.exec(
-        select(TemplateRotationPolicy).where(TemplateRotationPolicy.template_id == replaces_template_id)
-    ).first() if replaces_template_id else None
-    if previous:
-        policy = TemplateRotationPolicy(
-            template_id=template.id,
-            scope=previous.scope,
-            match_keywords=previous.match_keywords,
-            priority=previous.priority,
-            is_enabled=previous.is_enabled,
-        )
-    else:
-        scope, keywords, enabled = _initial_policy(template)
-        policy = TemplateRotationPolicy(
-            template_id=template.id,
-            scope=scope,
-            match_keywords=keywords,
-            priority=template.id or 100,
-            is_enabled=enabled,
-        )
-    if template_references_field(template, "region"):
-        policy.scope = SCOPE_MANUAL_ONLY
-        policy.match_keywords = None
-        policy.is_enabled = False
-    session.add(policy)
-    return policy
-
-
-def ensure_rotation_policies(session: Session) -> None:
-    """Backfill policies for existing first-touch templates during startup only."""
-    templates = session.exec(
-        select(EmailTemplate).where(EmailTemplate.template_type == "first_touch")
-    ).all()
-    for template in templates:
-        ensure_rotation_policy(session, template)
 
 
 def _keyword_list(value: str | None) -> list[str]:

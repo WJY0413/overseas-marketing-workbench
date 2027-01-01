@@ -1,15 +1,17 @@
-from sqlmodel import Session, select
-
-from app.db import engine
-from app.models import EmailTemplate, FollowUpRule
+FIRST_NAME = "First Touch - Distributor"
+FOLLOW_NAME = "Follow-up - No Reply"
 
 
 def seed_defaults() -> None:
+    from sqlmodel import Session, select
+    from app.db import engine
+    from app.models import EmailTemplate, FollowUpRule
+
     with Session(engine) as session:
-        first_touch = session.exec(select(EmailTemplate).where(EmailTemplate.name == "First Touch - Distributor")).first()
+        first_touch = session.exec(select(EmailTemplate).where(EmailTemplate.name == FIRST_NAME)).first()
         if first_touch is None:
             first_touch = EmailTemplate(
-                name="First Touch - Distributor",
+                name=FIRST_NAME,
                 template_type="first_touch",
                 subject="Exploring cooperation with {{ company }}",
                 body_html=(
@@ -33,10 +35,10 @@ def seed_defaults() -> None:
             session.commit()
             session.refresh(first_touch)
 
-        follow_up = session.exec(select(EmailTemplate).where(EmailTemplate.name == "Follow-up - No Reply")).first()
+        follow_up = session.exec(select(EmailTemplate).where(EmailTemplate.name == FOLLOW_NAME)).first()
         if follow_up is None:
             follow_up = EmailTemplate(
-                name="Follow-up - No Reply",
+                name=FOLLOW_NAME,
                 template_type="follow_up",
                 subject="Re: Exploring cooperation with {{ company }}",
                 body_html=(

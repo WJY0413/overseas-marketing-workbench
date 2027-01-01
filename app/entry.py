@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import re
 import sqlite3
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
@@ -94,12 +95,14 @@ class Core:
         if (
             scope["type"] == "http"
             and scope["method"] == "POST"
-            and scope["path"] == "/crm/companies"
+            and (
+                scope["path"] in ("/crm/companies", "/templates")
+                or re.fullmatch(r"/templates/[0-9]{1,18}/settings", scope["path"])
+            )
             and self.app is None
             and not self.failed
         ):
             from starlette.requests import Request
-            from app.services.company_entry import local_insert
 
             request = Request(scope, receive)
             length = request.headers.get("content-length", "")
@@ -115,9 +118,18 @@ class Core:
                 form = await request.form()
                 async with self.lock:
                     if self.app is None and not self.failed:
-                        response = await run_in_threadpool(
-                            local_insert, form, _requires_recovery
-                        )
+                        if scope["path"] == "/crm/companies":
+                            from app.services.company_entry import local_insert
+
+                            response = await run_in_threadpool(
+                                local_insert, form, _requires_recovery
+                            )
+                        else:
+                            from app.catalog import local_save
+
+                            response = await run_in_threadpool(
+                                local_save, scope["path"], form, _requires_recovery
+                            )
                         if response is not None:
                             return await response(scope, receive, send)
                 # No transaction was applied. Let the canonical form validator run.
@@ -135,7 +147,12 @@ class Core:
         if (
             self.app is None
             and not self.failed
-            and scope["path"] in ("/", "/crm", "/send-records")
+            and scope["type"] == "http"
+            and (
+                scope["path"]
+                in ("/", "/crm", "/send-records", "/templates", "/settings", "/planner")
+                or re.fullmatch(r"/templates/[0-9]{1,18}/preview", scope["path"])
+            )
             and scope["method"] == "GET"
             and (scope["path"] != "/" or not scope.get("query_string"))
         ):
@@ -146,6 +163,13 @@ class Core:
 
             def render():
                 try:
+                    if path.startswith("/templates") or path in (
+                        "/settings",
+                        "/planner",
+                    ):
+                        from app.catalog import read
+
+                        return read(request, templates, _requires_recovery)
                     if path == "/":
                         from app.dashboard import snapshot
 

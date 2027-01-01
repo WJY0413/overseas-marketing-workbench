@@ -2,14 +2,11 @@ import json
 import logging
 from contextlib import ExitStack
 import os
-import re
 import string
 from base64 import b64decode
 from datetime import datetime, time, timedelta, timezone
-from html import escape, unescape
 from pathlib import Path
 from typing import Annotated, Literal
-from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile
@@ -20,7 +17,8 @@ from sqlalchemy import case, delete, func, insert, update
 from sqlalchemy.orm import defer, load_only
 from sqlmodel import Session, select
 
-from app import features
+from app import catalog, features
+from app.catalog import PLACEHOLDER_SENDER_EMAIL
 from app.services.crm_rules import CUSTOMER_LIBRARIES, _customer_library, _crm_company_rows
 from app.config import get_settings
 from app.db import create_db_and_tables, engine, get_session, is_unified_database
@@ -76,6 +74,11 @@ from app.services.queue import (
 from app.services.reports import attempt_metadata, export_sending_report, failed_activity_filter
 from app.services.batch_planner import build_batch_plan, ensure_rotation_policies, ensure_rotation_policy, update_rotation_policy
 from app.services.template_targeting import normalize_tag_text, template_target_issues
+from app.services.template_editor import (
+    _create_mail_template_version, _editable_mail_template, _editor_body_text,
+    _deactivate_same_name_templates, _html_to_text,
+    _normalize_template_body, _redirect_to, save_form,
+)
 from app.services.queue_state import reconcile_queue_state
 from app.services.power_awake import release_system_awake, sync_power_awake
 from app.services.sending_limits import DEFAULT_RECOMMENDED_DAILY_LIMIT, get_sending_limit_advice
@@ -85,6 +88,7 @@ from app.services.signatures import (
     DEFAULT_SIGNATURE_TEMPLATE_NAME,
     SIGNATURE_TEMPLATE_TYPE,
     country_rules_to_text,
+    sender_rules_to_text,
     get_signature_config,
     get_signature_template,
     is_signature_template,
@@ -93,7 +97,6 @@ from app.services.signatures import (
     parse_sender_rules_text,
     render_signature_html,
     save_signature_config,
-    sender_rules_to_text,
     signature_context,
     signature_source,
     upsert_signature_template,
@@ -118,7 +121,6 @@ PIXEL = b64decode("R0lGODlhAQABAPAAAP///wAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=="
 DRAFT_GENERATE_BATCH_SIZE = 50
 BOUNCED_EMAIL_NOTICE = "This bounced address is permanently suppressed. Enter another email."
 CRM_CANDIDATE_PAGE_SIZE = 10
-PLACEHOLDER_SENDER_EMAIL = "your.name@example.com"
 
 
 def attachment_paths_text(value: str | None) -> str:
@@ -232,11 +234,6 @@ def _redirect(message: str) -> RedirectResponse:
     return _redirect_to("/", message)
 
 
-def _redirect_to(path: str, message: str) -> RedirectResponse:
-    separator = "&" if "?" in path else "?"
-    return RedirectResponse(f"{path}{separator}message={quote(message, safe=':/(),;')}", status_code=303)
-
-
 def _update_env_value(key: str, value: str, env_path: Path = Path(".env")) -> None:
     lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
     updated = False
@@ -300,124 +297,8 @@ def _parse_delay_settings(
     return minimum, maximum
 
 
-def _normalize_template_body(body_html: str, *, text_file: bool = False) -> str:
-    body = body_html.strip()
-    if not body:
-        return ""
-    # Angle addresses in text files are content, not HTML tags. Keep the
-    # original body for rendering even when it contains actual markup.
-    markup = body
-    if text_file:
-        markup = re.sub(r"<(?:https?://[^\s<>]+|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)>", "", body, flags=re.I)
-    if re.search(r"<[a-zA-Z][\s\S]*>", markup):
-        return body
-    paragraphs = [
-        f"<p>{escape(paragraph).replace(chr(10), '<br>')}</p>"
-        for paragraph in re.split(r"\n\s*\n", body)
-        if paragraph.strip()
-    ]
-    return "\n".join(paragraphs) or f"<p>{escape(body)}</p>"
-
-
-def _html_to_text(html: str) -> str:
-    text = re.sub(r"(?i)<br\s*/?>", "\n", html)
-    text = re.sub(r"(?i)</p\s*>", "\n\n", text)
-    text = re.sub(r"<[^>]+>", "", text)
-    return re.sub(r"\n{3,}", "\n\n", text).strip()
-
-
-def _editor_body_text(html: str) -> str:
-    # Enter creates divs in the rich editor. Adjacent blocks share one line break.
-    text = re.sub(r"(?i)</div>[ \t\r\n]*<div(?:\s[^>]*)?>", "\n", html)
-    text = re.sub(r"(?i)</?div(?:\s[^>]*)?>", "\n", text)
-    # Decode once after stripping markup so literal angle brackets survive.
-    return unescape(_html_to_text(text))
-
-
 def _template_name_from_upload(filename: str | None) -> str:
     return Path(filename or "").stem.strip()
-
-
-def _signature_form(config: dict) -> dict:
-    return {
-        **config,
-        "country_rules_text": country_rules_to_text(config),
-        "sender_rules_text": sender_rules_to_text(config),
-    }
-
-
-def _deactivate_same_name_templates(session: Session, template_id: int | None, name: str) -> int | None:
-    """Return the unique active first-touch predecessor for rotation policy inheritance."""
-    duplicates = session.exec(
-        select(EmailTemplate).where(mail_template_filter(), EmailTemplate.name == name.strip())
-    ).all()
-    first_touch_ids = []
-    for duplicate in duplicates:
-        if duplicate.id != template_id:
-            if duplicate.is_active and duplicate.template_type == "first_touch":
-                first_touch_ids.append(duplicate.id)
-            duplicate.is_active = False
-            duplicate.updated_at = utc_now()
-            session.add(duplicate)
-    return first_touch_ids[0] if len(first_touch_ids) == 1 else None
-
-
-def _create_mail_template_version(
-    session: Session,
-    *,
-    name: str,
-    template_type: str,
-    subject: str,
-    body_html: str,
-    body_text: str | None,
-    cc_enabled: bool,
-    cc_emails: str | None,
-    target_countries: str = "通用",
-    target_types: str = "通用",
-    product_tags: str = "通用",
-    is_active: bool = True,
-    replaces_template_id: int | None = None,
-) -> EmailTemplate:
-    if template_type == SIGNATURE_TEMPLATE_TYPE:
-        raise TemplateFieldResolutionError("signature 是签名专用类型，请在“签名模板”区域保存或导入。")
-    validate_template_source(
-        subject=subject.strip(),
-        body_html=body_html,
-        body_text=body_text,
-    )
-    template = EmailTemplate(
-        name=name.strip(),
-        template_type=template_type,
-        subject=subject.strip(),
-        body_html=body_html,
-        body_text=body_text or None,
-        cc_enabled=cc_enabled,
-        cc_emails=cc_emails.strip() if cc_emails and cc_emails.strip() else None,
-        target_countries=normalize_tag_text(target_countries),
-        target_types=normalize_tag_text(target_types),
-        product_tags=normalize_tag_text(product_tags),
-        is_active=is_active,
-    )
-    session.add(template)
-    session.flush()
-    previous_first_touch = _deactivate_same_name_templates(session, template.id, template.name)
-    if template.template_type == "first_touch":
-        policy_source = replaces_template_id if replaces_template_id is not None else previous_first_touch
-        ensure_rotation_policy(session, template, replaces_template_id=policy_source)
-    if replaces_template_id is not None:
-        previous = session.get(EmailTemplate, replaces_template_id)
-        if previous is not None:
-            previous.is_active = False
-            session.add(previous)
-    if replaces_template_id is not None and is_active:
-        rules = session.exec(
-            select(FollowUpRule).where(FollowUpRule.template_id == replaces_template_id)
-        ).all()
-        for rule in rules:
-            rule.template_id = template.id
-            rule.updated_at = utc_now()
-            session.add(rule)
-    return template
 
 
 def _dashboard_stats(session: Session) -> dict[str, int]:
@@ -448,19 +329,7 @@ def _sender_usage(session: Session) -> list[dict]:
         .where(SenderAccount.email != PLACEHOLDER_SENDER_EMAIL)
         .order_by(SenderAccount.email)
     ).all()
-    usage = []
-    for sender in senders:
-        sent_today, unresolved_today = daily_sender_counts(session, sender)
-        usage.append({
-            "sender": sender,
-            "sent_today": sent_today,
-            "unresolved_today": unresolved_today,
-            "remaining": max(sender.daily_limit - sent_today - unresolved_today, 0),
-            "advice": get_sending_limit_advice(sender),
-            "send_timezone": sender_timezone(sender).key,
-            "send_windows": format_sender_windows(sender),
-        })
-    return usage
+    return [catalog.usage_item(sender, daily_sender_counts(session, sender)) for sender in senders]
 
 
 def _delivery_attempts(session: Session, unresolved: list[EmailDraft]) -> dict[int, dict]:
@@ -1277,25 +1146,11 @@ def update_send_mode(dry_run_email: str = Form("true")):
 
 @app.get("/settings")
 def settings_page(request: Request, message: str = "", session: Session = Depends(get_session)):
-    signature_config = get_signature_config(session)
-    signature_preview_html = ""
-    if signature_config.get("enabled", True):
-        signature_preview_html = render_signature_html(signature_config, signature_context(signature_config), session=session)
     return templates.TemplateResponse(
         "settings.html",
-        {
-            "request": request,
-            "settings": get_settings(),
-            "desktop_mode": getattr(app.state, "desktop", False),
-            "app_version": APP_VERSION,
-            "message": message,
-            "sender_usage": _sender_usage(session),
-            "default_recommended_daily_limit": DEFAULT_RECOMMENDED_DAILY_LIMIT,
-            "queue_paused": is_queue_paused(session),
-            "signature": _signature_form(signature_config),
-            "signature_preview_html": signature_preview_html,
-            "linkedin_library": library_info(get_settings()),
-        },
+        dict(request=request, settings=get_settings(), app_version=APP_VERSION, message=message,
+             **catalog.settings_context(signature_source(session), _sender_usage(session),
+                                        is_queue_paused(session), getattr(app.state, "desktop", False))),
     )
 
 
@@ -1898,8 +1753,7 @@ def template_preview(template_id: int, session: Session = Depends(get_session)):
     ).first()
     if row is None:
         raise HTTPException(404, "模板不存在或已停用")
-    return {"subject": row.subject, "cc": (row.cc_emails or "-") if row.cc_enabled else "未启用",
-            "body": row.body_html}
+    return catalog.preview(row)
 
 
 @app.get("/templates")
@@ -2003,26 +1857,9 @@ def create_template(
     product_tags: str = Form("通用"),
     session: Session = Depends(get_session),
 ):
-    body_html = _normalize_template_body(body_html)
-    body_text = body_text or _editor_body_text(body_html)
-    try:
-        _create_mail_template_version(
-            session,
-            name=name,
-            template_type=template_type,
-            subject=subject,
-            body_html=body_html,
-            body_text=body_text,
-            cc_enabled=cc_enabled,
-            cc_emails=cc_emails,
-            target_countries=target_countries,
-            target_types=target_types,
-            product_tags=product_tags,
-        )
-    except TemplateFieldResolutionError as exc:
-        return _redirect_to("/templates", str(exc))
-    session.commit()
-    return _redirect_to("/templates", "Template version saved with a new immutable ID.")
+    return save_form(session, name=name, template_type=template_type, subject=subject,
+                     body_html=body_html, body_text=body_text, cc_enabled=cc_enabled, cc_emails=cc_emails,
+                     target_countries=target_countries, target_types=target_types, product_tags=product_tags)
 
 
 @app.post("/templates/signature")
@@ -2059,18 +1896,6 @@ async def import_signature_template_file(
     return _redirect_to("/templates", error or "Signature DOCX imported into the shared template store.")
 
 
-def _editable_mail_template(session: Session, template_id: int, source_created_at: str | None) -> EmailTemplate | None:
-    template = session.get(EmailTemplate, template_id, populate_existing=True)
-    if template is None or not template.is_active or is_signature_template(template):
-        return None
-    # An unused template may be deleted and its numeric ID reused while a form is open.
-    if source_created_at is not None:
-        created_at = template.created_at.isoformat() if template.created_at else "unknown"
-        if source_created_at != created_at:
-            return None
-    return template
-
-
 @app.post("/templates/{template_id}/settings")
 def update_template(
     template_id: int,
@@ -2088,34 +1913,10 @@ def update_template(
     session: Session = Depends(get_session),
     source_created_at: Annotated[str | None, Form()] = None,
 ):
-    template = _editable_mail_template(session, template_id, source_created_at)
-    if template is None:
-        return _redirect_to("/templates", "Template changed or unavailable. Refresh the template list and try again.")
-    body_html = _normalize_template_body(body_html)
-    body_text = body_text or _editor_body_text(body_html)
-    try:
-        new_template = _create_mail_template_version(
-            session,
-            name=name,
-            template_type=template_type,
-            subject=subject,
-            body_html=body_html,
-            body_text=body_text,
-            cc_enabled=cc_enabled,
-            cc_emails=cc_emails,
-            target_countries=target_countries,
-            target_types=target_types,
-            product_tags=product_tags,
-            is_active=is_active,
-            replaces_template_id=template.id,
-        )
-    except TemplateFieldResolutionError as exc:
-        return _redirect_to("/templates", str(exc))
-    session.commit()
-    return _redirect_to(
-        "/templates",
-        f"Template version saved. Previous ID={template.id}; new ID={new_template.id}.",
-    )
+    return save_form(session, name=name, template_type=template_type, subject=subject,
+                     body_html=body_html, body_text=body_text, cc_enabled=cc_enabled, cc_emails=cc_emails,
+                     target_countries=target_countries, target_types=target_types, product_tags=product_tags,
+                     template_id=template_id, source_created_at=source_created_at, is_active=is_active)
 
 
 @app.post("/templates/{template_id}/delete")

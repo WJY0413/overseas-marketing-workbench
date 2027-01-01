@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 import re
 from copy import deepcopy
@@ -5,11 +7,12 @@ from dataclasses import dataclass
 from html import escape
 
 from jinja2 import Environment, StrictUndefined
-from sqlmodel import Session
-from sqlmodel import select
+from typing import TYPE_CHECKING
 
-from app.models import Company, Contact, EmailTemplate, SenderAccount
-from app.services.app_settings import get_app_setting, set_app_setting
+if TYPE_CHECKING:
+    from sqlmodel import Session
+    from app.models import Company, Contact, EmailTemplate, SenderAccount
+
 
 SIGNATURE_SETTING_KEY = "email_signature_config"
 SIGNATURE_TEMPLATE_TYPE = "signature"
@@ -95,12 +98,17 @@ def is_signature_template(template: EmailTemplate | None) -> bool:
 
 
 def mail_template_filter():
+    from app.models import EmailTemplate
+
     return EmailTemplate.template_type != SIGNATURE_TEMPLATE_TYPE
 
 
 def get_signature_template(session: Session | None) -> EmailTemplate | None:
     if session is None:
         return None
+    from sqlmodel import select
+    from app.models import EmailTemplate
+
     return session.exec(
         select(EmailTemplate)
         .where(EmailTemplate.template_type == SIGNATURE_TEMPLATE_TYPE, EmailTemplate.is_active == True)
@@ -116,6 +124,9 @@ def upsert_signature_template(
     *,
     config: dict | None = None,
 ) -> EmailTemplate:
+    from sqlmodel import select
+    from app.models import EmailTemplate
+
     current = get_signature_template(session)
     template_name = name.strip() or DEFAULT_SIGNATURE_TEMPLATE_NAME
     template = EmailTemplate(
@@ -174,7 +185,12 @@ def _merged_config(raw_config: dict | None) -> dict:
 def get_signature_config(session: Session | None = None) -> dict:
     if session is None:
         return _merged_config(None)
-    raw = get_app_setting(session, SIGNATURE_SETTING_KEY, "")
+    from app.services.app_settings import get_app_setting
+
+    return parse_signature_config(get_app_setting(session, SIGNATURE_SETTING_KEY, ""))
+
+
+def parse_signature_config(raw: str | None) -> dict:
     if not raw:
         return _merged_config(None)
     try:
@@ -194,6 +210,8 @@ def signature_source(session: Session | None) -> SignatureSource:
 
 
 def save_signature_config(session: Session, config: dict) -> dict:
+    from app.services.app_settings import set_app_setting
+
     merged = _merged_config(config)
     set_app_setting(session, SIGNATURE_SETTING_KEY, json.dumps(merged, ensure_ascii=False, indent=2))
     return merged
