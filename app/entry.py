@@ -11,11 +11,11 @@ from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.staticfiles import StaticFiles
-from starlette.templating import Jinja2Templates
 
 from app import agent_api, features
 from app.config import get_settings
-from app.mail_store import database
+from app.mail_store import MAIL_TABLES, database, tables_in
+from app.views import ui
 from app.version import APP_VERSION
 
 ROOT = Path(__file__).resolve().parent
@@ -36,38 +36,34 @@ def needs_dispatch():
     if not path.exists():
         return False
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
-        tables = {
-            r[0]
-            for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        return _requires_recovery(db)
+
+
+def _requires_recovery(db):
+    tables = tables_in(db)
+    if tables <= MAIL_TABLES:
+        return False
+    if "mirror_metadata" in tables or "unified_schema_version" in tables:
+        return True
+    if (
+        not {
+            "app_settings",
+            "queue_handoff_runs",
+            "email_drafts",
+            "sender_accounts",
+            "contacts",
         }
-        if tables <= {
-            "address_cards",
-            "inbox_headers",
-            "inbox_state",
-            "sqlite_sequence",
-        }:
-            return False
-        if "mirror_metadata" in tables or "unified_schema_version" in tables:
-            return True
-        if (
-            not {
-                "app_settings",
-                "queue_handoff_runs",
-                "email_drafts",
-                "sender_accounts",
-                "contacts",
-            }
-            <= tables
-        ):
-            return True
-        # Never defer recovery, stale approvals, scheduled work or a configured cadence.
-        return bool(
-            db.execute("""SELECT 1 WHERE
-            NOT EXISTS(SELECT 1 FROM app_settings WHERE key='queue_approval_migration_v1' AND value='done')
-            OR EXISTS(SELECT 1 FROM app_settings WHERE key='followup_dual_counter_v1')
-            OR EXISTS(SELECT 1 FROM email_drafts WHERE status IN ('queued','sending','send_unknown','approved'))
-            OR EXISTS(SELECT 1 FROM queue_handoff_runs WHERE status IN ('pending','running'))""").fetchone()
-        )
+        <= tables
+    ):
+        return True
+    # Never defer recovery, stale approvals, scheduled work or a configured cadence.
+    return bool(
+        db.execute("""SELECT 1 WHERE
+        NOT EXISTS(SELECT 1 FROM app_settings WHERE key='queue_approval_migration_v1' AND value='done')
+        OR EXISTS(SELECT 1 FROM app_settings WHERE key='followup_dual_counter_v1')
+        OR EXISTS(SELECT 1 FROM email_drafts WHERE status IN ('queued','sending','send_unknown','approved'))
+        OR EXISTS(SELECT 1 FROM queue_handoff_runs WHERE status IN ('pending','running'))""").fetchone()
+    )
 
 
 class Core:
@@ -96,25 +92,79 @@ class Core:
 
     async def __call__(self, scope, receive, send):
         if (
+            scope["type"] == "http"
+            and scope["method"] == "POST"
+            and scope["path"] == "/crm/companies"
+            and self.app is None
+            and not self.failed
+        ):
+            from starlette.requests import Request
+            from app.services.company_entry import local_insert
+
+            request = Request(scope, receive)
+            length = request.headers.get("content-length", "")
+            if (
+                request.headers.get("content-type", "").split(";")[0]
+                == "application/x-www-form-urlencoded"
+                and length.isascii()
+                and length.isdecimal()
+                and len(length) <= 5
+                and int(length) <= 65536
+            ):
+                body = await request.body()
+                form = await request.form()
+                async with self.lock:
+                    if self.app is None and not self.failed:
+                        response = await run_in_threadpool(
+                            local_insert, form, _requires_recovery
+                        )
+                        if response is not None:
+                            return await response(scope, receive, send)
+                # No transaction was applied. Let the canonical form validator run.
+                original = receive
+
+                async def replay():
+                    nonlocal body
+                    if body is None:
+                        return await original()
+                    data, body = body, None
+                    return {"type": "http.request", "body": data, "more_body": False}
+
+                receive = replay
+
+        if (
             self.app is None
             and not self.failed
-            and scope["path"] == "/"
+            and scope["path"] in ("/", "/crm", "/send-records")
             and scope["method"] == "GET"
-            and not scope.get("query_string")
+            and (scope["path"] != "/" or not scope.get("query_string"))
         ):
             from starlette.requests import Request
 
-            from app.dashboard import snapshot
+            request = Request(scope)
+            path = scope["path"]
 
             def render():
                 try:
-                    data = snapshot()
+                    if path == "/":
+                        from app.dashboard import snapshot
+
+                        name, data = "index", snapshot()
+                    else:
+                        from app.crm_view import snapshot
+
+                        name = "crm" if path == "/crm" else "send_records"
+                        data = snapshot(path, request.query_params)
+                    if data is not None:
+                        return templates.TemplateResponse(
+                            request,
+                            name + ".html",
+                            data,
+                            headers={"Cache-Control": "no-store"},
+                        )
                 except sqlite3.OperationalError:
+                    # Old or incomplete schema must use the migration-aware handler.
                     return None
-                if data is not None:
-                    return templates.TemplateResponse(
-                        Request(scope), "index.html", data
-                    )
 
             response = await run_in_threadpool(render)
             if response is not None:
@@ -177,7 +227,7 @@ async def status(request):
 
 app.add_route("/health", status)
 app.mount("/static", StaticFiles(directory=ROOT / "static"))
-templates = Jinja2Templates(directory=ROOT / "templates")
+templates = ui()
 features.install(app, templates)
 
 agent_api.install(app, templates, core)

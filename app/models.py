@@ -11,12 +11,7 @@ from sqlmodel import Field, SQLModel
 from app.time_utils import persisted_utc, utc_now
 
 
-def _local_company_id() -> str:
-    return f"WB{uuid4().hex[:16].upper()}"
-
-
-def _local_domain() -> str:
-    return f"wb-{uuid4().hex}.email-workbench-local.invalid"
+from app.services.company_entry import _local_company_id, _local_domain
 
 
 def _local_row_index() -> int:

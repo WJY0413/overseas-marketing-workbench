@@ -15,13 +15,13 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from jinja2 import TemplateError
 from sqlalchemy import case, delete, func, insert, update
 from sqlalchemy.orm import defer, load_only
 from sqlmodel import Session, select
 
 from app import features
+from app.services.crm_rules import CUSTOMER_LIBRARIES, _customer_library, _crm_company_rows
 from app.config import get_settings
 from app.db import create_db_and_tables, engine, get_session, is_unified_database
 from app.models import AppSetting, BounceRecord, Company, Contact, ContactRoute, DraftPrepItem, EmailDraft, EmailEvent, EmailTemplate, FollowUpRule, QueueHandoffRun, SendRecord, SenderAccount, Suppression, TemplateRotationPolicy
@@ -30,7 +30,7 @@ from app.seed import seed_defaults
 from app.services.docx_templates import parse_docx_email_template, parse_docx_signature_html
 from app.services.draft_prep import PrepCC, discard_prep
 from app.services.importer import (
-    _extract_routes, _primary_email_route, email_local_key, email_match_key,
+    _extract_routes, email_local_key, email_match_key,
     import_bd_json_candidates, import_contacts, is_generic_email,
 )
 from app.services.importer import sync_primary_email_route as _sync_primary_email_route
@@ -105,27 +105,19 @@ from app.services.linkedin_library_config import LIBRARY_LOCK, ensure_native_lib
 from app.services.nogo_feedback import send_nogo_feedback
 from app.services.nogo_seed_library import import_internal_nogo_seed
 from app.time_utils import display_dt, local_day_bounds_utc, local_now, utc_now
+from app.views import ui
 from app.version import APP_VERSION
 
 app = FastAPI(title="BD Email Workbench")
 logger = logging.getLogger(__name__)
 # 桌面版的工作目录保存用户数据，页面资源始终取自当前版本。
 APP_DIR = Path(__file__).resolve().parent
-templates = Jinja2Templates(directory=APP_DIR / "templates")
+templates = ui()
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 PIXEL = b64decode("R0lGODlhAQABAPAAAP///wAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==")
 DRAFT_GENERATE_BATCH_SIZE = 50
 BOUNCED_EMAIL_NOTICE = "This bounced address is permanently suppressed. Enter another email."
 CRM_CANDIDATE_PAGE_SIZE = 10
-CUSTOMER_LIBRARIES = {
-    "terminal": "终端库",
-    "dealer": "Dealer 库",
-}
-
-
-def _customer_library(value: str | None) -> str:
-    normalized = (value or "").strip().lower()
-    return "terminal" if normalized == "terminal" else "dealer"
 PLACEHOLDER_SENDER_EMAIL = "your.name@example.com"
 
 
@@ -169,13 +161,9 @@ def startup() -> None:
     # Hold the OS lock before attempting recovery and until all queue jobs stop.
     with ExitStack() as stack:
         if os.name == "posix" and engine.url.get_backend_name()=="sqlite" and engine.url.database not in (None,"",":memory:"):
-            import fcntl
-            db_path = Path(engine.url.database).resolve()
-            lock = stack.enter_context(db_path.with_name(db_path.name+".dispatch.lock").open("a+b"))
-            try:
-                fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            except BlockingIOError as exc:
-                raise RuntimeError("Another Workbench process owns this database") from exc
+            from app.mail_store import dispatch_lock
+
+            stack.enter_context(dispatch_lock(Path(engine.url.database).resolve()))
         _startup()
         app.state.dispatch_lock = stack.pop_all()
 
@@ -958,78 +946,6 @@ def _routes_by_contact(session: Session, contact_ids: list[int]) -> dict[int, li
     return grouped
 
 
-def _route_sort_key(route: ContactRoute) -> tuple[int, str]:
-    priority = {"email": 0, "linkedin": 1, "whatsapp": 2, "phone": 3}
-    if route.is_primary:
-        return (-1, route.route_value.lower())
-    return (priority.get(route.route_type, 9), route.route_value.lower())
-
-
-def _primary_route(routes: list[ContactRoute], contact: Contact) -> ContactRoute | None:
-    if routes:
-        preferred = min(routes, key=_route_sort_key)
-        if (preferred.route_type != "email" or contact.status != "active" or not contact.email
-                or any(route.is_primary and route.route_type != "email" for route in routes)):
-            return preferred
-        # Older imports could mark several email routes primary. Use the actual
-        # draft recipient without changing historical rows during a CRM read.
-        primary = _primary_email_route([r for r in routes if r.route_type == "email"], contact.email)
-        if primary is not None:
-            return primary
-    if contact.email:
-        return ContactRoute(
-            contact_id=contact.id or 0,
-            route_type="email",
-            route_value=contact.email,
-            source="contact",
-            raw_cell=contact.email,
-            is_primary=True,
-        )
-    return None
-
-
-def _crm_company_rows(
-    companies: list[Company],
-    contacts: list[Contact],
-    routes_by_contact: dict[int, list[ContactRoute]],
-) -> list[dict]:
-    contacts_by_company: dict[int, list[Contact]] = {}
-    for contact in contacts:
-        contacts_by_company.setdefault(contact.company_id, []).append(contact)
-
-    rows: list[dict] = []
-    for company in companies:
-        company_contacts = sorted(
-            contacts_by_company.get(company.id or 0, []),
-            key=lambda item: (not item.is_primary, (item.full_name or "").lower(), item.id or 0),
-        )
-        contact_rows = []
-        route_counts: dict[str, int] = {}
-        for contact in company_contacts:
-            routes = sorted(routes_by_contact.get(contact.id, []), key=_route_sort_key)
-            primary_route = _primary_route(routes, contact)
-            for route in routes:
-                route_counts[route.route_type] = route_counts.get(route.route_type, 0) + 1
-            contact_rows.append(
-                {
-                    "contact": contact,
-                    "routes": routes,
-                    "primary_route": primary_route,
-                    "route_count": len(routes) or int(primary_route is not None),
-                }
-            )
-        rows.append(
-            {
-                "company": company,
-                "contacts": contact_rows,
-                "contact_count": len(contact_rows),
-                "route_count": sum(route_counts.values()),
-                "route_counts": route_counts,
-            }
-        )
-    return rows
-
-
 def _duplicate_company_batch_names(session: Session, drafts: list[EmailDraft], limit: int = 8) -> list[str]:
     labels: list[str] = []
     counts: dict[int, int] = {}
@@ -1622,31 +1538,16 @@ def create_crm_company(
     notes: str = Form(""),
     session: Session = Depends(get_session),
 ):
-    customer_library = _customer_library(library)
-    company_name = company.strip()
-    if not company_name:
-        return _redirect_to(f"/crm?library={customer_library}", "公司名称不能为空。")
-    existing = session.exec(select(Company).where(Company.name == company_name)).first()
-    if existing is not None:
-        return _redirect_to(
-            f"/crm?library={_customer_library(existing.customer_library)}",
-            f"CRM 已有公司：{existing.name}；未改变其所属客户库。",
-        )
-    record = Company(
-        name=company_name,
-        customer_library=customer_library,
-        country=country.strip() or None,
-        region=region.strip() or None,
-        website=website.strip() or None,
-        company_type=company_type.strip() or None,
-        priority=priority.strip() or "B",
-        notes=notes.strip() or None,
-        source="CRM manual entry",
-        status="new",
-    )
-    session.add(record)
-    session.commit()
-    return _redirect_to(f"/crm?library={customer_library}", f"已录入{CUSTOMER_LIBRARIES[customer_library]}：{company_name}。")
+    from app.services.company_entry import register
+
+    def lookup(name):
+        return session.exec(select(Company).where(Company.name == name)).first()
+
+    def insert(values):
+        session.add(Company(**values))
+        session.commit()
+
+    return register(lookup, insert, library, company, country, region, website, company_type, priority, notes)
 
 
 @app.post("/crm/no-go/import")

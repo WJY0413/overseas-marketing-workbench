@@ -8,13 +8,9 @@ from zipfile import BadZipFile
 from sqlmodel import Session, select
 
 from app.models import Company
+from app.services.crm_rules import NO_GO_STATUSES
 from app.time_utils import utc_now
 
-
-NO_GO_STATUSES = {
-    "blacklist", "blacklisted", "blocked", "no-go", "no_go", "nogo",
-    "paused", "replied", "suppressed", "unsubscribed",
-}
 COMPANY_HEADER_ALIASES = {
     "company",
     "company name",

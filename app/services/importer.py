@@ -2,7 +2,6 @@ import html
 import json
 import re
 import unicodedata
-from collections.abc import Sequence
 from contextlib import closing
 from dataclasses import dataclass
 from io import BytesIO
@@ -13,6 +12,7 @@ from sqlmodel import Session, select
 
 from app.models import Company, Contact, ContactRoute
 from app.services.bd_master_sync import CONTACT_PROTECTED_STATUSES
+from app.services.crm_rules import _primary_email_route, email_match_key
 from app.services.draft_prep import PrepCC
 from app.services.email_quality import validate_contact_email
 from app.services.no_go_companies import NO_GO_STATUSES, company_match_key, is_no_go_company
@@ -136,16 +136,6 @@ def _unquote_mailboxes(value: str) -> str:
 def email_local_key(email: str | None) -> str:
     # Domain normalization cannot change the local part.
     return unicodedata.normalize("NFC", (email or "").strip().partition("@")[0]).lower()
-
-
-def email_match_key(value: str | None) -> str:
-    # Match the validator's lowercase local part without folding distinct mailboxes (ß and ss).
-    raw = (value or "").strip()
-    normalized = unicodedata.normalize("NFC", raw).lower()
-    domain = normalized.rpartition("@")[2]
-    if not domain.isascii() or "xn--" in domain:
-        return validate_contact_email(raw, check_deliverability=False).normalized_email or normalized
-    return normalized
 
 
 def _normalize_email(value: str) -> str | None:
@@ -469,14 +459,6 @@ def _get_or_create_contact(
         contact.updated_at = utc_now()
         session.add(contact)
     return contact, False, changed
-
-
-def _primary_email_route(routes: Sequence[ContactRoute], email: str) -> ContactRoute | None:
-    exact = next((route for route in routes if route.route_value == email), None)
-    if exact is not None:
-        return exact
-    key = email_match_key(email)
-    return next((route for route in routes if email_match_key(route.route_value) == key), None)
 
 
 def _upsert_route(

@@ -3,12 +3,7 @@
 import json
 import os
 import re
-import ssl
 from contextlib import contextmanager
-from email import policy
-from email.message import EmailMessage
-from email.parser import BytesHeaderParser
-from html.parser import HTMLParser
 from threading import BoundedSemaphore
 from time import monotonic
 
@@ -46,6 +41,7 @@ def identity(account):
 
 @contextmanager
 def connect(account):
+    import ssl
     from imapclient import IMAPClient
 
     cfg = accounts()[account]
@@ -107,6 +103,9 @@ def setup():
 
 
 def _header(uid, row):
+    from email import policy
+    from email.parser import BytesHeaderParser
+
     raw = next(v for k, v in row.items() if k.startswith(b"BODY[HEADER.FIELDS"))
     msg = BytesHeaderParser(policy=policy.default).parsebytes(raw)
 
@@ -356,15 +355,6 @@ def parts(tree, prefix=""):
     )
 
 
-class _Text(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.data = []
-
-    def handle_data(self, data):
-        self.data.append(data)
-
-
 def read(account, item, section=None):
     row = message(account, item)
     with mailbox(account) as (client, info):
@@ -398,6 +388,8 @@ def read(account, item, section=None):
         raw = next(v for k, v in data.items() if k.startswith(b"BODY["))
         if len(raw) < min(limit, part["size"]) or len(raw) > limit:
             raise MailError("邮件内容不完整，请重试。")
+        from email.message import EmailMessage
+
         msg = EmailMessage()
         msg["Content-Transfer-Encoding"] = part["encoding"]
         msg.set_payload(raw)
@@ -409,6 +401,16 @@ def read(account, item, section=None):
         except (LookupError, ValueError):
             text = body.decode("utf8", "replace")
         if part["mime"] == "text/html":
+            from html.parser import HTMLParser
+
+            class _Text(HTMLParser):
+                def __init__(self):
+                    super().__init__()
+                    self.data = []
+
+                def handle_data(self, data):
+                    self.data.append(data)
+
             parsed = _Text()
             parsed.feed(text)
             text = "\n".join(parsed.data)

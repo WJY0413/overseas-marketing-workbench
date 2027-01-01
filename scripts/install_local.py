@@ -80,6 +80,7 @@ def install(dest, wheelhouse=None):
     )
     subprocess.run([*pip, "check"], check=True)
     subprocess.run([python, "-I", "-m", "compileall", "-q", program], check=True)
+    subprocess.run([python, "-I", program / "app" / "views.py"], check=True)
     build(dest / "staged" / "workbench")
     for filename, command in [
         ("Workbench.command", "-P -m app.server"),

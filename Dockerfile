@@ -4,7 +4,7 @@ COPY requirements-py312.lock ./
 RUN pip install --no-cache-dir --disable-pip-version-check -r requirements-py312.lock && pip check
 COPY app ./app
 COPY VERSION desktop.py workbench_mcp.py ./
-RUN chmod -R a+rX . && python -m compileall -q app && mkdir /profile && chown 10001:10001 /profile && chmod 700 /profile
+RUN python -m app.views && python -m compileall -q app && chmod -R a+rX . && mkdir /profile && chown 10001:10001 /profile && chmod 700 /profile
 ENV WORKBENCH_DATA_DIR=/profile WORKBENCH_CONTAINER=1 DRY_RUN_EMAIL=true PYTHONPATH=/opt/workbench
 USER 10001:10001
 WORKDIR /profile
