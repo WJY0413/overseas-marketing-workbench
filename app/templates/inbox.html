@@ -1,0 +1,42 @@
+{% extends "_mail.html" %}
+{% block title %}收件箱{% endblock %}
+{% block intro %}列表来自本地索引。点开后按需读取正文，附件单独下载。已读标记仅保存在本机。{% endblock %}
+{% block content %}
+{% if not accounts %}
+<section class="panel"><h2>连接第一个收件账户</h2>
+<p>请在本机配置文件的 <code>WORKBENCH_INBOXES</code> 中指定账户、IMAP 主机和专用密码变量，再启动工作台。</p>
+<p>发件邮箱不会自动授予收件权限。配置后，点击「刷新」读取最近 50 封邮件的标题。</p></section>
+{% else %}
+<section class="panel">
+<form class="mail-tools">
+<label>收件账户<select name="account">{% for a in accounts %}<option {% if a==account %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
+<label>本地搜索<input type="search" name="q" value="{{ q }}" placeholder="发件人或主题"></label>
+<label class="mail-check"><input type="checkbox" name="unread" value="1" {% if unread %}checked{% endif %}>仅未读</label>
+<button>查看</button>
+</form>
+<form class="mail-tools" method="post"><input type="hidden" name="account" value="{{ account }}">
+<button name="action" value="sync">刷新 · {{ account }}</button><button class="secondary" name="action" value="older">加载更早邮件</button></form>
+</section>
+<div class="reader">
+<section class="panel"><h2>邮件列表</h2>
+{% for row in rows %}
+<a class="mail-row" href="{{ base }}&before={{ before }}&item={{ row.id }}" {% if selected and row.id==selected.id %}aria-current="true"{% endif %}>
+<span>{{ row.sender }}</span><strong>{% if row.unread %}<i aria-label="未读"></i>{% endif %}{{ row.subject or '无主题' }}</strong>
+<small>{{ row.stamp }}</small></a>
+{% else %}<p>还没有匹配的邮件。可刷新索引或调整筛选。</p>{% endfor %}
+{% if before %}<a href="{{ base }}">回到最新</a>{% endif %}
+{% if rows|length==50 %}<a href="{{ base }}&before={{ rows[-1].uid }}">下一页 →</a>{% endif %}
+</section>
+<section class="panel">
+{% if selected %}
+<h2>{{ selected.subject or '无主题' }}</h2><p>{{ selected.sender }} · {{ selected.stamp }}</p>
+<form class="mail-tools" method="post"><input type="hidden" name="account" value="{{ account }}"><input type="hidden" name="item" value="{{ selected.id }}">
+<button class="secondary" name="action" value="read">标为已读</button><button class="secondary" name="action" value="unread">标为未读</button></form>
+{% if content %}<pre>{{ content.text }}</pre>
+{% if content.truncated %}<p>正文超过 512 KiB，仅显示开头。</p>{% endif %}
+{% for file in content.files %}<a class="mail-row" href="/inbox/file?account={{ account|urlencode }}&item={{ selected.id }}&section={{ file.section }}">下载 {{ file.name }} · {{ file.size }} B</a>{% endfor %}{% endif %}
+{% if thread|length>1 %}<h3>同一会话</h3>{% for reply in thread %}<a class="mail-row" href="{{ base }}&item={{ reply.id }}">{{ reply.sender }} · {{ reply.subject }}</a>{% endfor %}{% endif %}
+{% else %}<h2>阅读邮件</h2><p>选择左侧邮件，查看纯文本正文和关联会话。外部图片与脚本不会加载。</p>{% endif %}
+</section></div>
+{% endif %}
+{% endblock %}

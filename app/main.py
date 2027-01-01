@@ -1,5 +1,6 @@
 import json
 import logging
+from contextlib import ExitStack
 import os
 import re
 import string
@@ -20,6 +21,7 @@ from sqlalchemy import case, delete, func, insert, update
 from sqlalchemy.orm import defer, load_only
 from sqlmodel import Session, select
 
+from app import features
 from app.config import get_settings
 from app.db import create_db_and_tables, engine, get_session, is_unified_database
 from app.models import AppSetting, BounceRecord, Company, Contact, ContactRoute, DraftPrepItem, EmailDraft, EmailEvent, EmailTemplate, FollowUpRule, QueueHandoffRun, SendRecord, SenderAccount, Suppression, TemplateRotationPolicy
@@ -163,10 +165,26 @@ def _clear_startup_workspace(session: Session) -> None:
 
 @app.on_event("startup")
 def startup() -> None:
+    # Protect the physical database even if two profiles point to the same URL.
+    # Hold the OS lock before attempting recovery and until all queue jobs stop.
+    with ExitStack() as stack:
+        if os.name == "posix" and engine.url.get_backend_name()=="sqlite" and engine.url.database not in (None,"",":memory:"):
+            import fcntl
+            db_path = Path(engine.url.database).resolve()
+            lock = stack.enter_context(db_path.with_name(db_path.name+".dispatch.lock").open("a+b"))
+            try:
+                fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise RuntimeError("Another Workbench process owns this database") from exc
+        _startup()
+        app.state.dispatch_lock = stack.pop_all()
+
+
+def _startup() -> None:
     settings = get_settings()
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     settings.reports_dir.mkdir(parents=True, exist_ok=True)
-    create_db_and_tables()
+    create_db_and_tables(run_storage_migrations=False)
     with Session(engine) as session:
         _clear_startup_workspace(session)
         session.commit()
@@ -218,6 +236,8 @@ def startup() -> None:
 def shutdown() -> None:
     stop_scheduler(wait=True)
     release_system_awake()
+    if hasattr(app.state,"dispatch_lock"):
+        app.state.dispatch_lock.close()
 
 
 def _redirect(message: str) -> RedirectResponse:
@@ -864,14 +884,18 @@ def _crm_candidate_contacts(
     customer_library: str,
 ) -> list[Contact]:
     company_by_id = {company.id: company for company in companies}
+    pairs = ((contact, company_by_id.get(contact.company_id)) for contact in contacts)
+    return list(_eligible_pairs(session, pairs, followup_filter, last_before, last_after,
+                                country, priority, customer_library))
+
+
+def _eligible_pairs(session, pairs, followup_filter, last_before, last_after, country, priority, customer_library):
     suppression_rules = active_suppression_rules(session.exec(select(Suppression)).all())
     before_dt = _parse_filter_date(last_before, end_of_day=True)
     after_dt = _parse_filter_date(last_after)
     country_value = country.strip().lower()
     priority_value = priority.strip().lower()
-    candidates: list[Contact] = []
-    for contact in contacts:
-        company = company_by_id.get(contact.company_id)
+    for contact, company in pairs:
         if not _crm_contact_eligible(contact, company, suppression_rules):
             continue
         if customer_library != "all" and _customer_library(company.customer_library) != customer_library:
@@ -891,8 +915,33 @@ def _crm_candidate_contacts(
             continue
         if after_dt and (last_contact_at is None or last_contact_at < after_dt):
             continue
-        candidates.append(contact)
-    return candidates
+        yield contact
+
+
+def _candidate_page(session, page, *filters):
+    # Stream narrow rows, preserving exact suppression, Unicode and expiry rules.
+    # Retain at most the requested page and the last page for out-of-bounds links.
+    statement = (select(Contact.id, Contact.email, Contact.status, Company.is_blacklisted,
+                        Company.status.label("company_status"), Company.customer_library, Company.country,
+                        Company.priority, Company.last_contact_at)
+                 .join(Company, Contact.company_id == Company.id)
+                 .where(Contact.status == "active", Contact.email != "")
+                 .order_by(Contact.created_at.desc(), Contact.id.desc())
+                 .execution_options(yield_per=256))
+    from types import SimpleNamespace
+    pairs = ((row, SimpleNamespace(status=row.company_status, is_blacklisted=row.is_blacklisted,
+              customer_library=row.customer_library, country=row.country, priority=row.priority,
+              last_contact_at=row.last_contact_at)) for row in session.exec(statement))
+    wanted = max(1, page or 1)
+    selected, last, total = [], [], 0
+    for row in _eligible_pairs(session, pairs, *filters):
+        if total % CRM_CANDIDATE_PAGE_SIZE == 0:
+            last = []
+        last.append(row.id)
+        if total // CRM_CANDIDATE_PAGE_SIZE + 1 == wanted:
+            selected.append(row.id)
+        total += 1
+    return selected or last, total
 
 
 def _routes_by_contact(session: Session, contact_ids: list[int]) -> dict[int, list[ContactRoute]]:
@@ -1083,22 +1132,23 @@ def index(
     ).all()
 
     # The send console needs only the visible drafts and preparation roster.
-    # Expand to the full CRM only on an explicit filter or pagination request.
     browse_crm = (crm_page is not None or crm_followup != "never" or crm_library != "all"
                   or any((crm_country, crm_priority, crm_last_before, crm_last_after)))
     prep_contact_ids = set(session.exec(select(DraftPrepItem.contact_id)))
     contact_query = select(Contact).options(defer(Contact.raw_json)).where(
         Contact.email.is_not(None), Contact.email != "")
     company_query = select(Company).options(defer(Company.raw_json))
-    if not browse_crm:
-        drafts = approved_drafts + exception_drafts + unresolved_deliveries + queue_drafts
-        visible_ids = {draft.contact_id for draft in drafts}
-        contact_query = contact_query.where(
-            Contact.id.in_(visible_ids) | Contact.id.in_(select(DraftPrepItem.contact_id)))
+    crm_library = crm_library if crm_library in {*CUSTOMER_LIBRARIES, "all"} else "all"
+    candidate_ids, crm_candidate_total = _candidate_page(
+        session, crm_page, crm_followup, crm_last_before, crm_last_after, crm_country, crm_priority,
+        crm_library) if browse_crm else ([], 0)
+    drafts = approved_drafts + exception_drafts + unresolved_deliveries + queue_drafts
+    visible_ids = {draft.contact_id for draft in drafts} | set(candidate_ids)
+    contact_query = contact_query.where(
+        Contact.id.in_(visible_ids) | Contact.id.in_(select(DraftPrepItem.contact_id)))
     contacts = session.exec(contact_query.order_by(Contact.created_at.desc())).all()
-    if not browse_crm:
-        company_ids = {draft.company_id for draft in drafts} | {contact.company_id for contact in contacts}
-        company_query = company_query.where(Company.id.in_(company_ids))
+    company_ids = {draft.company_id for draft in drafts} | {contact.company_id for contact in contacts}
+    company_query = company_query.where(Company.id.in_(company_ids))
     companies = session.exec(company_query.order_by(Company.updated_at.desc())).all()
     company_by_id = {company.id: company for company in companies}
     contact_by_id = {contact.id: contact for contact in contacts}
@@ -1112,23 +1162,9 @@ def index(
         and contact.status == "active"
         and company_by_id.get(contact.company_id) is not None
     ]
-    crm_library = crm_library if crm_library in {*CUSTOMER_LIBRARIES, "all"} else "all"
-    all_crm_candidate_contacts = _crm_candidate_contacts(
-        session,
-        companies,
-        contacts,
-        crm_followup,
-        crm_last_before,
-        crm_last_after,
-        crm_country,
-        crm_priority,
-        crm_library,
-    ) if browse_crm else []
-    crm_candidate_total = len(all_crm_candidate_contacts)
     crm_page_count = max(1, (crm_candidate_total + CRM_CANDIDATE_PAGE_SIZE - 1) // CRM_CANDIDATE_PAGE_SIZE)
     crm_page = min(max(1, crm_page or 1), crm_page_count)
-    crm_page_start = (crm_page - 1) * CRM_CANDIDATE_PAGE_SIZE
-    crm_candidate_contacts = all_crm_candidate_contacts[crm_page_start : crm_page_start + CRM_CANDIDATE_PAGE_SIZE]
+    crm_candidate_contacts = [contact_by_id[i] for i in candidate_ids if i in contact_by_id]
     return templates.TemplateResponse(
         "index.html",
         {
@@ -2938,3 +2974,5 @@ def bd_database_sync_status(session: Session = Depends(get_session)):
     status["scheduler_running"] = scheduler.running
     return status
 
+
+features.install(app, templates)

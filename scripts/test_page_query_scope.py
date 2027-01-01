@@ -33,7 +33,7 @@ class PageQueryScopeTests(WorkbenchCase):
         self.assertEqual([row.id for row in context["crm_candidate_contacts"]], [1])
         self.assertIn(b"item1@example.invalid", response.body)
         for key in ("company_by_id", "contact_by_id"):
-            self.assertEqual(len(context[key]), 13)
+            self.assertEqual(len(context[key]), 1)  # only the current page is materialized
             for row in context[key].values():
                 self.assertIn("raw_json", inspect(row).unloaded)
 

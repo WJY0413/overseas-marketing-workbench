@@ -1,0 +1,15 @@
+{% extends "_mail.html" %}
+{% block title %}助手草稿审批{% endblock %}
+{% block intro %}{{ '演练模式' if dry_run else '真实发送模式' }} · 授权仅适用于所列发件人、收件人、正文和附件。助手可在页面生成后 15 分钟内提交一次，入队后按计划执行。{% endblock %}
+{% block content %}
+{% for row in rows %}<section class="panel">
+<h2>#{{ row.draft.id }} · {{ row.draft.subject }}</h2>
+<p>{{ row.sender }} → {{ row.recipient }} · 抄送 {{ row.draft.cc_emails or '无' }}</p>
+<pre>{{ row.draft.body_text }}</pre>
+<p>附件 {{ row.files|join(' · ') or '无' }}</p>
+<form method="post">
+<input type="hidden" name="draft_id" value="{{ row.draft.id }}"><input type="hidden" name="signature" value="{{ row.signature }}">
+<input type="hidden" name="expires" value="{{ row.expires }}">
+<button>批准本封{{ '演练' if dry_run else '真实发送' }}入队</button>
+</form></section>{% else %}<p>暂无可审批的助手草稿。</p>{% endfor %}
+{% endblock %}

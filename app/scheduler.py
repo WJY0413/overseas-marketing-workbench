@@ -1,4 +1,5 @@
 """One deadline-driven dispatch thread. All supported queue writers share this process."""
+
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event, Thread, current_thread
@@ -12,7 +13,11 @@ from app.db import engine
 from app.models import AppSetting, EmailDraft, QueueHandoffRun, SenderAccount
 from app.services.app_settings import is_queue_paused
 from app.services.power_awake import sync_power_awake
-from app.services.queue import process_due_queue, process_next_queue_handoff_batch, scan_followups
+from app.services.queue import (
+    process_due_queue,
+    process_next_queue_handoff_batch,
+    scan_followups,
+)
 from app.time_utils import persisted_utc, utc_now
 
 log = logging.getLogger(__name__)
@@ -35,15 +40,19 @@ def _process_queue_job():
 def _delay(session):
     if is_queue_paused(session):
         return None
-    if session.exec(select(QueueHandoffRun.id).where(
-            QueueHandoffRun.status.in_(("pending", "running"))).limit(1)).first():
+    if session.exec(
+        select(QueueHandoffRun.id).where(QueueHandoffRun.status.in_(("pending", "running"))).limit(1)
+    ).first():
         return 0
     if get_settings().dry_run_email:
         return None
-    due = session.exec(select(EmailDraft.scheduled_at).where(
-        EmailDraft.status == "queued", EmailDraft.scheduled_at.is_not(None)
-    ).order_by(EmailDraft.scheduled_at).limit(1)).first()
-    return max(0, (persisted_utc(due)-utc_now()).total_seconds()) if due else None
+    due = session.exec(
+        select(EmailDraft.scheduled_at)
+        .where(EmailDraft.status == "queued", EmailDraft.scheduled_at.is_not(None))
+        .order_by(EmailDraft.scheduled_at)
+        .limit(1)
+    ).first()
+    return max(0, (persisted_utc(due) - utc_now()).total_seconds()) if due else None
 
 
 def _maintenance(bounces):
@@ -51,6 +60,7 @@ def _maintenance(bounces):
         with Session(engine) as session:
             if bounces:
                 from app.services.bounce_scanner import scan_bounces
+
                 scan_bounces(session)
             else:
                 scan_followups(session)
@@ -78,10 +88,10 @@ class DeadlineScheduler:
 
     def run(self):
         settings = get_settings()
-        intervals = {False: 3600}
+        intervals = {}
         if settings.bounce_scan_enabled:
-            intervals[True] = max(5, settings.bounce_scan_interval_minutes)*60
-        deadlines = {job: monotonic()+interval for job, interval in intervals.items()}
+            intervals[True] = max(5, settings.bounce_scan_interval_minutes) * 60
+        deadlines = {job: monotonic() + interval for job, interval in intervals.items()}
         tasks = {}
         retry = 1
         with ThreadPoolExecutor(max_workers=1, thread_name_prefix="workbench-maintenance") as pool:
@@ -91,27 +101,36 @@ class DeadlineScheduler:
                 self.changed.clear()
                 if self.stop.is_set():
                     break
-                for job, at in deadlines.items():
+                for job, at in list(deadlines.items()):
                     if at <= monotonic():
                         if job not in tasks or tasks[job].done():
                             tasks[job] = pool.submit(_maintenance, job)
-                        deadlines[job] = monotonic()+intervals[job]
+                        deadlines[job] = monotonic() + intervals[job]
                 try:
                     with Session(engine) as session:
+                        from app.services.followup_cadence import get_followup_cadence
+
+                        if get_followup_cadence(session).enabled:
+                            intervals[False] = 3600
+                            deadlines.setdefault(False, monotonic() + 3600)
+                        else:
+                            deadlines.pop(False, None)
                         delay = _delay(session)
                     if delay == 0:
                         result = _process_queue_job()
                         if result.get("failed"):
                             raise RuntimeError("Queue intake will back off")
                         # Brief yield between committed chunks or on lock contention.
-                        delay = .25 if result.get("busy") else .05
+                        delay = 0.25 if result.get("busy") else 0.05
                     retry = 1
                 except Exception:
                     log.exception("Queue scheduling failed")
-                    delay, retry = retry, min(60, retry*2)
-                timeout = max(0, min(deadlines.values())-monotonic())
+                    delay, retry = retry, min(60, retry * 2)
+                timeout = max(0, min(deadlines.values()) - monotonic()) if deadlines else None
                 if delay is not None:
-                    timeout = min(timeout, delay, 60)  # recheck clock jumps for pending work only
+                    timeout = min(
+                        timeout if timeout is not None else 60, delay, 60
+                    )  # recheck clock jumps for pending work only
                 self.changed.wait(timeout)
 
     def shutdown(self, wait=True):
@@ -126,8 +145,11 @@ scheduler = DeadlineScheduler()
 
 @event.listens_for(Session, "before_flush")
 def _track_change(session, *_):
-    if any(isinstance(x, (EmailDraft, QueueHandoffRun, AppSetting, SenderAccount))
-           for group in (session.new, session.dirty, session.deleted) for x in group):
+    if any(
+        isinstance(x, (EmailDraft, QueueHandoffRun, AppSetting, SenderAccount))
+        for group in (session.new, session.dirty, session.deleted)
+        for x in group
+    ):
         session.info["dispatch_changed"] = True
 
 

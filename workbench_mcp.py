@@ -1,4 +1,5 @@
-"""Local stdio MCP. Only aggregated counts from the configured desktop database."""
+"""Local stdio MCP. No mailbox connection or application startup at discovery."""
+
 import json
 import os
 from pathlib import Path
@@ -7,16 +8,21 @@ import sys
 from contextlib import closing
 
 TOOLS = {
-    "workbench_history": ("按 SMTP 状态汇总工作台发送记录，非最终送达证明",
-                          "SELECT smtp_status, COUNT(*) FROM activity_records WHERE source_system='bd_email_workbench' GROUP BY smtp_status"),
-    "workbench_queue": ("按状态汇总工作台草稿及排队数量",
-                        "SELECT status, COUNT(*) FROM email_drafts GROUP BY status"),
+    "workbench_history": (
+        "按 SMTP 状态汇总工作台发送记录，非最终送达证明",
+        "SELECT smtp_status, COUNT(*) FROM activity_records WHERE source_system='bd_email_workbench' GROUP BY smtp_status",
+    ),
+    "workbench_queue": (
+        "按状态汇总工作台草稿及排队数量",
+        "SELECT status, COUNT(*) FROM email_drafts GROUP BY status",
+    ),
 }
 
 
 def counts(name):
     from app.config import get_settings
     from sqlalchemy.engine import make_url
+
     home = Path(os.environ["LOCALAPPDATA"]) / "Workbench"
     if not home.is_dir():
         raise ValueError("Desktop not initialized")
@@ -32,6 +38,19 @@ def counts(name):
         return dict(db.execute(TOOLS[name][1]).fetchall())
 
 
+def advertised():
+    from app.agent_client import TOOLS as api
+
+    if not os.environ.get("WORKBENCH_AGENT_TOKEN"):
+        return [t for t in api if t["name"] in TOOLS]
+    return [
+        t
+        for t in api
+        if t["annotations"]["readOnlyHint"]
+        or os.environ.get("WORKBENCH_AGENT_WRITE", "").lower() in ("true", "1")
+    ]
+
+
 def dispatch(message):
     method = message.get("method")
     params = message.get("params") or {}
@@ -39,29 +58,49 @@ def dispatch(message):
     if method == "initialize":
         versions = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
         version = params.get("protocolVersion")
-        result = {"protocolVersion": version if version in versions else versions[-1],
-                  "capabilities": {"tools": {}}, "serverInfo": {"name": "workbench-local", "version": "6.0.5"}}
+        result = {
+            "protocolVersion": version if version in versions else versions[-1],
+            "capabilities": {"tools": {}},
+            "serverInfo": {"name": "workbench-local", "version": "6.1.0"},
+        }
     elif method == "ping":
         result = {}
     elif method == "tools/list":
-        result = {"tools": [{"name": name, "description": desc,
-                            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
-                            "annotations": {"readOnlyHint": True}} for name, (desc, _) in TOOLS.items()]}
-    elif method == "tools/call" and params.get("name") in TOOLS and not params.get("arguments"):
+        result = {"tools": advertised()}
+    elif method == "tools/call" and params.get("name") in [t["name"] for t in advertised()]:
         try:
-            text = json.dumps(counts(params["name"]), ensure_ascii=False)
-            result = {"content": [{"type": "text", "text": text}]}
+            from app.agent_client import call, validate
+
+            name, args = params["name"], params.get("arguments", {})
+            validate(name, args)
+            data = call(name, args) if os.environ.get("WORKBENCH_AGENT_TOKEN") else counts(name)
+            result = {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}]}
         except Exception:
-            result = {"isError": True, "content": [{"type": "text", "text": "工作台数据库不可用，请检查桌面版配置。"}]}
+            result = {
+                "isError": True,
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "请检查工作台连接、参数及审批状态。结果未知时仅以相同请求键重试。",
+                    }
+                ],
+            }
     else:
-        return response | {"error": {"code": -32602 if method == "tools/call" else -32601,
-                                    "message": "Unsupported method or arguments"}}
+        return response | {
+            "error": {
+                "code": -32602 if method == "tools/call" else -32601,
+                "message": "Unsupported method or arguments",
+            }
+        }
     return response | {"result": result}
 
 
 if __name__ == "__main__":
-    from desktop import verify_program, BUNDLED
-    verify_program(BUNDLED)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    if (Path(__file__).resolve().parent / "app.sha256").is_file():
+        from desktop import verify_program, BUNDLED
+
+        verify_program(BUNDLED)
     for line in sys.stdin.buffer:
         try:
             request = json.loads(line)

@@ -1,6 +1,8 @@
 """Single-user launcher for macOS and containers. No periodic server status tick."""
+
 import asyncio
 import os
+
 import uvicorn
 
 
@@ -33,14 +35,27 @@ class LocalServer(uvicorn.Server):
 def serve(port, host="127.0.0.1"):
     from app.config import get_settings
     from desktop import single_instance
+
     # Match desktop's profile lock, and acquire before startup recovery.
     with single_instance(get_settings().data_dir.resolve()):
-        LocalServer(uvicorn.Config("app.main:app", host=host, port=port, access_log=False,
-                                   date_header=False, ws="none", loop="asyncio",
-                                   log_level="warning", proxy_headers=False)).run()
+        LocalServer(
+            uvicorn.Config(
+                "app.entry:app",
+                host=host,
+                port=port,
+                access_log=False,
+                date_header=False,
+                ws="none",
+                loop="asyncio",
+                log_level="warning",
+                proxy_headers=False,
+            )
+        ).run()
 
 
 if __name__ == "__main__":
     os.umask(0o077)
-    serve(int(os.environ.get("WORKBENCH_PORT", "8765")),
-          "0.0.0.0" if os.environ.get("WORKBENCH_CONTAINER") == "1" else "127.0.0.1")
+    serve(
+        int(os.environ.get("WORKBENCH_PORT", "8765")),
+        "0.0.0.0" if os.environ.get("WORKBENCH_CONTAINER") == "1" else "127.0.0.1",
+    )

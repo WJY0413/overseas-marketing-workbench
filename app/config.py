@@ -1,10 +1,12 @@
+import json
+import os
+from dataclasses import dataclass, field, fields
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
-class Settings(BaseSettings):
+@dataclass(init=False, repr=False)
+class Settings:
     database_url: str | None = None
     workbench_data_dir: str | None = None
     app_timezone: str = "Asia/Shanghai"
@@ -18,8 +20,8 @@ class Settings(BaseSettings):
     default_imap_host: str = "imap.feishu.cn"
     default_imap_port: int = 993
     dry_run_email: bool = True
-    workbench_inboxes: dict[str, dict] = {}
-    workbench_books: dict[str, dict] = {}
+    workbench_inboxes: dict[str, dict] = field(default_factory=dict)
+    workbench_books: dict[str, dict] = field(default_factory=dict)
     workbench_agent_token: str = ""
     workbench_agent_write: bool = False
     default_sender_name: str = "Your Name"
@@ -29,7 +31,41 @@ class Settings(BaseSettings):
     bd_database_json_path: str | None = None
     linkedin_master_sqlite_path: str | None = None
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    def __init__(self, _env_file=".env", **overrides):
+        # Match constructor > environment > dotenv > defaults, case insensitive.
+        # Reject ambiguous values instead of silently enabling a live transport.
+        data = {}
+        if _env_file and Path(_env_file).is_file():
+            from dotenv import dotenv_values
+
+            data = {
+                k.lower(): v for k, v in dotenv_values(_env_file, encoding="utf-8").items() if v is not None
+            }
+        data.update({k.lower(): v for k, v in os.environ.items() if k.lower() in type(self).__annotations__})
+        data.update(overrides)
+        for spec in fields(self):
+            name = spec.name
+            if name in ("workbench_inboxes", "workbench_books"):
+                value = data.get(name, {})
+                if isinstance(value, str):
+                    value = json.loads(value)
+                if not isinstance(value, dict) or not all(isinstance(v, dict) for v in value.values()):
+                    raise ValueError(f"Invalid mapping for {name}")
+            else:
+                value = data.get(name, spec.default)
+                if spec.type is bool:
+                    token = str(value).lower()
+                    if token in {"true", "1", "t", "y", "yes", "on"}:
+                        value = True
+                    elif token in {"false", "0", "f", "n", "no", "off"}:
+                        value = False
+                    else:
+                        raise ValueError(f"Invalid Boolean for {name}")
+                elif spec.type is int:
+                    value = int(value)
+                elif value is not None and not isinstance(value, str):
+                    raise ValueError(f"Expected string for {name}")
+            setattr(self, name, value)
 
     @property
     def data_dir(self) -> Path:

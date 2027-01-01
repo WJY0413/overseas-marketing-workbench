@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{% endblock %} · BD Workbench</title>
+<link rel="stylesheet" href="/static/styles.css?v={{ app_version }}">
+<link rel="stylesheet" href="/static/mail.css?v={{ app_version }}">
+</head><body><main class="shell">
+{% include "_nav.html" %}
+<section class="content mail">
+<header class="topbar"><div><h1>{{ self.title() }}</h1><p>{% block intro %}{% endblock %}</p></div></header>
+{% if note %}<div class="notice" role="status">{{ note }}</div>{% endif %}
+{% block content %}{% endblock %}
+</section></main></body></html>

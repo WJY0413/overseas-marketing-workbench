@@ -1,0 +1,20 @@
+{% extends "_mail.html" %}
+{% block title %}通讯录{% endblock %}
+{% block intro %}本地联系人可分组、关联发件账户。CRM 与指定客户库只读查询，不自动导入。{% endblock %}
+{% macro picker(current) %}<label>发件账户<select name="sender"><option value="0">不限</option>{% for id,email in senders %}<option value="{{ id }}" {% if id==current %}selected{% endif %}>{{ email }}</option>{% endfor %}</select></label>{% endmacro %}
+{% block content %}
+<section class="panel">
+<form class="mail-tools"><label>来源<select name="source">{% for key,title in sources.items() %}<option value="{{ key }}" {% if key==source %}selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
+<label>搜索<input name="q" type="search" placeholder="姓名或邮箱" value="{{ q }}"></label>
+{% if source=='local' %}<label>分组<input name="category" value="{{ category }}"></label>{{ picker(sender) }}{% endif %}
+<button>查询</button></form>
+{% if source=='local' %}<details><summary>＋ 新建联系人</summary>
+<form class="mail-tools" method="post"><label>姓名<input name="name" required maxlength="254"></label><label>邮箱<input name="email" type="email" required></label>
+<label>分组<input name="category" maxlength="254"></label>{{ picker(0) }}<button>保存联系人</button></form></details>{% endif %}
+</section>
+<section class="panel"><h2>{{ sources.get(source,'未知来源') }}</h2>
+<div class="table-wrap"><table><thead><tr><th>姓名</th><th>邮箱</th>{% if source=='local' %}<th>分组</th><th>发件账户</th>{% endif %}</tr></thead>
+<tbody>{% for row in rows %}<tr><td>{{ row.name }}</td><td>{{ row.email }}</td>{% if source=='local' %}<td>{{ row.category or '—' }}</td><td>{{ row.sender or '—' }}</td>{% endif %}</tr>
+{% else %}<tr><td colspan="4">当前没有匹配的联系人。</td></tr>{% endfor %}</tbody></table></div>
+<div class="mail-tools">{% if p>1 %}<a href="{{ base }}&p={{ p-1 }}">← 上一页</a>{% endif %}第 {{ p }} 页{% if more %}<a href="{{ base }}&p={{ p+1 }}">下一页 →</a>{% endif %}</div>
+</section>{% endblock %}
