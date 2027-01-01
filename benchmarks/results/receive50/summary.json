@@ -1,0 +1,643 @@
+{
+  "raw_sha256": "f09141f22e8f89f6c5d990306b099243ded9adeaf027a893a8b98cf26f70f1c2",
+  "receipt": {
+    "chromium": {
+      "manual": {
+        "rc2": {
+          "n": 20,
+          "visible_ms": [
+            446.616,
+            595.639
+          ],
+          "max_ms": 599.583,
+          "within_1000_ms": 20,
+          "gate": "pass",
+          "health_ms": [
+            628.658,
+            794.818
+          ]
+        },
+        "rc3b": {
+          "n": 20,
+          "visible_ms": [
+            467.786,
+            635.84
+          ],
+          "max_ms": 746.806,
+          "within_1000_ms": 20,
+          "gate": "pass",
+          "health_ms": [
+            627.283,
+            830.923
+          ]
+        },
+        "paired": {
+          "rc3b_faster": 8,
+          "rc3b_minus_rc2_median_ms": 15.312
+        }
+      },
+      "idle_start": {
+        "rc2": {
+          "n": 20,
+          "visible_ms": [
+            1050.66,
+            1380.312
+          ],
+          "max_ms": 1381.054,
+          "within_1000_ms": 7,
+          "gate": "fail",
+          "health_ms": [
+            730.321,
+            932.094
+          ],
+          "first_idle_ms": [
+            793.013,
+            1003.573
+          ],
+          "navigation_to_visible_ms": [
+            340.618,
+            466.417
+          ]
+        },
+        "rc3b": {
+          "n": 20,
+          "visible_ms": [
+            1182.536,
+            1314.351
+          ],
+          "max_ms": 1705.422,
+          "within_1000_ms": 8,
+          "gate": "fail",
+          "health_ms": [
+            724.107,
+            847.66
+          ],
+          "first_idle_ms": [
+            832.056,
+            990.848
+          ],
+          "navigation_to_visible_ms": [
+            350.54,
+            470.193
+          ]
+        },
+        "paired": {
+          "rc3b_faster": 11,
+          "rc3b_minus_rc2_median_ms": -19.57
+        }
+      },
+      "idle_reopen": {
+        "rc2": {
+          "n": 20,
+          "visible_ms": [
+            406.879,
+            487.227
+          ],
+          "max_ms": 496.736,
+          "within_1000_ms": 20,
+          "gate": "pass",
+          "health_ms": [
+            724.995,
+            886.551
+          ],
+          "first_idle_ms": [
+            717.508,
+            916.302
+          ],
+          "rearmed_ms": [
+            204.079,
+            250.081
+          ],
+          "navigation_to_visible_ms": [
+            192.786,
+            254.292
+          ]
+        },
+        "rc3b": {
+          "n": 20,
+          "visible_ms": [
+            418.929,
+            592.693
+          ],
+          "max_ms": 627.329,
+          "within_1000_ms": 20,
+          "gate": "pass",
+          "health_ms": [
+            683.034,
+            989.001
+          ],
+          "first_idle_ms": [
+            712.753,
+            1013.879
+          ],
+          "rearmed_ms": [
+            227.683,
+            263.609
+          ],
+          "navigation_to_visible_ms": [
+            185.655,
+            287.96
+          ]
+        },
+        "paired": {
+          "rc3b_faster": 7,
+          "rc3b_minus_rc2_median_ms": 37.601
+        }
+      },
+      "idle_passive": {
+        "rc2": {
+          "n": 20,
+          "visible_ms": null,
+          "censored": 20,
+          "empty_at_check": 20,
+          "within_1000_ms": 0,
+          "gate": "not observed",
+          "health_ms": [
+            285.061,
+            997.73
+          ],
+          "first_idle_ms": [
+            367.397,
+            1037.241
+          ],
+          "rearmed_ms": [
+            195.88,
+            266.187
+          ],
+          "observed_ms": [
+            1006.073,
+            1011.692
+          ],
+          "control_get_ms": [
+            168.272,
+            192.851
+          ]
+        },
+        "rc3b": {
+          "n": 20,
+          "visible_ms": null,
+          "censored": 20,
+          "empty_at_check": 20,
+          "within_1000_ms": 0,
+          "gate": "not observed",
+          "health_ms": [
+            725.678,
+            889.924
+          ],
+          "first_idle_ms": [
+            737.743,
+            896.456
+          ],
+          "rearmed_ms": [
+            224.282,
+            293.113
+          ],
+          "observed_ms": [
+            1005.012,
+            1010.604
+          ],
+          "control_get_ms": [
+            155.569,
+            206.708
+          ]
+        }
+      }
+    },
+    "webkit": {
+      "manual": {
+        "rc2": {
+          "n": 20,
+          "visible_ms": [
+            483.917,
+            559.582
+          ],
+          "max_ms": 794.632,
+          "within_1000_ms": 20,
+          "gate": "pass",
+          "health_ms": [
+            366.418,
+            471.895
+          ]
+        },
+        "rc3b": {
+          "n": 20,
+          "visible_ms": [
+            453.698,
+            602.08
+          ],
+          "max_ms": 662.043,
+          "within_1000_ms": 20,
+          "gate": "pass",
+          "health_ms": [
+            353.615,
+            431.581
+          ]
+        },
+        "paired": {
+          "rc3b_faster": 13,
+          "rc3b_minus_rc2_median_ms": -48.453
+        }
+      },
+      "idle_start": {
+        "rc2": {
+          "n": 20,
+          "visible_ms": [
+            845.69,
+            982.069
+          ],
+          "max_ms": 999.418,
+          "within_1000_ms": 20,
+          "gate": "pass",
+          "health_ms": [
+            373.955,
+            512.654
+          ],
+          "first_idle_ms": [
+            462.868,
+            611.982
+          ],
+          "navigation_to_visible_ms": [
+            360.591,
+            558.819
+          ]
+        },
+        "rc3b": {
+          "n": 20,
+          "visible_ms": [
+            848.314,
+            1058.248
+          ],
+          "max_ms": 1133.942,
+          "within_1000_ms": 17,
+          "gate": "fail",
+          "health_ms": [
+            376.644,
+            548.8
+          ],
+          "first_idle_ms": [
+            477.314,
+            655.879
+          ],
+          "navigation_to_visible_ms": [
+            390.425,
+            484.61
+          ]
+        },
+        "paired": {
+          "rc3b_faster": 8,
+          "rc3b_minus_rc2_median_ms": 29.19
+        }
+      },
+      "idle_reopen": {
+        "rc2": {
+          "n": 20,
+          "visible_ms": [
+            379.255,
+            442.051
+          ],
+          "max_ms": 459.806,
+          "within_1000_ms": 20,
+          "gate": "pass",
+          "health_ms": [
+            410.199,
+            526.589
+          ],
+          "first_idle_ms": [
+            426.81,
+            548.624
+          ],
+          "rearmed_ms": [
+            208.845,
+            237.226
+          ],
+          "navigation_to_visible_ms": [
+            180.421,
+            222.485
+          ]
+        },
+        "rc3b": {
+          "n": 20,
+          "visible_ms": [
+            381.138,
+            454.547
+          ],
+          "max_ms": 479.745,
+          "within_1000_ms": 20,
+          "gate": "pass",
+          "health_ms": [
+            404.418,
+            481.276
+          ],
+          "first_idle_ms": [
+            415.683,
+            489.522
+          ],
+          "rearmed_ms": [
+            211.234,
+            255.194
+          ],
+          "navigation_to_visible_ms": [
+            168.038,
+            223.564
+          ]
+        },
+        "paired": {
+          "rc3b_faster": 11,
+          "rc3b_minus_rc2_median_ms": -6.189
+        }
+      },
+      "idle_passive": {
+        "rc2": {
+          "n": 20,
+          "visible_ms": null,
+          "censored": 20,
+          "empty_at_check": 20,
+          "within_1000_ms": 0,
+          "gate": "not observed",
+          "health_ms": [
+            380.544,
+            439.404
+          ],
+          "first_idle_ms": [
+            397.821,
+            502.818
+          ],
+          "rearmed_ms": [
+            212.36,
+            242.749
+          ],
+          "observed_ms": [
+            1007.69,
+            1027.261
+          ],
+          "control_get_ms": [
+            157.25,
+            252.525
+          ]
+        },
+        "rc3b": {
+          "n": 20,
+          "visible_ms": null,
+          "censored": 20,
+          "empty_at_check": 20,
+          "within_1000_ms": 0,
+          "gate": "not observed",
+          "health_ms": [
+            388.031,
+            463.991
+          ],
+          "first_idle_ms": [
+            406.691,
+            479.166
+          ],
+          "rearmed_ms": [
+            219.261,
+            243.682
+          ],
+          "observed_ms": [
+            1006.168,
+            1010.707
+          ],
+          "control_get_ms": [
+            152.307,
+            204.116
+          ]
+        }
+      }
+    }
+  },
+  "contention_ms": {
+    "rc1": {
+      "ready": [
+        821.082,
+        1161.656
+      ],
+      "request_to_first_byte": [
+        115.9,
+        266.4
+      ],
+      "navigation_to_response_end": [
+        127.1,
+        278.3
+      ],
+      "navigation_to_dom": [
+        319.4,
+        582.1
+      ],
+      "navigation_to_load": [
+        379.3,
+        617.1
+      ],
+      "residual": [
+        200.688,
+        382.468
+      ],
+      "after_ready": [
+        599.748,
+        872.883
+      ],
+      "checked": [
+        1356.123,
+        1967.827
+      ],
+      "over_1500_ms": 8,
+      "rank19": {
+        "round": 3,
+        "ready": 1161.656,
+        "request_to_first_byte": 54.9,
+        "navigation_to_response_end": 86.3,
+        "navigation_to_dom": 344.3,
+        "navigation_to_load": 439,
+        "residual": 367.171,
+        "after_ready": 806.171,
+        "checked": 1967.827
+      }
+    },
+    "rc2": {
+      "ready": [
+        921.858,
+        1359.101
+      ],
+      "request_to_first_byte": [
+        24.7,
+        50
+      ],
+      "navigation_to_response_end": [
+        39.7,
+        67
+      ],
+      "navigation_to_dom": [
+        240.1,
+        467.7
+      ],
+      "navigation_to_load": [
+        326.2,
+        470.1
+      ],
+      "residual": [
+        239.066,
+        336.335
+      ],
+      "after_ready": [
+        571.723,
+        734.457
+      ],
+      "checked": [
+        1459.614,
+        1994.721
+      ],
+      "over_1500_ms": 8,
+      "rank19": {
+        "round": 16,
+        "ready": 1344.959,
+        "request_to_first_byte": 49.6,
+        "navigation_to_response_end": 67,
+        "navigation_to_dom": 307.9,
+        "navigation_to_load": 326.2,
+        "residual": 323.562,
+        "after_ready": 649.762,
+        "checked": 1994.721
+      }
+    },
+    "rc3b": {
+      "ready": [
+        918.522,
+        1258.298
+      ],
+      "request_to_first_byte": [
+        24,
+        41.3
+      ],
+      "navigation_to_response_end": [
+        39.7,
+        54
+      ],
+      "navigation_to_dom": [
+        199.4,
+        513.6
+      ],
+      "navigation_to_load": [
+        215.1,
+        522.3
+      ],
+      "residual": [
+        214.906,
+        307.562
+      ],
+      "after_ready": [
+        426.122,
+        796.821
+      ],
+      "checked": [
+        1318.596,
+        2066.515
+      ],
+      "over_1500_ms": 6,
+      "rank19": {
+        "round": 1,
+        "ready": 1252.169,
+        "request_to_first_byte": 30.2,
+        "navigation_to_response_end": 43.8,
+        "navigation_to_dom": 513.6,
+        "navigation_to_load": 522.3,
+        "residual": 292.046,
+        "after_ready": 814.346,
+        "checked": 2066.515
+      }
+    }
+  },
+  "docker": {
+    "rc2": {
+      "crm_http": [
+        10.689,
+        18.504
+      ],
+      "through_dispatch": [
+        1048.271,
+        1628.835
+      ],
+      "views": {
+        "rss_MiB": [
+          76.324,
+          76.395
+        ],
+        "pss_MiB": [
+          70.043,
+          70.277
+        ],
+        "peak_rss_MiB": [
+          76.324,
+          76.395
+        ],
+        "cpu_ms": [
+          1340.0,
+          1860.0
+        ]
+      },
+      "full": {
+        "rss_MiB": [
+          82.207,
+          82.32
+        ],
+        "pss_MiB": [
+          75.938,
+          76.127
+        ],
+        "peak_rss_MiB": [
+          82.207,
+          82.32
+        ],
+        "cpu_ms": [
+          1630.0,
+          2300.0
+        ]
+      }
+    },
+    "rc3b": {
+      "crm_http": [
+        12.169,
+        17.989
+      ],
+      "through_dispatch": [
+        1351.624,
+        1752.122
+      ],
+      "views": {
+        "rss_MiB": [
+          36.164,
+          36.246
+        ],
+        "pss_MiB": [
+          29.865,
+          30.0
+        ],
+        "peak_rss_MiB": [
+          36.164,
+          36.246
+        ],
+        "cpu_ms": [
+          460.0,
+          650.0
+        ]
+      },
+      "full": {
+        "rss_MiB": [
+          77.164,
+          77.387
+        ],
+        "pss_MiB": [
+          70.926,
+          71.078
+        ],
+        "peak_rss_MiB": [
+          77.164,
+          77.387
+        ],
+        "cpu_ms": [
+          1640.0,
+          2220.0
+        ]
+      }
+    }
+  }
+}

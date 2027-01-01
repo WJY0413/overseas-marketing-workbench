@@ -1,0 +1,8 @@
+308 ../receive50/fixed-manifest
+ZIP 715282f954de8a99f6787840907304e2f69054469dde950d4690b8ea2f51d75a · 265 files verified
+Linux fixture · 87 files verified
+ZIP e718587e083c5745bfabac8db862f9d09fc644b5d5e7b99c7f2f252c34ffc674 · 308 files verified
+Linux fixture · 91 files verified
+Docker · 11 layers and 86 files verified
+f539aa0540b18a62bb27bed7a51f215831a48342f4a84bfa5951cb6fc29ddcf4  ../next/fixed-plan/SHA256SUMS.txt
+a204eeafb0b6ce40af0412a27433501e9687468885fd4d1c1b0a2c7389401d5e  ../Workbench-6.1.0-plan-35eefd4-linux-amd64.tar

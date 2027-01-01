@@ -1,0 +1,22 @@
+{
+  "baseline": "bfcc0b5699e9efd3ab53a1788e574fbe9b2df3a6",
+  "applications": {
+    "rc2": "cbd50b2a4973de09966a77ff020f5ba5a29e1bf4",
+    "rc3b": "35eefd4921588d851afee4e2290b3b48622b203c"
+  },
+  "browsers": ["chromium", "webkit"],
+  "modes": ["manual", "idle_start", "idle_reopen", "idle_passive"],
+  "rounds": 20,
+  "cells": "Cartesian product in listed order, browser outermost. Rotate left by zero-based round number modulo eight.",
+  "pairs": "Adjacent RC2 then RC3b in even zero-based rounds, RC3b then RC2 in odd rounds. Serial. Do not replace failures.",
+  "isolation": "Same two verified native Linux program trees and common RC3b Python. Fresh process, test HOME, data directory, browser context and localhost IMAP per trial. Warm engine. No TLS or added latency.",
+  "mail": "One account, UIDs 1..50, UIDVALIDITY 90. One headers command only. No bodies.",
+  "manual": "Empty open inbox, 50 on server. From Playwright invocation of real refresh button to browser verification.",
+  "idle_start": "50 on server. From service spawn through first IDLE acknowledgement and health, then immediate harness navigation to inbox to browser verification.",
+  "idle_reopen": "Empty open inbox and active IDLE. From publishing 50 via EXISTS to browser verification. Harness navigates to inbox immediately upon IDLE re-entry after sync. Optimistic assisted path, not automatic page delivery.",
+  "idle_passive": "Same push, no navigation or click. Observe original page for at least 1000 ms. Missing UI is right-censored and unconfirmed at deadline, never substitute index time or later control visit.",
+  "visible": "50 matching ordered subjects, 50 unread markers, rows have layout and first subject intersects viewport. Verify after two animation frames for interactive paths. Includes automation overhead.",
+  "gate_ms": 1000,
+  "quantiles": "Nearest rank ceil(q*n) on per-cell durations. No pooling across modes or browsers. Empty right-censored cells have no finite quantiles.",
+  "contention": "Recompute only from results/plan/contention.json. Never repeat startup contention for this evidence."
+}
