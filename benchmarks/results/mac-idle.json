@@ -1,0 +1,58 @@
+{
+  "manual": {
+    "startup_to_50_ms": 142.2454999992624,
+    "connections": 1,
+    "before": {
+      "rss": 43646976,
+      "pss": null,
+      "threads": 2,
+      "cpu_ms": 94.063,
+      "voluntary": 664,
+      "forced": 0
+    },
+    "idle_12s_delta": {
+      "rss": -12042240,
+      "threads": -1,
+      "cpu_ms": 0.18599999999999284,
+      "voluntary": 4,
+      "forced": 0
+    },
+    "arrival_to_visible_ms": 16.106249997392297,
+    "after_push_delta": {
+      "rss": -8323072,
+      "threads": 0,
+      "cpu_ms": 12.462999999999994,
+      "voluntary": 73,
+      "forced": 0
+    },
+    "connections_final": 2
+  },
+  "idle": {
+    "startup_to_50_ms": 174.92712498642504,
+    "connections": 1,
+    "before": {
+      "rss": 40796160,
+      "pss": null,
+      "threads": 3,
+      "cpu_ms": 119.646,
+      "voluntary": 671,
+      "forced": 0
+    },
+    "idle_12s_delta": {
+      "rss": -32768,
+      "threads": -1,
+      "cpu_ms": 0.20199999999999818,
+      "voluntary": 1,
+      "forced": 0
+    },
+    "arrival_to_visible_ms": 115.06691601243801,
+    "after_push_delta": {
+      "rss": 196608,
+      "threads": 0,
+      "cpu_ms": 19.711,
+      "voluntary": 188,
+      "forced": 0
+    },
+    "connections_final": 1
+  }
+}

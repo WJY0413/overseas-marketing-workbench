@@ -1,0 +1,17 @@
+{
+  "installed_ready_ms": 443.479791021673,
+  "/inbox": 12.064249982358888,
+  "/address-book": 3.981832996942103,
+  "mcp_init_list_status_ms": 298.5723330057226,
+  "mcp_readonly_tools": 9,
+  "dry_run": true,
+  "hermes": {
+    "load_ms": 33.567208010936156,
+    "cpu_ms": 23.052000000000003,
+    "host_peak_rss_delta": 9306112,
+    "tools": 9,
+    "ping_ms": 176.1044159939047
+  },
+  "/": 534.230999997817,
+  "/crm": 17.8187080018688
+}

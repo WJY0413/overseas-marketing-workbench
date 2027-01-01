@@ -17,3 +17,9 @@
 {"step":17,"source":"unittest","event":"final code suite","tests":314,"failures":0,"errors":0,"skipped":1,"seconds":216.931,"gap":"PowerShell"}
 {"step":18,"source":"matched driver","event":"rerun after suite, sequential same host, docker 605 then RC, native 605 then RC, Chromium mail fixture","code":"a2cfd01","notes":"discard no outliers, report misses including first CRM, controls in separate files"}
 {"step":19,"source":"playwright","event":"final application smoke across Chromium 156, Firefox 153, WebKit 26.5, large synthetic profile and partial-navigation measurements","evidence":["results/large.json","results/large-contended.json","results/mail.json","results/firefox.json","results/webkit.json"]}
+{"step": 20, "source": "macOS", "event": "Apple Silicon isolated checkout verified 222 digests at 82a22c3. Native install used 31 locked wheels, fixed dry run and clean profile."}
+{"step": 21, "source": "Hermes", "event": "Native 1.1.2 manager isolated tool registration 13, default 9, installed backend ping passed. Codex CLI parsed temporary stdio config."}
+{"step": 22, "source": "Darwin", "event": "Full private memory counter denied by OS. Switched to public RSS with PSS omitted, no changes to security. Measured matched synthetic processes."}
+{"step": 23, "source": "Chrome", "event": "Real installed Chrome in temporary headless profile passed mail flow, IMAP recovery, 10k mail and card stress. CLI symlink attempt stalled, retried wrapper with binary path."}
+{"step": 24, "source": "unittest", "event": "macOS nonbrowser run skipped 14. Browser retry exposed 3 non-native shortcut failures. Switched test inputs only to Darwin keys. Final 314 cases, 313 passed, 1 missing PowerShell, 19.210 s."}
+{"step": 25, "source": "installer", "event": "Finder launcher started in no-browser mode and stopped after health and empty inbox checks. No production settings or services changed."}

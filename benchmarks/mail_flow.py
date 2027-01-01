@@ -15,7 +15,6 @@ from threading import Thread, Event
 
 import psutil
 from measure import get, measure, diff
-from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 commands = []
@@ -152,6 +151,7 @@ def timed(fn, n=10):
 
 
 def run():
+    from playwright.sync_api import sync_playwright
     with (
         TemporaryDirectory() as work,
         socketserver.ThreadingTCPServer(("127.0.0.1", 0), FakeServer) as server,

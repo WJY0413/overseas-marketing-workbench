@@ -1,0 +1,111 @@
+{
+  "browser": [
+    "chromium",
+    "159.0.8154.113"
+  ],
+  "click_sync50_ms": 592.5107079965528,
+  "sync_delta": {
+    "rss": 1228800,
+    "threads": 0,
+    "cpu_ms": 15.612000000000009,
+    "voluntary": 133,
+    "forced": 0
+  },
+  "layout": [
+    320,
+    375,
+    768,
+    1280
+  ],
+  "mail_view": {
+    "rss": 39337984,
+    "pss": null,
+    "threads": 3,
+    "cpu_ms": 130.275,
+    "voluntary": 1078,
+    "forced": 0
+  },
+  "mcp_init_ms": 17.740625014994293,
+  "mcp_search_ms": [
+    10.466,
+    0.874,
+    0.787,
+    0.891,
+    0.816,
+    0.763,
+    0.841,
+    0.743,
+    0.724,
+    0.736
+  ],
+  "mcp_sync_no_change_ms": [
+    1.873,
+    1.586,
+    1.597,
+    1.544,
+    1.487,
+    1.533,
+    1.465,
+    1.501,
+    1.648,
+    1.741
+  ],
+  "mcp": {
+    "rss": 20987904,
+    "pss": null,
+    "threads": 1,
+    "cpu_ms": 26.579,
+    "voluntary": 101,
+    "forced": 0
+  },
+  "configured_idle_12s": {
+    "rss": -98304,
+    "threads": -2,
+    "cpu_ms": 0.4550000000000125,
+    "voluntary": 2,
+    "forced": 0
+  },
+  "idle_imap_connections": 0,
+  "recover_four_ms": 14.078000007430092,
+  "recovery": [
+    "partial response kept cursor 50",
+    "caught up 51-54",
+    "replay stable",
+    "epoch 91 isolated 1-4"
+  ],
+  "plugin_register_ms": 1.5279579965863377,
+  "plugin_search_ms": [
+    2.287,
+    1.623,
+    1.455,
+    1.232,
+    1.372,
+    1.231,
+    1.209,
+    1.182,
+    1.17,
+    1.12
+  ],
+  "plugin_host_delta": {
+    "rss": 409600,
+    "threads": 0,
+    "cpu_ms": 3.9819999999999993,
+    "voluntary": 21,
+    "forced": 0
+  },
+  "fetch_counts": {
+    "flags": 12,
+    "body": 1,
+    "file": 1,
+    "headers": 4,
+    "structure": 2
+  },
+  "after": {
+    "rss": 39550976,
+    "pss": null,
+    "threads": 2,
+    "cpu_ms": 191.838,
+    "voluntary": 2017,
+    "forced": 0
+  }
+}

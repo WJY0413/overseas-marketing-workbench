@@ -10,13 +10,15 @@
 # macOS
 shasum -a 256 -c SHA256SUMS.txt
 python3.12 scripts/install_local.py
+# 可选的 Finder 入口，仅适用于上述默认 Mac 安装路径
+python3.12 scripts/install_macos_entry.py
 cd "$HOME/Library/Application Support/Workbench-6.1.0-RC"
 ./Workbench.command
 ```
 
 Linux 用 sha256sum -c SHA256SUMS.txt 校验。安装器默认目录为 ~/.local/opt/Workbench-6.1.0-RC。可用 --root 指定全新的绝对路径。用 --wheelhouse 指定本地依赖轮目录可以断网安装。程序文件和虚拟环境为 program 和 runtime，仅 profile 可存放用户数据，staged/workbench 是待核对版本的 Hermes 插件。安装拒绝已有目录，如中断可另选空路径。安装器不启动任何进程驻留。
 
-启动后手动打开 [收件箱](http://127.0.0.1:18615/inbox)、[通讯录](http://127.0.0.1:18615/address-book) 或 [业务工作台](http://127.0.0.1:18615/)。Ctrl+C 正常退出，关闭浏览器标签不停止队列。回滚时停止候选，保留本次独立目录供核对，原版和它的数据库无需恢复。不要把两个版本连接到同一业务库。
+Mac 安装可选入口后，双击 ~/Applications/Workbench 6.1.0 RC.command 会启动服务并在就绪后打开本地收件箱。该入口支持 --no-browser。直接运行安装目录中的 Workbench.command 时，启动后手动打开 [收件箱](http://127.0.0.1:18615/inbox)、[通讯录](http://127.0.0.1:18615/address-book) 或 [业务工作台](http://127.0.0.1:18615/)。Ctrl+C 正常退出，关闭浏览器标签不停止队列。回滚时停止候选，保留本次独立目录供核对，原版和它的数据库无需恢复。不要把两个版本连接到同一业务库。
 
 安装器创建权限受限的新目录和本地随机工具令牌，启动器清理继承环境并固定 DRY_RUN_EMAIL=true、WORKBENCH_AGENT_WRITE=false。只在新的 profile 内编辑 .env。不要把它或 .agent-token 提交给代码仓库、云端或对话。真实授权、持久监听和生产发信都不在此安装范围。
 
@@ -59,7 +61,7 @@ command = "/absolute/path/to/Workbench-6.1.0-RC/workbench-mcp"
 - 额外写权限需服务与工具双方明确设置 WORKBENCH_AGENT_WRITE=true。sync 和 mark 更新本地索引，draft 只创建单个纯文本待审核草稿。key 为 12 到 100 字符的唯一操作编号。相同请求重试复用原 key。不同内容不得复用。所有参数与界限在 [共享工具定义](app/agent_client.py)。
 - queue_approved 需在本机 /agent/review 独立核对后授权，15 分钟内仅一次。令牌式助手不能调用批准接口。审批绑定模式、账户、实际收件人、内容和附件摘要。界面本地授权不构成对真实收件人的外发许可。当前安装固定演练。发信操作须另行逐对象、逐范围批准。
 - workbench_operation 按入队 key 查最新结果。发送服务器接受不能证明最终到达。send_unknown 时停在待核实，核对服务器记录，严禁换新 key 重发。agent_drafts 保存幂等映射，email_events 记录草稿、审批、入队和发送证据。没有向外提供自由 SQL、任意路径或直接 SMTP 工具。
-- Hermes 暂存插件通过 register(ctx) 加载共享 schema 和同一回环接口，无第二个数据库写者。源码可用 python scripts/build_hermes.py /new/path/workbench 独立打包。必须核对实际 Hermes 版本、插件注册 API 及启用方式后再安装。注册模拟器通过仅说明这一调用约定可用。没有自动编辑 Hermes 或 Codex 的全局配置。
+- Hermes 暂存插件通过 register(ctx) 加载共享 schema 和同一回环接口，无第二个数据库写者。源码可用 python scripts/build_hermes.py /new/path/workbench 独立打包。必须核对实际 Hermes 版本、插件注册 API 及启用方式后再安装。已在独立配置验证 [Hermes 1.1.2 的原生加载器](benchmarks/MAC.md)。没有自动编辑 Hermes 或 Codex 的全局配置。
 
 本机 UI 信任操作系统用户和本地进程。不要把端口发布到局域网或代理到公网。服务端检查 Host、Origin、跨站请求及工具令牌，审批还检查同源与短时签名。同用户恶意进程不在隔离模型内。本地数据库、备份和日志仍需操作系统访问保护。
 

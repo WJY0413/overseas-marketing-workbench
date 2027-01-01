@@ -1,6 +1,6 @@
 # Workbench 6.1.0 候选验收
 
-[按平台列出的完整结果](TABLES.md) · [冻结指标](PLAN.md) · [架构与删减依据](ARCHITECTURE.md) · [重跑指引](REPRODUCE.md) · [原始样本](results/) · [检查点](events.jsonl)
+[Apple Silicon 实装结果](MAC.md) · [Linux 与 Docker 完整结果](TABLES.md) · [冻结指标](PLAN.md) · [架构与删减依据](ARCHITECTURE.md) · [重跑指引](REPRODUCE.md) · [原始样本](results/) · [检查点](events.jsonl)
 
 ## 范围
 
@@ -23,8 +23,8 @@
 |SMTP 结果未知|[回环 STARTTLS 服务](../scripts/test_protocol610.py) 接受 DATA 终止点后不返回最后 250。另起核心进程后，同一个入队编号由 stdio MCP 和 Hermes 注册处理器重放，服务只收到 1 封，桌面和工具均为“接受状态未知、待核实”，成功记录为空。没有绕过生产 TLS 代码，域名校验仅针对合成地址替身。[RFC 5321](https://datatracker.ietf.org/doc/html/rfc5321#section-4.5.3.2.6)|
 |IMAP 故障|[回环协议夹具](results/mail.json) 在第一个新增信头之后断开，游标保持 50，断线期间继续增加至 54，恢复补齐 51 至 54，再次刷新无重复。UIDVALIDITY 从 90 变为 91，复用 UID 1 至 4 作为新一代。已读切换、按需正文和单个附件下载经浏览器验证。测试连接用回环明文替身，未验证真实 IMAP TLS、OAuth 或飞书。[RFC 9051](https://www.rfc-editor.org/rfc/rfc9051.html)|
 |后台模式|[单个账户 50 封积压](results/idle.json) 的手动组和 IDLE 组从启动到可查询分别 735 和 788 ms，RSS 30.5 和 31.1 MiB。12 秒 CPU 增量 10 和 0 ms，主线程自愿切换均为 0。第 51 封到可查分别约 124 和 168 ms。手动组立即点击，实际还要等用户操作。IDLE 组只有一个连接，手动组共建立两个。到可查通过约 20 ms 间隔的测试请求确认，含测试开销，页面不会自动重绘。未测多账户常驻、25 分钟续期和整夜能耗。[RFC 2177](https://www.rfc-editor.org/rfc/rfc2177.html)|
-|Codex 和 Hermes|真实 stdio 初始化、参数校验、搜索、刷新、幂等和审批重放通过。原生插件按 register(ctx) 模拟宿主调用相同 API，未将模拟结果标为实机。参考 [MCP 工具协议](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) 和 [Hermes 插件机制](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/user-guide/features/plugins.md)。旧注册 API 与当前宿主版本的兼容性仍需核对|
-|安装|Linux 原生新路径、固定演练、9 个只读工具、拒绝覆盖和重复实例通过。Docker Compose 配置通过，默认 CMD 在断网、只读根文件系统、临时卷和去除 capabilities 下，健康、收件、通讯录、首页和 CRM 均返回 200。健康字段 core 由 false 变为 true。macOS arm64 的 31 个 Python 3.12 依赖轮可解析并下载，这不代表已在 macOS 运行|
+|Codex 和 Hermes|真实 stdio 初始化、参数校验、搜索、刷新、幂等和审批重放通过。原生插件按 register(ctx) 模拟宿主调用相同 API，未将模拟结果标为实机。参考 [MCP 工具协议](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) 和 [Hermes 插件机制](https://github.com/NousResearch/hermes-agent/blob/main/apps/docs/content/en/user-guide/features/plugins.md)。Mac 当前宿主的实测另见 [Hermes 1.1.2](MAC.md)|
+|安装|Linux 原生新路径、固定演练、9 个只读工具、拒绝覆盖和重复实例通过。Docker Compose 配置通过，默认 CMD 在断网、只读根文件系统、临时卷和去除 capabilities 下，健康、收件、通讯录、首页和 CRM 均返回 200。健康字段 core 由 false 变为 true。[macOS arm64 已独立安装并完成实测](MAC.md)|
 |隔离|真实发送保持关闭。唯一的传输测试使用临时目录和限制为回环假 SMTP 的子进程。妙搭仅有进程内模拟。无新授权、Daemon、生产配置改写或生产平台发布|
 
 ## 性能判定
@@ -37,7 +37,7 @@
 
 ## 验收限制
 
-测试不构成正式发布签字。补齐 Apple Silicon 实测、实际 Hermes 版本回读、原生读屏、首次业务延迟及长期 IMAP 稳定性前保留候选状态。兼容性优先保留已有业务栈，不以未经验证的新语言实现替换关键发信链路。建议下一次优化分别测量独立 CRM 读取路径与首次写入路径，避免仅把相同加载成本挪到下一个按钮。
+测试不构成正式发布签字。补齐原生读屏、首次业务延迟及长期 IMAP 稳定性前保留候选状态。兼容性优先保留已有业务栈，不以未经验证的新语言实现替换关键发信链路。建议下一次优化分别测量独立 CRM 读取路径与首次写入路径，避免仅把相同加载成本挪到下一个按钮。
 
 ## 万封邮件与前端
 

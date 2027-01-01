@@ -51,11 +51,12 @@ else:
 
 
 def measure(proc):
-    info = proc.memory_full_info()
+    # Darwin USS needs task_for_pid. Use public RSS counters without extra rights.
+    info = proc.memory_info() if sys.platform == "darwin" else proc.memory_full_info()
     cpu = proc.cpu_times()
     try:
         ctx = proc.num_ctx_switches()
-    except (AttributeError, NotImplementedError):
+    except (AttributeError, NotImplementedError, psutil.AccessDenied):
         ctx = None
     result = dict(
         rss=info.rss,

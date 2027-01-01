@@ -3,6 +3,7 @@ from base64 import b64decode
 from importlib.util import find_spec
 from pathlib import Path
 import shutil
+import sys
 import unittest
 
 from jinja2 import Environment, FileSystemLoader
@@ -58,7 +59,7 @@ class TemplateEditorTests(unittest.TestCase):
         form = self.forms[0]
         editor = form.locator(".rich-editor")
         editor.fill("右")
-        editor.press("Control+Home")
+        editor.press("Meta+ArrowLeft" if sys.platform == "darwin" else "Control+Home")
         self.page.keyboard.insert_text("左")
         if replace:
             editor.press("Shift+ArrowRight")
@@ -90,10 +91,10 @@ class TemplateEditorTests(unittest.TestCase):
         field = form.locator(".rich-html-input")
         inserted = field.input_value()
         self.assertIn("max-width: 100%", inserted)
-        self.page.keyboard.press("Control+z")
+        self.page.keyboard.press("Meta+z" if sys.platform == "darwin" else "Control+z")
         self.assertEqual(editor.inner_html(), "左右")
         self.assertEqual(field.input_value(), "<p>左右</p>")
-        self.page.keyboard.press("Control+y")
+        self.page.keyboard.press("Meta+Shift+z" if sys.platform == "darwin" else "Control+y")
         self.assertEqual(editor.inner_html(), inserted)
         self.assertEqual(field.input_value(), inserted)
 
@@ -102,7 +103,7 @@ class TemplateEditorTests(unittest.TestCase):
         save = form.locator("button[type=submit]")
         save.click()
         self.assertIs(self.page.evaluate("window.allowed"), False)
-        editor.press("Control+End")
+        editor.press("Meta+ArrowRight" if sys.platform == "darwin" else "Control+End")
         editor.press("Shift+ArrowLeft")
         self.page.evaluate("finishRead()")
         image = editor.locator("img")
