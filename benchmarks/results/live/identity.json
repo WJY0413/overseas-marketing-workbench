@@ -1,0 +1,10 @@
+{
+  "application": "7000a15e161f81d97206bcac4ead3bba32348328",
+  "parent": "8293b391fcbc96d87d1960f5dfb14858393277f3",
+  "github_zip": "9e800e03b081395949a4257fc323a5544e4fb7f98834c3948d89e6c1be347cce",
+  "git_archive": "3dd80512852d9cae304410e35dc7c23256981436c9af16cc27d9275278999a72",
+  "manifest_sha256": "9da0c5c8d0ff7ada5f82c580ba5910c5d852463a44ef01690fa2f7e9916f25ae",
+  "verified_digests": 335,
+  "program_files": 87,
+  "program_manifest_sha256": "fa3f4f13abd974e0d9402a3c723587df24a66c383912ac1eaaeee041d2023e35"
+}

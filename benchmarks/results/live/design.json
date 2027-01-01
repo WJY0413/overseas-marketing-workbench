@@ -1,0 +1,9 @@
+{
+  "parent": "8293b391fcbc96d87d1960f5dfb14858393277f3",
+  "frozen_design_sha256": "657d39ee1b6d5143d8b95109fbf3aa63543644a14c38ba3f470833ed36fde100",
+  "applications": {"rc3b":"35eefd4921588d851afee4e2290b3b48622b203c","rc3c":"7000a15e161f81d97206bcac4ead3bba32348328"},
+  "order": "Reuse receive50.schedule verbatim, map the earlier pair RC2/RC3b onto RC3b/RC3c. 20 rounds, 320 fresh trials. No replacements.",
+  "modes": "Unchanged manual, idle_start and idle_reopen. For idle_passive, observe the untouched page with MutationObserver and the same layout check after two animation frames. Include driver time from EXISTS trigger. Only after observing at least 1000 ms confirm via separate navigation.",
+  "censoring": "Timeout with no confirmed layout means right-censored. Never assign the timeout or control latency as display time. When a percentile rank falls among censored values, report unavailable. Count only confirmed times <= 1000 ms as on time.",
+  "overhead": "Separate trials, same engines with one active page. Per version and engine one 24.5 s visible and one 12 s synthetic-hidden window. Count requests, service and browser process-tree CPU and memory, verify index catch-up on return. No pressure rerun."
+}

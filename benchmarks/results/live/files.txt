@@ -1,0 +1,10 @@
+335 ../logs/candidate-files
+308 ../live/logs/plan-files
+ZIP e718587e083c5745bfabac8db862f9d09fc644b5d5e7b99c7f2f252c34ffc674 · 308 files verified
+Linux fixture · 91 files verified
+Docker · 11 layers and 86 files verified
+9e800e03b081395949a4257fc323a5544e4fb7f98834c3948d89e6c1be347cce  ../next/live/github-7000a15.zip
+3dd80512852d9cae304410e35dc7c23256981436c9af16cc27d9275278999a72  ../Workbench-6.1.0-live-7000a15.zip
+9da0c5c8d0ff7ada5f82c580ba5910c5d852463a44ef01690fa2f7e9916f25ae  ../next/live/candidate/SHA256SUMS.txt
+a204eeafb0b6ce40af0412a27433501e9687468885fd4d1c1b0a2c7389401d5e  ../Workbench-6.1.0-plan-35eefd4-linux-amd64.tar
+Matched both RC3c archives and directory 336 files, and all preview app sources
