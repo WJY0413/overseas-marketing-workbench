@@ -1,0 +1,538 @@
+{
+  "version": "6.0.5",
+  "machine": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "Python 3.12.14",
+  "cpu_count": 5,
+  "runs": [
+    {
+      "ready_ms": 2168.527,
+      "pages": {
+        "/": {
+          "first": 169.654,
+          "repeat": [
+            17.564,
+            142.336
+          ],
+          "bytes": 54251
+        },
+        "/crm?library=dealer": {
+          "first": 56.934,
+          "repeat": [
+            16.196,
+            22.567
+          ],
+          "bytes": 44793
+        },
+        "/send-records": {
+          "first": 22.441,
+          "repeat": [
+            8.94,
+            14.681
+          ],
+          "bytes": 5043
+        },
+        "/templates": {
+          "first": 33.811,
+          "repeat": [
+            7.231,
+            12.366
+          ],
+          "bytes": 27741
+        },
+        "/settings": {
+          "first": 45.897,
+          "repeat": [
+            9.327,
+            15.854
+          ],
+          "bytes": 15391
+        },
+        "/planner": {
+          "first": 20.84,
+          "repeat": [
+            4.215,
+            9.697
+          ],
+          "bytes": 9469
+        }
+      },
+      "ready": {
+        "rss": 77172736,
+        "pss": 74491904,
+        "threads": 7,
+        "cpu_ms": 2140.0,
+        "voluntary": 30,
+        "forced": 4,
+        "read_count": 1551,
+        "write_count": 85,
+        "read_bytes": 0,
+        "write_bytes": 851968,
+        "read_chars": 16172413,
+        "write_chars": 687179,
+        "peak_rss": 77172736
+      },
+      "idle_s": 12,
+      "idle": {
+        "rss": 77594624,
+        "pss": 74899456,
+        "threads": 7,
+        "cpu_ms": 2260.0,
+        "voluntary": 161,
+        "forced": 4,
+        "read_count": 1555,
+        "write_count": 85,
+        "read_bytes": 0,
+        "write_bytes": 851968,
+        "read_chars": 16188797,
+        "write_chars": 687179,
+        "peak_rss": 77594624
+      },
+      "idle_delta": {
+        "rss": 135168,
+        "pss": 122880,
+        "threads": -1,
+        "cpu_ms": 100.0,
+        "voluntary": 118,
+        "forced": 0,
+        "read_count": 1,
+        "write_count": 0,
+        "read_bytes": 0,
+        "write_bytes": 0,
+        "read_chars": 4096,
+        "write_chars": 0,
+        "peak_rss": 135168
+      },
+      "active": {
+        "rss": 84791296,
+        "pss": 82088960,
+        "threads": 8,
+        "cpu_ms": 3130.0,
+        "voluntary": 489,
+        "forced": 6,
+        "read_count": 2231,
+        "write_count": 415,
+        "read_bytes": 12288,
+        "write_bytes": 864256,
+        "read_chars": 18472231,
+        "write_chars": 2421285,
+        "peak_rss": 84791296
+      },
+      "browser": {
+        "blank_pss": 242910208,
+        "version": "156.0.8078.79",
+        "/": [
+          1497.1000000000058,
+          333.70000000001164,
+          221.19999999998254,
+          288.9000000000233,
+          174.5,
+          563.7000000000116
+        ],
+        "/crm?library=dealer": [
+          218.29999999998836,
+          227.20000000001164,
+          414.0999999999767,
+          62.89999999999418,
+          203.29999999998836,
+          186.60000000000582
+        ],
+        "/send-records": [
+          121.60000000000582,
+          88.70000000001164,
+          309.20000000001164,
+          112.10000000000582,
+          61,
+          71.89999999999418
+        ],
+        "/templates": [
+          267.19999999998254,
+          280.30000000001746,
+          575.7999999999884,
+          205.29999999998836,
+          376.69999999998254,
+          240.29999999998836
+        ],
+        "/settings": [
+          186.5,
+          159.20000000001164,
+          207,
+          265.20000000001164,
+          206.89999999999418,
+          139.29999999998836
+        ],
+        "/planner": [
+          183.39999999999418,
+          76.89999999999418,
+          34.89999999999418,
+          57.29999999998836,
+          67.5,
+          66.40000000002328
+        ],
+        "open_pss": 440180736
+      }
+    },
+    {
+      "ready_ms": 1633.605,
+      "pages": {
+        "/": {
+          "first": 262.52,
+          "repeat": [
+            23.758,
+            213.915
+          ],
+          "bytes": 54251
+        },
+        "/crm?library=dealer": {
+          "first": 73.501,
+          "repeat": [
+            19.241,
+            28.638
+          ],
+          "bytes": 44793
+        },
+        "/send-records": {
+          "first": 35.813,
+          "repeat": [
+            5.571,
+            12.272
+          ],
+          "bytes": 5043
+        },
+        "/templates": {
+          "first": 30.607,
+          "repeat": [
+            4.86,
+            9.129
+          ],
+          "bytes": 27741
+        },
+        "/settings": {
+          "first": 51.155,
+          "repeat": [
+            9.132,
+            14.317
+          ],
+          "bytes": 15391
+        },
+        "/planner": {
+          "first": 22.681,
+          "repeat": [
+            5.584,
+            8.691
+          ],
+          "bytes": 9469
+        }
+      },
+      "ready": {
+        "rss": 76034048,
+        "pss": 72799232,
+        "threads": 7,
+        "cpu_ms": 1610.0,
+        "voluntary": 15,
+        "forced": 6,
+        "read_count": 1558,
+        "write_count": 27,
+        "read_bytes": 0,
+        "write_bytes": 98304,
+        "read_chars": 16351472,
+        "write_chars": 12533,
+        "peak_rss": 76034048
+      },
+      "active": {
+        "rss": 83722240,
+        "pss": 80470016,
+        "threads": 8,
+        "cpu_ms": 2790.0,
+        "voluntary": 373,
+        "forced": 6,
+        "read_count": 2235,
+        "write_count": 357,
+        "read_bytes": 0,
+        "write_bytes": 98304,
+        "read_chars": 18634906,
+        "write_chars": 1746639,
+        "peak_rss": 83722240
+      }
+    },
+    {
+      "ready_ms": 1440.343,
+      "pages": {
+        "/": {
+          "first": 162.848,
+          "repeat": [
+            15.825,
+            124.612
+          ],
+          "bytes": 54251
+        },
+        "/crm?library=dealer": {
+          "first": 57.37,
+          "repeat": [
+            17.728,
+            24.927
+          ],
+          "bytes": 44793
+        },
+        "/send-records": {
+          "first": 26.039,
+          "repeat": [
+            7.204,
+            9.89
+          ],
+          "bytes": 5043
+        },
+        "/templates": {
+          "first": 31.736,
+          "repeat": [
+            6.008,
+            28.099
+          ],
+          "bytes": 27741
+        },
+        "/settings": {
+          "first": 52.774,
+          "repeat": [
+            11.948,
+            13.209
+          ],
+          "bytes": 15391
+        },
+        "/planner": {
+          "first": 21.668,
+          "repeat": [
+            5.512,
+            9.677
+          ],
+          "bytes": 9469
+        }
+      },
+      "ready": {
+        "rss": 75689984,
+        "pss": 72455168,
+        "threads": 7,
+        "cpu_ms": 1410.0,
+        "voluntary": 13,
+        "forced": 60,
+        "read_count": 1565,
+        "write_count": 27,
+        "read_bytes": 0,
+        "write_bytes": 73728,
+        "read_chars": 16376192,
+        "write_chars": 12533,
+        "peak_rss": 75689984
+      },
+      "active": {
+        "rss": 83333120,
+        "pss": 80080896,
+        "threads": 8,
+        "cpu_ms": 2490.0,
+        "voluntary": 357,
+        "forced": 63,
+        "read_count": 2241,
+        "write_count": 357,
+        "read_bytes": 0,
+        "write_bytes": 73728,
+        "read_chars": 18659626,
+        "write_chars": 1746639,
+        "peak_rss": 83333120
+      }
+    },
+    {
+      "ready_ms": 1469.093,
+      "pages": {
+        "/": {
+          "first": 232.458,
+          "repeat": [
+            14.851,
+            110.041
+          ],
+          "bytes": 54251
+        },
+        "/crm?library=dealer": {
+          "first": 60.976,
+          "repeat": [
+            15.376,
+            18.117
+          ],
+          "bytes": 44793
+        },
+        "/send-records": {
+          "first": 35.527,
+          "repeat": [
+            7.408,
+            11.76
+          ],
+          "bytes": 5043
+        },
+        "/templates": {
+          "first": 26.381,
+          "repeat": [
+            4.791,
+            8.909
+          ],
+          "bytes": 27741
+        },
+        "/settings": {
+          "first": 54.681,
+          "repeat": [
+            9.838,
+            17.995
+          ],
+          "bytes": 15391
+        },
+        "/planner": {
+          "first": 18.714,
+          "repeat": [
+            6.392,
+            19.473
+          ],
+          "bytes": 9469
+        }
+      },
+      "ready": {
+        "rss": 75505664,
+        "pss": 72272896,
+        "threads": 7,
+        "cpu_ms": 1450.0,
+        "voluntary": 12,
+        "forced": 4,
+        "read_count": 1571,
+        "write_count": 27,
+        "read_bytes": 0,
+        "write_bytes": 73728,
+        "read_chars": 16400912,
+        "write_chars": 12533,
+        "peak_rss": 75505664
+      },
+      "active": {
+        "rss": 83161088,
+        "pss": 79910912,
+        "threads": 8,
+        "cpu_ms": 2350.0,
+        "voluntary": 342,
+        "forced": 38,
+        "read_count": 2247,
+        "write_count": 357,
+        "read_bytes": 0,
+        "write_bytes": 73728,
+        "read_chars": 18684346,
+        "write_chars": 1746639,
+        "peak_rss": 83161088
+      }
+    },
+    {
+      "ready_ms": 1657.491,
+      "pages": {
+        "/": {
+          "first": 139.797,
+          "repeat": [
+            19.55,
+            111.653
+          ],
+          "bytes": 54251
+        },
+        "/crm?library=dealer": {
+          "first": 58.162,
+          "repeat": [
+            14.955,
+            22.007
+          ],
+          "bytes": 44793
+        },
+        "/send-records": {
+          "first": 30.231,
+          "repeat": [
+            4.179,
+            5.743
+          ],
+          "bytes": 5043
+        },
+        "/templates": {
+          "first": 20.856,
+          "repeat": [
+            3.548,
+            4.707
+          ],
+          "bytes": 27741
+        },
+        "/settings": {
+          "first": 37.667,
+          "repeat": [
+            6.609,
+            9.388
+          ],
+          "bytes": 15391
+        },
+        "/planner": {
+          "first": 13.346,
+          "repeat": [
+            2.975,
+            4.37
+          ],
+          "bytes": 9469
+        }
+      },
+      "ready": {
+        "rss": 75431936,
+        "pss": 72197120,
+        "threads": 7,
+        "cpu_ms": 1640.0,
+        "voluntary": 15,
+        "forced": 3,
+        "read_count": 1577,
+        "write_count": 27,
+        "read_bytes": 0,
+        "write_bytes": 73728,
+        "read_chars": 16425632,
+        "write_chars": 12533,
+        "peak_rss": 75431936
+      },
+      "active": {
+        "rss": 82956288,
+        "pss": 79708160,
+        "threads": 7,
+        "cpu_ms": 2490.0,
+        "voluntary": 382,
+        "forced": 3,
+        "read_count": 2253,
+        "write_count": 357,
+        "read_bytes": 0,
+        "write_bytes": 73728,
+        "read_chars": 18709066,
+        "write_chars": 1746639,
+        "peak_rss": 82956288
+      }
+    }
+  ],
+  "ready_p50_p95": [
+    1633.605,
+    2168.527
+  ],
+  "pages_per_repeat": 10,
+  "first_p50_p95": {
+    "/": [
+      169.654,
+      262.52
+    ],
+    "/crm?library=dealer": [
+      58.162,
+      73.501
+    ],
+    "/send-records": [
+      30.231,
+      35.813
+    ],
+    "/templates": [
+      30.607,
+      33.811
+    ],
+    "/settings": [
+      51.155,
+      54.681
+    ],
+    "/planner": [
+      20.84,
+      22.681
+    ]
+  }
+}
