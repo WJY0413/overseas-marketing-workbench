@@ -77,7 +77,8 @@ def inventory(ref):
     return result
 
 
-old, new = map(inventory, (A, B))
+inventory_only = sys.argv[1:2] == ["--inventory-only"]
+old, new = map(inventory, (A, sys.argv[2] if inventory_only else B))
 summary = {}
 for key in old:
     before, after = map(set, (old[key], new[key]))
@@ -91,6 +92,8 @@ summary["changed_parameter_names"] = [
 ]
 summary["tables_added"] = sorted(new["tables"] - old["tables"])
 print(json.dumps(summary, ensure_ascii=False, indent=2))
+if inventory_only:
+    raise SystemExit(0)
 meta, *runs = [json.loads(line) for line in Path(sys.argv[1]).read_text().splitlines()]
 assert "".join(r["label"] for r in runs) == meta["order"]
 for label in "AB":

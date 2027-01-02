@@ -1,0 +1,107 @@
+{
+  "templates": {
+    "before": 12,
+    "after": 18,
+    "missing": []
+  },
+  "skills": {
+    "before": 10,
+    "after": 10,
+    "missing": []
+  },
+  "tests": {
+    "before": 307,
+    "after": 372,
+    "missing": []
+  },
+  "tables": {
+    "before": 18,
+    "after": 19,
+    "missing": []
+  },
+  "routes": {
+    "before": 70,
+    "after": 70,
+    "missing": []
+  },
+  "changed_parameter_names": [],
+  "tables_added": [
+    "draft_images"
+  ]
+}
+rules-compliance 620.3 4 median max
+rules_ms 30.204 38.875
+compliance_ms 2234.881 3090.986
+full_ms 25.414 29.986
+hot_rules_ms 17.207 20.081
+hot_compliance_ms 10.214 12.113
+pair_ms 2264.25 3116.86
+total_ms 2286.365 3146.846
+compliance_cpu_ms 2200.0 2740.0
+compliance_rss_MiB 67.176 67.188
+compliance_pss_MiB 61.168 61.242
+full_cpu_ms 2220.0 2760.0
+full_rss_MiB 67.332 67.344
+full_pss_MiB 61.311 61.387
+rules-compliance 630.1 4 median max
+rules_ms 27.479 45.177
+compliance_ms 7.732 17.538
+full_ms 2474.557 3545.294
+hot_rules_ms 22.467 30.114
+hot_compliance_ms 11.58 40.416
+pair_ms 33.615 62.715
+total_ms 2508.141 3608.009
+compliance_cpu_ms 35.0 50.0
+compliance_rss_MiB 28.143 28.145
+compliance_pss_MiB 22.968 22.991
+full_cpu_ms 2490.0 3300.0
+full_rss_MiB 67.646 68.012
+full_pss_MiB 59.892 60.198
+compliance-rules 620.3 4 median max
+rules_ms 14.069 18.527
+compliance_ms 2538.422 3433.692
+full_ms 22.448 25.117
+hot_rules_ms 8.857 11.833
+hot_compliance_ms 4.404 5.837
+pair_ms 2552.771 3450.642
+total_ms 2575.218 3475.759
+rules_cpu_ms 2535.0 3130.0
+rules_rss_MiB 67.154 67.195
+rules_pss_MiB 61.168 61.315
+full_cpu_ms 2555.0 3150.0
+full_rss_MiB 67.316 67.355
+full_pss_MiB 61.317 61.468
+compliance-rules 630.1 4 median max
+rules_ms 23.418 86.295
+compliance_ms 31.022 46.47
+full_ms 1915.111 2778.36
+hot_rules_ms 12.563 20.656
+hot_compliance_ms 9.629 11.536
+pair_ms 58.645 122.338
+total_ms 1955.1 2900.697
+rules_cpu_ms 40.0 110.0
+rules_rss_MiB 28.143 28.145
+rules_pss_MiB 22.946 22.99
+full_cpu_ms 1915.0 2880.0
+full_rss_MiB 67.838 67.938
+full_pss_MiB 60.137 60.248
+A run1 ready_ms 2011.86
+task CPU_s / wall_s / peak_RSS_MiB / handoff_ms / status_p95_ms 91.19 147.816 89.37 1711.45 31.1
+service idle10,60 RSS/PSS MiB, idle_cpu_s [78.78, 75.56] [78.78, 75.56] 0.26
+B run1 ready_ms 1273.77
+task CPU_s / wall_s / peak_RSS_MiB / handoff_ms / status_p95_ms 92.65 150.372 88.1 1410.73 24.67
+service idle10,60 RSS/PSS MiB, idle_cpu_s [79.21, 76.0] [79.21, 75.08] 0.17
+B runExit ready_ms 2020.31
+task CPU_s / wall_s / peak_RSS_MiB / handoff_ms / status_p95_ms 126.03 188.733 87.78 1600.23 52.14
+light before CPU_s / RSS / PSS MiB 0.52 26.27 23.44
+light worker_exited CPU_s / RSS / PSS MiB 0.52 26.29 21.77
+light idle10 CPU_s / RSS / PSS MiB 0.52 26.29 22.01
+light idle60 CPU_s / RSS / PSS MiB 0.52 26.29 21.93
+light inbox CPU_s / RSS / PSS MiB 0.57 26.32 21.91
+A runExit ready_ms 2891.77
+task CPU_s / wall_s / peak_RSS_MiB / handoff_ms / status_p95_ms 175.97 244.052 88.64 3087.73 75.29
+light before CPU_s / RSS / PSS MiB 0.71 25.77 21.37
+light worker_exited CPU_s / RSS / PSS MiB 0.72 25.79 22.17
+light idle10 CPU_s / RSS / PSS MiB 0.72 25.79 22.16
+light idle60 CPU_s / RSS / PSS MiB 0.72 25.79 22.16
+light inbox CPU_s / RSS / PSS MiB 0.75 25.83 22.2

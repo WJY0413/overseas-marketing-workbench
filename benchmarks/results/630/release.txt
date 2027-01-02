@@ -1,0 +1,12 @@
+{"files": 3788, "locked_distributions": 31, "mode": "external", "resources_only": true, "source_files": 146, "version": "6.3.0"}
+{"files": 3788, "locked_distributions": 31, "mode": "external", "resources_only": true, "source_files": 146, "version": "6.3.0"}
+test_check_identity_cannot_authorize (scripts.test_release630.NativeRelease.test_check_identity_cannot_authorize) ... ok
+test_offline_backup_refuses_running_or_linked_profile (scripts.test_release630.NativeRelease.test_offline_backup_refuses_running_or_linked_profile) ... ok
+test_practice_queue_is_not_promoted (scripts.test_release630.NativeRelease.test_practice_queue_is_not_promoted) ... ok
+test_release_live_is_explicit_reversible_and_does_not_survive_restart (scripts.test_release630.NativeRelease.test_release_live_is_explicit_reversible_and_does_not_survive_restart) ... ok
+test_session_config_cannot_enable_live_or_agent_writes (scripts.test_release630.NativeRelease.test_session_config_cannot_enable_live_or_agent_writes) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 27.547s
+
+OK

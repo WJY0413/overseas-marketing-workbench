@@ -1,0 +1,18 @@
+2027-01-02T14:39:21.5059880Z ProductVersion:		15.8.3
+2027-01-02T14:39:24.2015170Z Target: arm64-apple-macosx15.0
+2027-01-02T14:39:36.2400220Z 678e288ab5afca9b38201615bc01e4b9679a360e742ae01a9d12742b13671356  Workbench
+2027-01-02T14:39:36.2409200Z daf572b7ac793743f3474f1108526be17838751f963820f3c464fc5cb0e48781  Workbench.swift
+2027-01-02T14:40:02.1467090Z {"files": 4789, "locked_distributions": 31, "mode": "embedded", "resources_only": false, "source_files": 146, "version": "6.3.0"}
+2027-01-02T14:40:10.1135340Z {"files": 3788, "locked_distributions": 31, "mode": "external", "resources_only": true, "source_files": 146, "version": "6.3.0"}
+2027-01-02T14:40:11.4124030Z {"archs": ["arm64"], "macOS": "15.8.3", "bundle_id": "local.workbench.mail.native", "build": "630.1", "binary_sha256": "5e9489de7ae64bc7df4c941b03025f92011badf7e049515a234ec90402a7fe51", "embedded": true, "readonly_discovery": 9, "window_tested": false}
+2027-01-02T14:40:12.6721950Z test_check_identity_cannot_authorize (scripts.test_release630.NativeRelease.test_check_identity_cannot_authorize) ... ok
+2027-01-02T14:40:13.8381340Z test_offline_backup_refuses_running_or_linked_profile (scripts.test_release630.NativeRelease.test_offline_backup_refuses_running_or_linked_profile) ... ok
+2027-01-02T14:40:14.9225480Z test_practice_queue_is_not_promoted (scripts.test_release630.NativeRelease.test_practice_queue_is_not_promoted) ... ok
+2027-01-02T14:40:16.9513740Z test_release_live_is_explicit_reversible_and_does_not_survive_restart (scripts.test_release630.NativeRelease.test_release_live_is_explicit_reversible_and_does_not_survive_restart) ... ok
+2027-01-02T14:40:18.7299640Z test_session_config_cannot_enable_live_or_agent_writes (scripts.test_release630.NativeRelease.test_session_config_cannot_enable_live_or_agent_writes) ... ok
+2027-01-02T14:40:18.7301170Z Ran 5 tests in 7.123s
+2027-01-02T14:40:18.7301480Z OK
+2027-01-02T14:40:28.1594740Z {"archs": ["arm64"], "macOS": "15.8.3", "bundle_id": "local.workbench.mail.native", "build": "630.1", "binary_sha256": "5e9489de7ae64bc7df4c941b03025f92011badf7e049515a234ec90402a7fe51", "embedded": true, "readonly_discovery": 9, "window_tested": false}
+2027-01-02T14:40:28.4758510Z f6bd9e7699d30bc785114fcc37275c254343773a3abe17b44fba4a4bddee8fa5  Workbench-6.3.0-macOS-arm64.zip
+2027-01-02T14:40:32.8375990Z Artifact macOS-arm64.zip successfully finalized. Artifact ID 18470348812
+2027-01-02T14:40:32.8586660Z Artifact download URL: https://github.com/WJY0413/overseas-marketing-workbench/actions/runs/53311304131/artifacts/18470348812
