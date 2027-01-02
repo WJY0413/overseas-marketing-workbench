@@ -718,13 +718,13 @@ def _queue_draft_locked(
             )
 
     existing_company_queue = session.exec(
-        select(EmailDraft).where(
+        select(EmailDraft.id).where(
             EmailDraft.company_id == draft.company_id,
             EmailDraft.status == "queued",
             EmailDraft.id != draft.id,
-        )
+        ).limit(1)
     ).first()
-    if existing_company_queue:
+    if existing_company_queue is not None:
         raise ValueError("Company already has a queued draft. One company can only have one draft in a send batch.")
     target_domain = recipient_company_domain(contact.email if contact else None)
     if target_domain:
@@ -1198,12 +1198,12 @@ def _process_due_queue(session: Session, limit: int = 10, draft_ids: list[int] |
     if is_queue_paused(session):
         return {"processed": 0, "sent": 0, "failed": 0, "skipped": 0, "deferred": 0, "paused": True}
 
+    # The pass needs a stable order of IDs, not ten resident MIME sources.
     statement = (
-        select(EmailDraft)
+        select(EmailDraft.id)
         .where(EmailDraft.status == "queued", EmailDraft.scheduled_at <= utc_now())
         .order_by(EmailDraft.scheduled_at, EmailDraft.id)
         .limit(limit)
-        .execution_options(populate_existing=True)
     )
     if draft_ids is not None:
         statement = statement.where(EmailDraft.id.in_(draft_ids))
@@ -1215,8 +1215,10 @@ def _process_due_queue(session: Session, limit: int = 10, draft_ids: list[int] |
     deferred = 0
     deferred_sender_ids: set[int] = set()
 
-    for draft in due:
-        session.refresh(draft)
+    for due_id in due:
+        draft = session.get(EmailDraft, due_id, populate_existing=True)
+        if draft is None:
+            continue
         # Another settings transaction can move later rows out of this pass
         # while the transport for an earlier row is waiting for a response.
         if draft.status != "queued" or draft.scheduled_at is None or _as_aware_utc(draft.scheduled_at) > utc_now():

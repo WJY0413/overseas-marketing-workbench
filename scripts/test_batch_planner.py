@@ -58,6 +58,31 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(recipient, {"pat@example.org": company["C"]})
         self.assertEqual(templates, {"C": {1, 2}})
 
+    def test_history_cutoffs_never_forget_used_templates(self):
+        for i, hours in enumerate((1, 48, 49, 168, 169)):
+            self.session.add(SendRecord(company_id=str(i), contact_id=1, sender_email="s@example.org",
+                                        recipient_email=f"  Person{i}@EXAMPLE.org ", smtp_status="accepted",
+                                        template_id=10 + i, subject="Old", sent_at=NOW - timedelta(hours=hours)))
+        self.session.commit()
+        company, recipient, used = self.planner._latest_successes(
+            self.session, company_since=NOW - timedelta(hours=48), recipient_since=NOW - timedelta(days=7))
+        self.assertEqual(set(company), {"0", "1"})
+        self.assertEqual(set(recipient), {f"person{i}@example.org" for i in range(4)})
+        self.assertEqual(used, {str(i): {10 + i} for i in range(5)})
+
+    def test_warm_plan_skips_inline_template_and_history_bodies(self):
+        self.session.commit()
+        self.session.expunge_all()
+        queries = []
+
+        @event.listens_for(self.engine, "before_cursor_execute")
+        def record(conn, cursor, sql, params, context, many):
+            queries.append(sql.lower())
+
+        self.plan()
+        self.assertTrue(any("from email_templates" in sql for sql in queries))
+        self.assertFalse(any("body_html" in sql or "body_text" in sql for sql in queries))
+
     def test_read_only_batches_keep_same_rank_contact_and_template_identity(self):
         self.session.add_all([
             EmailTemplate(id=2, name="Specific", subject="Subject", body_html="<p>Test</p>",

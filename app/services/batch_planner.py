@@ -94,27 +94,34 @@ def _eligible_primary_contact(
     return contact, None
 
 
-def _latest_successes(session: Session) -> tuple[dict[str, datetime], dict[str, datetime], dict[str, set[int]]]:
-    """Return successful-send timestamps and historical template use by route."""
-    latest_company: dict[str, datetime] = {}
-    latest_recipient: dict[str, datetime] = {}
-    used_templates: dict[str, set[int]] = defaultdict(set)
+def _latest_successes(session: Session, *, company_since: datetime | None = None,
+                      recipient_since: datetime | None = None) -> tuple[dict[str, datetime], dict[str, datetime], dict[str, set[int]]]:
+    """Limit cooldown maps to their windows. Template exclusions cover all history."""
     history = select(
         SendRecord.company_id, SendRecord.recipient_email, SendRecord.template_id,
         SendRecord.smtp_status, SendRecord.sent_at, SendRecord.activity_date,
     ).execution_options(yield_per=PLANNER_BATCH_SIZE)
-    for record in session.exec(history):
+    return _history_maps(session.exec(history), company_since, recipient_since)
+
+
+def _history_maps(records, company_since, recipient_since):
+    latest_company: dict[str, datetime] = {}
+    latest_recipient: dict[str, datetime] = {}
+    used_templates: dict[str, set[int]] = defaultdict(set)
+    for record in records:
         if (record.smtp_status or "").casefold() not in SUCCESS_STATUSES:
             continue
         sent_at = persisted_utc(record.sent_at or record.activity_date)
         if sent_at is None:
             continue
         company_id = record.company_id
-        if company_id and (company_id not in latest_company or sent_at > latest_company[company_id]):
-            latest_company[company_id] = sent_at
-        recipient_email = email_match_key(record.recipient_email)
-        if recipient_email and (recipient_email not in latest_recipient or sent_at > latest_recipient[recipient_email]):
-            latest_recipient[recipient_email] = sent_at
+        if company_id and (company_since is None or sent_at >= company_since):
+            if company_id not in latest_company or sent_at > latest_company[company_id]:
+                latest_company[company_id] = sent_at
+        if recipient_since is None or sent_at >= recipient_since:
+            recipient_email = email_match_key(record.recipient_email)
+            if recipient_email and (recipient_email not in latest_recipient or sent_at > latest_recipient[recipient_email]):
+                latest_recipient[recipient_email] = sent_at
         if record.template_id is not None:
             used_templates[company_id].add(record.template_id)
     return latest_company, latest_recipient, used_templates
@@ -125,9 +132,8 @@ def _primary_contacts(session: Session, company_ids: list[str]) -> dict[str, Con
     if not company_ids:
         return best
     contacts = session.exec(
-        select(Contact)
-        .options(load_only(Contact.id, Contact.company_id, Contact.email, Contact.is_primary,
-                           Contact.priority_contact_rank, Contact.email_send_status, Contact.priority_roll_status))
+        select(Contact.id, Contact.company_id, Contact.email, Contact.is_primary,
+               Contact.priority_contact_rank, Contact.email_send_status, Contact.priority_roll_status)
         .where(Contact.company_id.in_(company_ids), Contact.status == "active")
         .execution_options(yield_per=PLANNER_BATCH_SIZE)
     )
@@ -143,9 +149,8 @@ def _planner_candidates(
     latest_company_success: dict[str, datetime], company_cooldown_cutoff: datetime,
 ) -> Iterator[tuple[Company, Contact | None, str | None]]:
     companies = session.exec(
-        select(Company)
-        .options(load_only(Company.id, Company.name, Company.country, Company.company_type, Company.source,
-                           Company.notes, Company.company_intro, Company.status, Company.is_blacklisted))
+        select(Company.id, Company.name, Company.country, Company.company_type, Company.source,
+               Company.notes, Company.company_intro, Company.status, Company.is_blacklisted)
         .where(
             (func.lower(func.trim(func.coalesce(Company.customer_library, ""))) == "terminal")
             if customer_library == "terminal" else
@@ -185,12 +190,17 @@ def build_batch_plan(
         policy.template_id: policy
         for policy in session.exec(select(TemplateRotationPolicy)).all()
     }
-    templates = session.exec(
-        select(EmailTemplate).where(
-            EmailTemplate.is_active == True,
-            EmailTemplate.template_type == "first_touch",
-        )
-    ).all()
+    template_query = select(EmailTemplate).where(
+        EmailTemplate.is_active == True, EmailTemplate.template_type == "first_touch",
+    )
+    # Backfill checks region variables in the actual source. A warm preview
+    # needs only the rotation metadata, even for multi-megabyte templates.
+    if not preview_backfill:
+        template_query = template_query.options(load_only(
+            EmailTemplate.id, EmailTemplate.name, EmailTemplate.target_countries,
+            EmailTemplate.target_types, EmailTemplate.product_tags,
+        ))
+    templates = session.exec(template_query).all()
     if preview_backfill:
         # Project the same startup rules without modifying a persisted policy,
         # even when the profile still needs its first policy backfill.
@@ -208,17 +218,20 @@ def build_batch_plan(
     enabled_templates.sort(key=lambda item: (policies[item.id].priority, item.id or 0))
     # Preserve rule order and duplicates. The matcher still checks each expiry.
     suppressions: _SuppressionIndex = defaultdict(list)
-    for index, item in enumerate(session.exec(select(Suppression))):
+    rules = select(Suppression.email, Suppression.expires_at).execution_options(yield_per=PLANNER_BATCH_SIZE)
+    for index, item in enumerate(session.exec(rules)):
         key = (item.email or "").strip().casefold()
         if key:
             suppressions[key].append((index, item))
     active_company_ids = set(session.exec(
         select(EmailDraft.company_id).where(EmailDraft.status.in_(ACTIVE_DRAFT_STATUSES))
     ).all())
-    latest_company_success, latest_recipient_success, used_templates = _latest_successes(session)
     company_cooldown_cutoff = started_at - timedelta(hours=COMPANY_SUCCESS_COOLDOWN_HOURS)
     recipient_cooldown_cutoff = started_at - timedelta(days=RECIPIENT_SUCCESS_COOLDOWN_DAYS)
 
+    latest_company_success, latest_recipient_success, used_templates = _latest_successes(
+        session, company_since=company_cooldown_cutoff, recipient_since=recipient_cooldown_cutoff,
+    )
     planned: list[dict] = []
     total_newly_queueable = 0
     excluded: list[dict] = []
@@ -242,7 +255,7 @@ def build_batch_plan(
             template for template in enabled_templates
             if _matches_policy(company, policies[template.id]) and template_matches_target(template, company)
         ]
-        unused = [template for template in compatible if template.id not in used_templates[company.id]]
+        unused = [template for template in compatible if template.id not in used_templates.get(company.id, ())]
         # Product tags are an advisory preference only: a non-match remains
         # eligible once country and customer-type tags have passed.
         unused.sort(key=lambda template: (product_match_score(template, company), policies[template.id].priority, template.id or 0))

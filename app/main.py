@@ -1780,6 +1780,8 @@ def templates_page(request: Request, message: str = "", session: Session = Depen
 def planner_page(request: Request, message: str = "", session: Session = Depends(get_session)):
     first_touch_templates = session.exec(
         select(EmailTemplate)
+        .options(load_only(EmailTemplate.id, EmailTemplate.name, EmailTemplate.target_countries,
+                           EmailTemplate.target_types, EmailTemplate.product_tags))
         .where(EmailTemplate.template_type == "first_touch", EmailTemplate.is_active.is_(True))
         .order_by(EmailTemplate.name)
     ).all()
@@ -2366,6 +2368,33 @@ def start_send_batch(
         )
 
 
+def _batch_roster_ids(session: Session, draft_ids: list[int]) -> tuple[list[int], int]:
+    """Drop strong references to clean ORM rows before the streaming body read.
+
+    The session still owns pending edits for duplicate exclusions. Neither
+    detach those edits nor commit them separately from the durable handoff.
+    """
+    local_exclusions: list[str] = []
+    draft_ids = list(dict.fromkeys(draft_ids))
+    # The roster only needs identifiers and status. Keep the user's order
+    # for domain deduplication and sender rotation. Intake rereads each payload.
+    roster = session.exec(
+        select(EmailDraft).where(EmailDraft.id.in_(draft_ids))
+        .options(load_only(EmailDraft.id, EmailDraft.contact_id, EmailDraft.company_id, EmailDraft.status))
+        .execution_options(populate_existing=True)
+    ).all()
+    by_id = {draft.id: draft for draft in roster}
+    selected_drafts = [by_id.get(draft_id) for draft_id in draft_ids]
+    missing_draft_ids = [draft_id for draft_id, draft in zip(draft_ids, selected_drafts) if draft is None]
+    if missing_draft_ids:
+        local_exclusions.extend(f"Draft #{draft_id}: missing before handoff" for draft_id in missing_draft_ids)
+    local_exclusions.extend(f"Draft #{draft.id}: not approved" for draft in selected_drafts if draft is not None and draft.status != "approved")
+    selected_drafts = [draft for draft in selected_drafts if draft is not None and draft.status == "approved"]
+    selected_drafts, duplicate_exclusions = _dedupe_batch_drafts(session, selected_drafts)
+    local_exclusions.extend(duplicate_exclusions)
+    return [draft.id for draft in selected_drafts], len(local_exclusions)
+
+
 def _start_send_batch_locked(session: Session, sender_id: int | None, sender_ids: list[int],
                              send_template_id: str, send_mode: str, draft_ids: list[int], force_recent_send: bool):
     # Direct Python callers see FastAPI's Form default object; HTTP callers
@@ -2387,25 +2416,8 @@ def _start_send_batch_locked(session: Session, sender_id: int | None, sender_ids
         send_mode = "single"
     if send_mode == "single":
         senders = senders[:1]
-    local_exclusions: list[str] = []
-    draft_ids = list(dict.fromkeys(draft_ids))
-    # The roster only needs identifiers and status. Keep the user's order
-    # for domain deduplication and sender rotation. Intake rereads each payload.
-    roster = session.exec(
-        select(EmailDraft).where(EmailDraft.id.in_(draft_ids))
-        .options(load_only(EmailDraft.id, EmailDraft.contact_id, EmailDraft.company_id, EmailDraft.status))
-        .execution_options(populate_existing=True)
-    ).all()
-    by_id = {draft.id: draft for draft in roster}
-    selected_drafts = [by_id.get(draft_id) for draft_id in draft_ids]
-    missing_draft_ids = [draft_id for draft_id, draft in zip(draft_ids, selected_drafts) if draft is None]
-    if missing_draft_ids:
-        local_exclusions.extend(f"Draft #{draft_id}: missing before handoff" for draft_id in missing_draft_ids)
-    local_exclusions.extend(f"Draft #{draft.id}: not approved" for draft in selected_drafts if draft is not None and draft.status != "approved")
-    selected_drafts = [draft for draft in selected_drafts if draft is not None and draft.status == "approved"]
-    selected_drafts, duplicate_exclusions = _dedupe_batch_drafts(session, selected_drafts)
-    local_exclusions.extend(duplicate_exclusions)
-    if not selected_drafts:
+    roster_ids, exclusion_count = _batch_roster_ids(session, draft_ids)
+    if not roster_ids:
         return _redirect("Blocked: no confirmed draft remains after local roster exclusions.")
     selected_template_id = int(send_template_id) if send_template_id.strip() else None
     if selected_template_id is not None:
@@ -2417,7 +2429,7 @@ def _start_send_batch_locked(session: Session, sender_id: int | None, sender_ids
     try:
         handoff = create_queue_handoff_locked(
             session,
-            [draft.id for draft in selected_drafts],
+            roster_ids,
             [sender.id for sender in senders],
             selected_template_id,
             send_mode,
@@ -2426,7 +2438,7 @@ def _start_send_batch_locked(session: Session, sender_id: int | None, sender_ids
     except ValueError as exc:
         return _redirect(str(exc))
     sync_power_awake(session)
-    exclusion_note = f" Local roster exclusions: {len(local_exclusions)}." if local_exclusions else ""
+    exclusion_note = f" Local roster exclusions: {exclusion_count}." if exclusion_count else ""
     return _redirect(
         f"Started sending: {handoff.total_count} draft(s) accepted as one queue intake. "
         f"It will import continuously in batches of {handoff.batch_size} with no further confirmation." 

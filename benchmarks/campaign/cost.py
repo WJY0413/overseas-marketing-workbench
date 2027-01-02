@@ -35,7 +35,8 @@ def summarize(path):
     assert len(after) == 20
     # VmHWM and smaps (psutil) use different kernel counters. Never report a
     # peak lower than a directly observed RSS; preserve both counters.
-    hwm = max(v["service"]["peak_rss"] for v in samples.values())
+    hwm = max((v["service"].get("peak_rss") or 0) for v in samples.values())
+    host = by_name.get("host", {}).get("summary", {})
     observed = max(v["service"]["rss"] for v in samples.values())
     return {
         "handoff_ms": by_name["handoff"]["ms"],
@@ -46,8 +47,9 @@ def summarize(path):
         "dispatch": interval("queued", "finished"),
         "settle": interval("finished", "settled"),
         "including_release": interval("inbox", "settled"),
-        "peak_rss_mib": round(max(hwm, observed) / 2**20, 2),
-        "vmhwm_mib": round(hwm / 2**20, 2),
+        "peak_rss_mib": round(max(hwm, observed, host.get("sampled_service_peak_bytes", 0)) / 2**20, 2),
+        "vmhwm_mib": round(hwm / 2**20, 2) if hwm else None,
+        "host": host or None,
         "generated_to_queued_ms": by_name["queued"]["from_generation_ms"],
         "queued_db_mib": round(samples["queued"]["sqlite_bytes"] / 2**20, 2),
         "service_rss_pss_mib": {k: v["mib"][:2] for k, v in samples.items()},

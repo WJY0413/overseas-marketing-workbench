@@ -1,0 +1,232 @@
+{
+  "platform": "Linux",
+  "machine": "x86_64",
+  "python": "3.12.16",
+  "records": 13689,
+  "samples": [
+    {
+      "mode": "all",
+      "cpu_ms": 75.901,
+      "elapsed_ms": 75.917
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 41.653,
+      "elapsed_ms": 41.664
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 46.916,
+      "elapsed_ms": 46.926
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 60.491,
+      "elapsed_ms": 60.5
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 52.957,
+      "elapsed_ms": 52.966
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 34.232,
+      "elapsed_ms": 34.243
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 37.555,
+      "elapsed_ms": 37.638
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 49.069,
+      "elapsed_ms": 49.082
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 54.827,
+      "elapsed_ms": 54.836
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 35.96,
+      "elapsed_ms": 35.973
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 44.589,
+      "elapsed_ms": 44.597
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 61.239,
+      "elapsed_ms": 61.245
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 58.666,
+      "elapsed_ms": 58.678
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 30.841,
+      "elapsed_ms": 30.866
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 37.13,
+      "elapsed_ms": 37.154
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 58.896,
+      "elapsed_ms": 58.91
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 56.916,
+      "elapsed_ms": 56.927
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 37.951,
+      "elapsed_ms": 37.96
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 37.727,
+      "elapsed_ms": 37.737
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 74.332,
+      "elapsed_ms": 74.416
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 47.627,
+      "elapsed_ms": 47.638
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 39.782,
+      "elapsed_ms": 39.799
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 40.839,
+      "elapsed_ms": 40.849
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 58.43,
+      "elapsed_ms": 58.441
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 57.097,
+      "elapsed_ms": 57.106
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 43.578,
+      "elapsed_ms": 43.592
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 47.33,
+      "elapsed_ms": 47.339
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 61.582,
+      "elapsed_ms": 61.623
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 49.071,
+      "elapsed_ms": 49.08
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 35.696,
+      "elapsed_ms": 35.706
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 40.809,
+      "elapsed_ms": 40.816
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 50.415,
+      "elapsed_ms": 50.425
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 39.781,
+      "elapsed_ms": 39.791
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 27.993,
+      "elapsed_ms": 28.018
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 39.479,
+      "elapsed_ms": 39.488
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 52.903,
+      "elapsed_ms": 52.91
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 53.288,
+      "elapsed_ms": 53.298
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 37.277,
+      "elapsed_ms": 37.285
+    },
+    {
+      "mode": "window",
+      "cpu_ms": 37.578,
+      "elapsed_ms": 37.591
+    },
+    {
+      "mode": "all",
+      "cpu_ms": 42.695,
+      "elapsed_ms": 42.708
+    }
+  ],
+  "summary": {
+    "all": {
+      "peak_python_bytes": 1728420,
+      "cpu_ms": {
+        "50": 54.827,
+        "95": 74.332
+      },
+      "elapsed_ms": {
+        "50": 54.836,
+        "95": 74.416
+      }
+    },
+    "window": {
+      "peak_python_bytes": 1074964,
+      "cpu_ms": {
+        "50": 37.727,
+        "95": 46.916
+      },
+      "elapsed_ms": {
+        "50": 37.737,
+        "95": 46.926
+      }
+    }
+  }
+}

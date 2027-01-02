@@ -90,12 +90,13 @@ def request(path, form=None):
 
 def snap(label):
     data = measure(proc)
+    darwin = sys.platform == "darwin"
     b = []
     for p in set(psutil.Process().children(recursive=True)) - baseline - {proc}:
         try:
             if p.status() != psutil.STATUS_ZOMBIE:
-                m = p.memory_full_info()
-                b.append([p.name(), m.rss, m.pss])
+                m = p.memory_info() if darwin else p.memory_full_info()
+                b.append([p.name(), m.rss, getattr(m, "pss", None)])
         except psutil.Error:
             pass
     emit(
@@ -104,8 +105,9 @@ def snap(label):
         service=data,
         engine=b,
         mib=[
-            round(x / 1048576, 2)
-            for x in [data["rss"], data["pss"], sum(p[1] for p in b), sum(p[2] for p in b)]
+            round(x / 1048576, 2) if x is not None else None
+            for x in [data["rss"], data["pss"], sum(p[1] for p in b),
+                      None if darwin else sum(p[2] for p in b)]
         ],
         sqlite_bytes=sum(x.stat().st_size for x in (home / "data").glob("workbench.db*") if x.is_file()),
     )
@@ -155,6 +157,10 @@ def run(browser):
     page.locator(".mail-list").wait_for()
     assert Inbox.listening.wait(10)
     emit("inbox", ms=elapsed(start))
+    host = None
+    if sys.platform == "darwin" and "--cost" in sys.argv:
+        from host_cost import HostProbe
+        host = HostProbe(proc)
     snap("inbox")
     start = now()
     assert page.goto(origin + "/planner").status == 200
@@ -275,6 +281,8 @@ def run(browser):
         snap("settled")
         emit("after", samples=[timed_read() for _ in range(20)])
         snap("reused")
+        if host is not None:
+            emit("host", summary=host.finish(), samples=host.samples)
         assert samples and all(isinstance(ms, float) for _, ms in samples)
     assert scalar("select count(*) from activity_records where activity_id>13689") == 1000
     revisit = now()

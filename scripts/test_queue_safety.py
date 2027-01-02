@@ -378,6 +378,30 @@ class QueueSafetyTests(unittest.TestCase):
             session.commit()
             self.draft_id, self.contact_id, self.sender_id = draft.id, contact.id, sender.id
 
+    def test_handoff_roster_does_not_pin_approved_bodies(self):
+        import gc
+        with Session(self.engine) as session:
+            ids, dropped = main._batch_roster_ids(session, [self.draft_id, self.draft_id, 999999])
+            self.assertEqual((ids, dropped), ([self.draft_id], 1))
+            gc.collect()
+            self.assertFalse(any(isinstance(x, EmailDraft) for x in session.identity_map.values()))
+
+    def test_due_selection_reads_ids_before_fresh_delivery_check(self):
+        from sqlalchemy import event
+        self.enqueue()
+        queries = []
+
+        @event.listens_for(self.engine, "before_cursor_execute")
+        def observe(conn, cursor, statement, parameters, context, many):
+            if "FROM email_drafts" in statement and "email_drafts.scheduled_at <=" in statement:
+                queries.append(statement)
+
+        self.assertEqual(self.process()["sent"], 1)
+        self.assertTrue(queries)
+        self.assertNotIn("body_html", queries[0])
+        self.assertNotIn("body_text", queries[0])
+        self.assertEqual(self.process()["sent"], 0)
+
     def test_batch_cost_render_cache_keeps_only_code_until_exit(self):
         from app.services import render_validation as validation
         from app.services.templates import env, text_env

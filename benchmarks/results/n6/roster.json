@@ -1,0 +1,13 @@
+{
+  "type": "synthetic weak-reference adapter, no SQLAlchemy or delivery",
+  "610.8": {
+    "pinned": 1000,
+    "retained": 1000,
+    "body_characters": 722000
+  },
+  "610.9": {
+    "pinned": 0,
+    "retained": 0,
+    "body_characters": 0
+  }
+}
