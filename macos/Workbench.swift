@@ -25,7 +25,7 @@ struct Installation {
         let directory: String
         switch identity {
         case "local.workbench.mail.native": directory = "Workbench-6.3"
-        case "local.workbench.mail.native.n630check": directory = "Workbench-6.3.0-Check"
+        case "local.workbench.mail.native.n631check": directory = "Workbench-6.3.1-Check"
         default: return nil
         }
         profile = FileManager.default.homeDirectoryForCurrentUser

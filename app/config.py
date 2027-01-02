@@ -69,6 +69,12 @@ class Settings:
             setattr(self, name, value)
 
     @property
+    def background_accounts(self):
+        if self.workbench_idle_account:
+            return (self.workbench_idle_account,)
+        return getattr(self, "_native_background", ())
+
+    @property
     def data_dir(self) -> Path:
         return Path(self.workbench_data_dir or "./data")
 
@@ -111,6 +117,12 @@ def get_settings() -> Settings:
         from app.onboarding import read_state
 
         # Operator-managed names always win. Never rewrite .env from the assistant.
-        for alias, account in read_state(settings.data_dir)["accounts"].items():
-            settings.workbench_inboxes.setdefault(alias, account)
+        state = read_state(settings.data_dir)
+        selected = []
+        for alias, account in state["accounts"].items():
+            if alias not in settings.workbench_inboxes:
+                settings.workbench_inboxes[alias] = account
+                if alias in state.get("background", []):
+                    selected.append(alias)
+        settings._native_background = tuple(selected)
     return settings

@@ -212,7 +212,7 @@ native_host.run(root)
         from scripts.build_native import stage
         p = self.payload
         self.assertEqual(p.info["CFBundleExecutable"], "Workbench")
-        self.assertEqual(p.info["CFBundleShortVersionString"], "6.3.0")
+        self.assertEqual(p.info["CFBundleShortVersionString"], "6.3.1")
         self.assertNotIn("NSAllowsArbitraryLoads", p.info["NSAppTransportSecurity"])
         self.assertFalse(any(f.name in {".env", "profile", "workbench.db", ".agent-token",
                                        "Workbench.command", "pip", "playwright"} for f in p.resources.rglob("*")))

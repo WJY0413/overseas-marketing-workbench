@@ -19,7 +19,7 @@ def install(app, templates):
             template + ".html",
             dict(
                 app_version=APP_VERSION,
-                live_enabled=bool(get_settings().workbench_idle_account),
+                live_enabled=bool(getattr(request.app.state, "watcher", None)),
                 **values,
             ),
             headers={"Cache-Control": "no-store", "Referrer-Policy": "same-origin"},
@@ -38,14 +38,13 @@ def install(app, templates):
 
         accounts = inbox.accounts()
         account = account or next(iter(accounts), "")
-        live = account in accounts and account == get_settings().workbench_idle_account
+        owner = getattr(request.app.state, "watcher", None)
+        live = account in accounts and owner and account in owner.workers
         revision = watch = ""
         ended = False
         if live:
-            from app.services import idle
-
             # Sample before the read so a commit racing rendering cannot be lost.
-            revision, watch, ended = idle.view()
+            revision, watch, ended = owner.workers[account].channel.view()
         rows, thread, content, selected = [], [], None, None
         try:
             if account:
@@ -79,16 +78,17 @@ def install(app, templates):
     async def inbox_changes(request):
         account = request.query_params.get("account")
         settings = get_settings()
+        owner = getattr(request.app.state, "watcher", None)
         if (
             not account
-            or account != settings.workbench_idle_account
+            or not owner or account not in owner.workers
             or account not in settings.workbench_inboxes
             or request.headers.get("x-workbench-view") != "inbox"
             or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"
         ):
             raise HTTPException(404)
         from starlette.responses import StreamingResponse
-        from app.services.idle import notification
+        notification = owner.workers[account].channel.notification
 
         return StreamingResponse(
             notification(request.query_params.get("seen")),

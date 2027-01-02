@@ -239,11 +239,13 @@ async def start_interactive(app):
     """Recovery and background inbox access require an interactive owner."""
     if needs_dispatch():
         await core.activate()
-    account = get_settings().workbench_idle_account
-    if account:
-        from app.services.idle import Watcher
+    settings = get_settings()
+    accounts = settings.background_accounts
+    if accounts:
+        from app.services import idle, inbox
 
-        app.state.watcher = Watcher(account)
+        inbox.configure_background(accounts)
+        app.state.watcher = idle.Group(accounts)
         app.state.watcher.start()
 
 

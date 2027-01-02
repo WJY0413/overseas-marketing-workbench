@@ -88,7 +88,7 @@ def release_bundle():
         return False
     info = plistlib.loads(path.read_bytes())
     return (info.get("CFBundleIdentifier") == "local.workbench.mail.native"
-            and info.get("CFBundleVersion") == "630.1")
+            and info.get("CFBundleVersion") == "631.1")
 
 
 def set_delivery_mode(live):
@@ -255,7 +255,7 @@ def attach():
                 time.sleep(.025)
         else:
             raise RuntimeError("No available headless owner")
-        lease.sendall(b"Workbench/630.1\n")
+        lease.sendall(b"Workbench/631.1\n")
         lease.settimeout(12)
         with lease.makefile("rb") as stream:
             line = stream.readline(513)
@@ -367,7 +367,7 @@ def serve(ui, agent, listener):
         async def handle(self, reader, writer):
             accepted = False
             try:
-                if (await asyncio.wait_for(reader.readline(), 2) != b"Workbench/630.1\n"
+                if (await asyncio.wait_for(reader.readline(), 2) != b"Workbench/631.1\n"
                         or self.attached or self.should_exit):
                     return
                 self.attached = accepted = True

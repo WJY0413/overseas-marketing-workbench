@@ -59,7 +59,8 @@
     {% if step != 'home' %}{{ finish('回到收件箱' if accounts else '跳过设置') }}{% endif %}
   </header>
   {% if error %}<div class="error" role="alert" tabindex="-1">{{ error }}{% if step in ['receive','send'] %} 已清空授权码。{% endif %}</div>{% endif %}
-  {% if saved == 'receive' and step == 'send' and local %}<p class="notice" role="status">已在本机保存 {{ local[-1] }}。尚未联网验证，请到收件箱点击「刷新」尝试收信。</p>{% endif %}
+  {% if saved == 'receive' and step == 'send' and local %}<p class="notice" role="status">已在本机保存 {{ local[-1] }}。尚未联网验证，请到收件箱点击「刷新」尝试收信。{% if local[-1] in chosen %}完全退出后重开将启动此账号的后台收件。{% endif %}</p>{% endif %}
+  {% if saved == 'background' %}<p class="notice" role="status">已保存。请在任务结束后按 ⌘Q 完全退出再重开，应用新的后台收件设置。关闭窗口后留在后台不会应用变更。</p>{% endif %}
   {% if saved == 'forget' and step == 'receive' %}<p class="notice" role="status">已移除收件配置。本地索引和服务器邮件均保留。</p>{% endif %}
   {% if saved == 'send' and step == 'guide' %}<p class="notice" role="status">发件邮箱和时段已保存。未连接 SMTP，没有试发或排入队列。</p>{% endif %}
   {% if step == 'home' %}
@@ -91,10 +92,19 @@
     {% if receiving %}
       <p>在邮箱服务商的客户端设置中开启 IMAP，取得授权码。仅使用你信任的服务器。</p>
       {% if accounts %}
-        <details class="card existing" {% if error %}open{% endif %}>
+        <details class="card existing" {% if error or saved %}open{% endif %}>
           <summary>已添加的收件邮箱 · {{ accounts|length }}</summary>
           {% for account in accounts %}<section><strong>{{ account }}</strong>
             {% if account in local %}
+              {% if not managed %}
+              <form method="post" action="/welcome">
+                <input type="hidden" name="action" value="background">
+                <input type="hidden" name="account" value="{{ account }}">
+                <small>本次启动 · {{ '已启用后台收件，连接情况见收件箱' if account in running else '手动收件' }}</small>
+                <small>下次启动 · {{ '后台收件' if account in chosen else '手动收件' }}</small>
+                <button name="enable" value="{{ 'no' if account in chosen else 'yes' }}">{{ '停用后台收件' if account in chosen else '开启后台收件' }}</button>
+              </form>
+              {% endif %}
               <form method="post" action="/welcome">
                 <input type="hidden" name="action" value="forget"><input type="hidden" name="account" value="{{ account }}">
                 <label><input type="checkbox" name="confirm" required value="yes">仅移除本机收件配置，保留邮件和索引</label>
@@ -114,6 +124,10 @@
         <section class="card">
           {% if not receiving %}<h2>{{ icon('mail') }}发件邮箱</h2>{% endif %}
           {{ fields(receiving) }}
+          {% if receiving and not managed %}
+          <label><input type="checkbox" name="background" value="yes">下次启动时自动连接并在后台收信</label>
+          <small>最多 4 个邮箱，需服务商支持 IMAP IDLE。仅同步信头。关闭窗口时请选择「在后台继续」。</small>
+          {% endif %}
           <small>授权码加密保存在本机，密钥位于同一私有目录。保存时不会联网验证。</small>
           {% if receiving %}
           <details><summary>保存后如何收取邮件？</summary>

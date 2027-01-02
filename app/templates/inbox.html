@@ -10,7 +10,7 @@
 <p>请在本机配置文件的 <code>WORKBENCH_INBOXES</code> 中指定账户、IMAP 主机和专用密码变量，再启动工作台。</p>
 {% endif %}
 <p>发件邮箱不会自动授予收件权限。配置后，点击「刷新」读取最近 50 封邮件的标题。</p>
-{% if request.scope.get("wb_native") %}<p>后台收件默认关闭。关闭窗口即退出。</p>{% endif %}</section>
+{% if request.scope.get("wb_native") %}<p>后台收件默认关闭。按 ⌘Q 完全退出。</p>{% endif %}</section>
 {% else %}
 <section class="panel">
 {% if watch %}
@@ -18,7 +18,7 @@
 {% elif request.scope.get("wb_native") %}
 <p role="status">当前账户仅手动收件。点击「刷新」检查新邮件。</p>
 {% endif %}
-{% if request.scope.get("wb_native") %}<p>关闭窗口或按 ⌘Q 将退出，停止收件和队列处理。</p>{% endif %}
+{% if request.scope.get("wb_native") %}<p><a href="/welcome?step=receive">管理收件邮箱</a> · 关窗可选择「在后台继续」。按 ⌘Q 停止收件和队列处理。</p>{% endif %}
 <form class="mail-tools">
 <label>收件账户<select name="account">{% for a in accounts %}<option {% if a==account %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
 <label>本地搜索<input type="search" name="q" value="{{ q }}" placeholder="发件人或主题"></label>

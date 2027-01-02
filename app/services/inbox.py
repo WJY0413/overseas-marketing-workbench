@@ -151,15 +151,27 @@ def sync(account, older=False):
     key = identity(account)
     setup()
     with mailbox(account) as (client, info):
-        if not sync_gate.acquire(blocking=False):
+        guard = sync_lock(account)
+        if not guard.acquire(blocking=False):
             raise MailError("后台正在更新索引，请稍后重试。")
         try:
             return sync_selected(key, client, info, older)
         finally:
-            sync_gate.release()
+            guard.release()
 
 
 sync_gate = BoundedSemaphore(1)
+_background_locks = {}
+
+
+def sync_lock(account):
+    # Only explicitly watched accounts get independent locks, bounded at launch.
+    return _background_locks.get(account, sync_gate)
+
+
+def configure_background(accounts):
+    _background_locks.update({name: BoundedSemaphore(1) for name in accounts})
+
 
 
 def sync_selected(key, client, info, older=False):

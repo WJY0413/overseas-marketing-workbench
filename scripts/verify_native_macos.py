@@ -19,10 +19,10 @@ def verify(bundle, isolated_check=False):
     contents = bundle / "Contents"
     binary = contents / "MacOS/Workbench"
     info = plistlib.loads((contents / "Info.plist").read_bytes())
-    identity = "local.workbench.mail.native" + (".n630check" if isolated_check else "")
+    identity = "local.workbench.mail.native" + (".n631check" if isolated_check else "")
     if (info.get("CFBundleIdentifier") != identity
-            or info.get("CFBundleVersion") != "630.1"
-            or info.get("CFBundleShortVersionString") != "6.3.0"
+            or info.get("CFBundleVersion") != "631.1"
+            or info.get("CFBundleShortVersionString") != "6.3.1"
             or info.get("CFBundleExecutable") != "Workbench"):
         raise SystemExit("Unexpected bundle identity")
     archs = subprocess.check_output(["/usr/bin/lipo", "-archs", binary], text=True).split()
@@ -47,6 +47,6 @@ def verify(bundle, isolated_check=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
-    parser.add_argument("--isolated-check", action="store_true", help="Require the isolated 6.3.0 test identity")
+    parser.add_argument("--isolated-check", action="store_true", help="Require the isolated 6.3.1 test identity")
     args = parser.parse_args()
     verify(args.bundle, args.isolated_check)

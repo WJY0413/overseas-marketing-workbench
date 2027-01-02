@@ -34,6 +34,11 @@ def read_state(data):
     if (state.get("version") != 1 or state.get("step") not in (*STEPS, "done")
             or not isinstance(state.get("accounts"), dict)):
         raise ValueError("Invalid setup file")
+    background = state.get("background", [])
+    if (not isinstance(background, list) or len(background) > 4
+            or any(not isinstance(a, str) or a not in state["accounts"] for a in background)
+            or len(set(background)) != len(background)):
+        raise ValueError("Invalid background selection")
     for cfg in state["accounts"].values():
         if (not isinstance(cfg, dict) or not isinstance(cfg.get("port"), int)
                 or not all(isinstance(cfg.get(k), str) and cfg[k]
@@ -121,10 +126,14 @@ def _inbox(cfg, state, form):
         raise Invalid("收件连接正在使用，请稍后再试。")
     try:
         if removing:
+            if address in state.get("background", []):
+                state["background"].remove(address)
             del state["accounts"][address]
         else:
             state["accounts"][address] = dict(host=host, port=port, username=username,
                                               native_secret=encrypt_secret(password))
+            if form.get("background") == "yes":
+                _choose(cfg, state, address, True)
         _save(cfg.data_dir, state, "home" if removing else "send")
         get_settings.cache_clear()
     finally:
@@ -188,13 +197,37 @@ def _insert(values):
         store_sender(session, **values)
 
 
-def _apply(form, sender, first_run, *, local=False):
+def _choose(cfg, state, address, enable):
+    if cfg.workbench_idle_account:
+        raise Invalid("后台收件由现有配置文件管理。")
+    chosen = state.setdefault("background", [])
+    if enable and address not in chosen:
+        if len(chosen) >= 4:
+            raise Invalid("已选 4 个后台收件邮箱。可保留手动刷新或先停用其中一个。")
+        chosen.append(address)
+    if not enable and address in chosen:
+        chosen.remove(address)
+
+
+def _apply(form, sender, first_run, *, local=False, running=()):
     with _lock:
         cfg = get_settings()
         state = read_state(cfg.data_dir)
         if not (cfg.data_dir / FILE).exists() and not first_run:
             state["step"] = "done"
         action = form["action"]
+        if action == "background":
+            address = form.get("account")
+            if (address not in state["accounts"]
+                    or state["accounts"][address] != cfg.workbench_inboxes.get(address)
+                    or form.get("enable") not in ("yes", "no")):
+                raise Invalid("请检查收件邮箱。")
+            _choose(cfg, state, address, form["enable"] == "yes")
+            _save(cfg.data_dir, state, state["step"])
+            get_settings.cache_clear()
+            return "/welcome?step=receive&saved=background"
+        if action == "forget" and form.get("account") in running:
+            raise Invalid("请先停用后台收件并完全退出后重新打开，再移除此邮箱。")
         if action == "finish":
             dest = form.get("dest", "inbox")
             if dest not in DESTINATIONS:
@@ -232,7 +265,9 @@ def _render(request, step, form, pairs, error):
                                      "mode", "fixed", "low", "high") if k in form}
     if step == "send" and local:
         values.setdefault("email", local[-1])
-    data = dict(step=step, values=values, error=error, local=local, accounts=list(cfg.workbench_inboxes),
+    owner = getattr(request.app.state, "watcher", None)
+    data = dict(managed=bool(cfg.workbench_idle_account), chosen=state.get("background", []),
+                running=tuple(owner.workers) if owner else (), step=step, values=values, error=error, local=local, accounts=list(cfg.workbench_inboxes),
                 pairs=pairs[:8] or [("09:30", "11:30"), ("14:00", "16:30")],
                 saved=request.query_params.get("saved") if not error else "")
     return templates.TemplateResponse(request, "welcome.html", data, status_code=422 if error else 200,
@@ -263,11 +298,11 @@ async def page(request):
                 else:
                     raise ValueError
             pairs = list(zip(starts, ends, strict=True))
-            if form.get("action") not in ("receive", "forget", "send", "finish"):
+            if form.get("action") not in ("receive", "forget", "send", "finish", "background"):
                 raise ValueError
         except ValueError:
             return PlainTextResponse("Invalid form", 400)
-        step = {"forget": "receive", "finish": "home"}.get(form["action"], form["action"])
+        step = {"background": "receive", "forget": "receive", "finish": "home"}.get(form["action"], form["action"])
         try:
             sender = None
             if form["action"] == "send":
@@ -281,7 +316,9 @@ async def page(request):
                             return RedirectResponse(result, 303, headers={"Cache-Control": "no-store"})
                 # Only a declined, unwritten insert may use the canonical path.
                 await core.activate()
-            result = await run_in_threadpool(_apply, form, sender, request.app.state.welcome)
+            owner = getattr(request.app.state, "watcher", None)
+            result = await run_in_threadpool(_apply, form, sender, request.app.state.welcome,
+                                             running=tuple(owner.workers) if owner else ())
             return RedirectResponse(result, 303, headers={"Cache-Control": "no-store"})
         except Invalid as exc:
             error = str(exc)
