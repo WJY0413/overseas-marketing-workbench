@@ -1,0 +1,30 @@
+name: Workbench Apple Silicon current macOS compatibility
+on:
+  push:
+    branches: [codex/6.3.1-daily]
+    paths:
+      - .github/workflows/arm64-current.yml
+permissions: {}
+jobs:
+  macOS26:
+    if: github.repository == 'WJY0413/overseas-marketing-workbench' && github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: Build the fixed daily candidate and exercise its embedded service
+        run: |
+          set -eu
+          sw_vers
+          uname -m
+          xcrun swiftc --version
+          git init -q
+          git fetch -q --depth=1 https://github.com/WJY0413/overseas-marketing-workbench.git 4b80b750633bb49ebfa2a6fef641efe4f1e9d721
+          git checkout -q --detach FETCH_HEAD
+          git rev-parse HEAD
+          bash macos/build-arm64.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: macOS-26-arm64
+          path: Workbench-6.3.1-macOS-arm64.zip
+          retention-days: 90
+          if-no-files-found: error
