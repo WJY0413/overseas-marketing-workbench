@@ -1,0 +1,246 @@
+{
+  "webkit": "26.5",
+  "warmup": {
+    "610.7": {
+      "address-book": 430.26,
+      "inbox": 196.18
+    },
+    "610.8": {
+      "address-book": 356.22,
+      "inbox": 170.34
+    }
+  },
+  "samples_ms": [
+    {
+      "version": "610.7",
+      "address-book": 157.25,
+      "inbox": 173.63
+    },
+    {
+      "version": "610.8",
+      "address-book": 267.26,
+      "inbox": 152.16
+    },
+    {
+      "version": "610.8",
+      "address-book": 157.18,
+      "inbox": 150.8
+    },
+    {
+      "version": "610.7",
+      "address-book": 132.79,
+      "inbox": 111.07
+    },
+    {
+      "version": "610.7",
+      "address-book": 116.53,
+      "inbox": 182.03
+    },
+    {
+      "version": "610.8",
+      "address-book": 143.08,
+      "inbox": 157.28
+    },
+    {
+      "version": "610.8",
+      "address-book": 162.28,
+      "inbox": 152.97
+    },
+    {
+      "version": "610.7",
+      "address-book": 163.77,
+      "inbox": 131.18
+    },
+    {
+      "version": "610.7",
+      "address-book": 148.56,
+      "inbox": 127.73
+    },
+    {
+      "version": "610.8",
+      "address-book": 168.61,
+      "inbox": 122.89
+    },
+    {
+      "version": "610.8",
+      "address-book": 98.03,
+      "inbox": 170.09
+    },
+    {
+      "version": "610.7",
+      "address-book": 185.85,
+      "inbox": 105.37
+    },
+    {
+      "version": "610.7",
+      "address-book": 150.14,
+      "inbox": 119.16
+    },
+    {
+      "version": "610.8",
+      "address-book": 168.5,
+      "inbox": 118.3
+    },
+    {
+      "version": "610.8",
+      "address-book": 130.21,
+      "inbox": 140.5
+    },
+    {
+      "version": "610.7",
+      "address-book": 132.24,
+      "inbox": 112.42
+    },
+    {
+      "version": "610.7",
+      "address-book": 96.05,
+      "inbox": 111.65
+    },
+    {
+      "version": "610.8",
+      "address-book": 119.45,
+      "inbox": 109.79
+    },
+    {
+      "version": "610.8",
+      "address-book": 155.98,
+      "inbox": 121.45
+    },
+    {
+      "version": "610.7",
+      "address-book": 103.87,
+      "inbox": 117.07
+    },
+    {
+      "version": "610.7",
+      "address-book": 124.06,
+      "inbox": 115.1
+    },
+    {
+      "version": "610.8",
+      "address-book": 133.97,
+      "inbox": 117.71
+    },
+    {
+      "version": "610.8",
+      "address-book": 145.27,
+      "inbox": 107.13
+    },
+    {
+      "version": "610.7",
+      "address-book": 177.71,
+      "inbox": 131.44
+    },
+    {
+      "version": "610.7",
+      "address-book": 131.56,
+      "inbox": 127.29
+    },
+    {
+      "version": "610.8",
+      "address-book": 157.98,
+      "inbox": 89.94
+    },
+    {
+      "version": "610.8",
+      "address-book": 80.48,
+      "inbox": 81.72
+    },
+    {
+      "version": "610.7",
+      "address-book": 100.48,
+      "inbox": 105.01
+    },
+    {
+      "version": "610.7",
+      "address-book": 107.09,
+      "inbox": 103.01
+    },
+    {
+      "version": "610.8",
+      "address-book": 93.36,
+      "inbox": 86.16
+    },
+    {
+      "version": "610.8",
+      "address-book": 97.69,
+      "inbox": 78.23
+    },
+    {
+      "version": "610.7",
+      "address-book": 111.28,
+      "inbox": 98.86
+    },
+    {
+      "version": "610.7",
+      "address-book": 121.44,
+      "inbox": 104.0
+    },
+    {
+      "version": "610.8",
+      "address-book": 96.87,
+      "inbox": 83.37
+    },
+    {
+      "version": "610.8",
+      "address-book": 71.23,
+      "inbox": 100.26
+    },
+    {
+      "version": "610.7",
+      "address-book": 126.35,
+      "inbox": 89.17
+    },
+    {
+      "version": "610.7",
+      "address-book": 84.48,
+      "inbox": 72.85
+    },
+    {
+      "version": "610.8",
+      "address-book": 157.86,
+      "inbox": 103.52
+    },
+    {
+      "version": "610.8",
+      "address-book": 116.84,
+      "inbox": 85.55
+    },
+    {
+      "version": "610.7",
+      "address-book": 120.78,
+      "inbox": 82.58
+    }
+  ],
+  "summary_ms": {
+    "610.7": {
+      "address-book": {
+        "n": 20,
+        "p50": 124.06,
+        "p95": 177.71,
+        "maximum": 185.85
+      },
+      "inbox": {
+        "n": 20,
+        "p50": 111.65,
+        "p95": 173.63,
+        "maximum": 182.03
+      }
+    },
+    "610.8": {
+      "address-book": {
+        "n": 20,
+        "p50": 133.97,
+        "p95": 168.61,
+        "maximum": 267.26
+      },
+      "inbox": {
+        "n": 20,
+        "p50": 109.79,
+        "p95": 157.28,
+        "maximum": 170.09
+      }
+    }
+  },
+  "errors": []
+}

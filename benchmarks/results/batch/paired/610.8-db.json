@@ -1,0 +1,18 @@
+{
+  "image_rows": 0,
+  "index_bytes": [
+    [
+      "ix_activity_company_template",
+      221184
+    ],
+    [
+      "ix_activity_sender_time",
+      446464
+    ],
+    [
+      "ix_suppression_match",
+      90112
+    ]
+  ],
+  "check": "ok"
+}

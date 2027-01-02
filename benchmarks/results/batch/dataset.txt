@@ -1,0 +1,8 @@
+test_inline_png_and_damaged_base64 (benchmarks.test_campaign_dataset.CampaignDatasetTests.test_inline_png_and_damaged_base64) ... ok
+test_mixed_roster (benchmarks.test_campaign_dataset.CampaignDatasetTests.test_mixed_roster) ... ok
+test_order_and_replay (benchmarks.test_campaign_dataset.CampaignDatasetTests.test_order_and_replay) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 2.148s
+
+OK
