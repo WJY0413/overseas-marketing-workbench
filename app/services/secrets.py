@@ -1,3 +1,4 @@
+from threading import Lock
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -10,7 +11,16 @@ def _key_path():
     return get_settings().data_dir / ".secret_key"
 
 
+_key_lock = Lock()
+
+
 def _load_or_create_key() -> bytes:
+    # Native IMAP setup and the SMTP editor may create the first key concurrently.
+    with _key_lock:
+        return _read_or_create_key()
+
+
+def _read_or_create_key() -> bytes:
     path = _key_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():

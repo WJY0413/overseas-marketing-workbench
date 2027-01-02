@@ -106,4 +106,11 @@ class Settings:
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    if os.environ.get("WORKBENCH_NATIVE_SETUP") == "1":
+        from app.onboarding import read_state
+
+        # Operator-managed names always win. Never rewrite .env from the assistant.
+        for alias, account in read_state(settings.data_dir)["accounts"].items():
+            settings.workbench_inboxes.setdefault(alias, account)
+    return settings

@@ -2072,6 +2072,17 @@ def create_sender(
         )
     except ValueError as exc:
         return _redirect_to("/settings", str(exc))
+    store_sender(session, name=name, email=email, smtp_host=smtp_host, smtp_port=smtp_port,
+                 smtp_username=smtp_username, smtp_password=smtp_password, password_env=password_env,
+                 daily_limit=daily_limit, start=start, end=end, zone=zone, windows=windows,
+                 delay_min=delay_min, delay_max=delay_max, enable_open_tracking=enable_open_tracking)
+    return _redirect_to("/settings", "Sender account saved.")
+
+
+def store_sender(session, *, name, email, smtp_host, smtp_port, smtp_username, smtp_password,
+                 password_env, daily_limit, start, end, zone, windows, delay_min, delay_max,
+                 enable_open_tracking):
+    """Persist one validated new sender. This never edits an existing sender's queue."""
     address = email.strip().lower()
     sender = SenderAccount(
         name=name,
@@ -2092,7 +2103,6 @@ def create_sender(
     )
     session.add(sender)
     session.commit()
-    return _redirect_to("/settings", "Sender account saved.")
 
 
 @app.post("/senders/{sender_id}/daily-limit")

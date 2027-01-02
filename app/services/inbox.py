@@ -45,12 +45,20 @@ def connect(account):
     from imapclient import IMAPClient
 
     cfg = accounts()[account]
-    from dotenv import dotenv_values
+    if cfg.get("native_secret") and os.environ.get("WORKBENCH_NATIVE_SETUP") == "1":
+        from app.services.secrets import decrypt_secret
 
-    variable = cfg.get("password_env", "")
-    if not variable.startswith("IMAP_PASSWORD_"):
-        raise MailError("请指定独立的 IMAP_PASSWORD_ 变量。")
-    password = os.environ.get(variable) or dotenv_values(".env").get(variable)
+        try:
+            password = decrypt_secret(cfg["native_secret"])
+        except (OSError, ValueError, RuntimeError):
+            raise MailError("收件授权码无法解密。请在使用引导中移除该收件配置后重新添加。") from None
+    else:
+        from dotenv import dotenv_values
+
+        variable = cfg.get("password_env", "")
+        if not variable.startswith("IMAP_PASSWORD_"):
+            raise MailError("请指定独立的 IMAP_PASSWORD_ 变量。")
+        password = os.environ.get(variable) or dotenv_values(".env").get(variable)
     if not password:
         raise MailError("未配置该账户的 IMAP 专用密码。")
     with IMAPClient(

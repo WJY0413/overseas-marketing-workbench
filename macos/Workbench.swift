@@ -42,6 +42,8 @@ struct Greeting: Decodable {
     let port: Int
     let version: String
     let grant: String
+    let welcome: Bool
+    var initialPath: String { welcome ? "/welcome" : "/inbox" }
 
     func valid(for build: String) -> Bool {
         (1024...65535).contains(port) && version == build &&
@@ -62,7 +64,8 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
     private var ready = false
     private var failed = false
     private let routes = [("收件箱", "/inbox"), ("通讯录", "/address-book"), ("工作台", "/"),
-                          ("客户", "/crm"), ("邮件模板", "/templates"), ("发送记录", "/send-records")]
+                          ("客户", "/crm"), ("邮件模板", "/templates"), ("发送记录", "/send-records"),
+                          ("使用引导", "/welcome")]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         menus()
@@ -130,7 +133,7 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
             }
             let greeting = data.count <= 512 ? (try? JSONDecoder().decode(Greeting.self, from: data)) : nil
             DispatchQueue.main.async {
-                self?.openInbox(greeting, version: installation.version)
+                self?.openWorkspace(greeting, version: installation.version)
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
@@ -139,10 +142,10 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         }
     }
 
-    private func openInbox(_ greeting: Greeting?, version: String) {
+    private func openWorkspace(_ greeting: Greeting?, version: String) {
         guard !quitting, !failed else { return }
         guard let greeting = greeting, greeting.valid(for: version), child?.isRunning == true,
-              let url = URL(string: "http://127.0.0.1:\(greeting.port)/inbox") else {
+              let url = URL(string: "http://127.0.0.1:\(greeting.port)" + greeting.initialPath) else {
             fail("本地服务未就绪。请核对构建版本及独立数据目录。")
             return
         }
@@ -178,7 +181,7 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         }
         if !ready && response.isForMainFrame && http.statusCode != 200 {
             decisionHandler(.cancel)
-            fail("收件箱无法打开。已停止加载，不会切换到其他本地服务。")
+            fail("工作区无法打开。已停止加载，不会切换到其他本地服务。")
             return
         }
         let disposition = http.value(forHTTPHeaderField: "Content-Disposition") ?? ""

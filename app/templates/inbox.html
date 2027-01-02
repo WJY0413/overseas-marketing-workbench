@@ -4,7 +4,11 @@
 {% block content %}
 {% if not accounts %}
 <section class="panel"><h2>连接第一个收件账户</h2>
+{% if request.scope.get('wb_native') %}
+<p><a href="/welcome?step=receive">添加收件邮箱</a>，或先<a href="/welcome?step=guide">看看如何使用</a>。</p>
+{% else %}
 <p>请在本机配置文件的 <code>WORKBENCH_INBOXES</code> 中指定账户、IMAP 主机和专用密码变量，再启动工作台。</p>
+{% endif %}
 <p>发件邮箱不会自动授予收件权限。配置后，点击「刷新」读取最近 50 封邮件的标题。</p></section>
 {% else %}
 <section class="panel">

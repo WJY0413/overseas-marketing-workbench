@@ -19,3 +19,5 @@ output/
 .secret_key
 .agent-token
 profile/
+native-setup.json
+.setup-*

@@ -49,7 +49,8 @@ class Payload:
             if not line or len(line) > 512:
                 raise RuntimeError("Missing native handshake")
             hello = json.loads(line)
-            if set(hello) != {"port", "grant", "version"} or hello["version"] != "6.1.0":
+            if (set(hello) != {"port", "grant", "version", "welcome"}
+                    or not isinstance(hello["welcome"], bool) or hello["version"] != "6.1.0"):
                 raise RuntimeError("Unexpected native handshake")
             yield hello
         finally:

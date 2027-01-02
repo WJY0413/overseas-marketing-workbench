@@ -19,6 +19,9 @@
               <span>版本 {{ app_version }}</span>
             </div>
           </div>
+          {% if request.scope.get('wb_native') %}
+          <a class="button secondary" href="/welcome?step=send">添加邮箱并设置时段</a>
+          {% endif %}
           <a class="button secondary" href="/">返回发送工作台</a>
         </header>
 

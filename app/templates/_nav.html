@@ -32,6 +32,9 @@
     {{ link('/linkedin-connections', 'LinkedIn 建联', 'M10 13a5 5 0 0 1 1-6l3-3a5 5 0 1 1 7 7l-3 3M14 11a5 5 0 0 1-1 6l-3 3a5 5 0 1 1-7-7l3-3') }}
     {{ link('/linkedin-library', 'LinkedIn 联系人库', 'M5 3h15v18H5zM3 7h4M3 12h4M3 17h4M15 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm-6 8a4 4 0 0 1 8 0') }}
     <div class="nav-group">系统</div>
+    {% if request is defined and request.scope is defined and request.scope.get('wb_native') %}
+    {{ link('/welcome', '使用引导', 'M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14') }}
+    {% endif %}
     {{ link('/settings', '设置', 'M3 7h5m4 0h9M3 17h9m4 0h5M12 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm4 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z', path in ('/rules','/compliance')) }}
   </nav>
   <small class="release">Workbench　{{ app_version }}</small>

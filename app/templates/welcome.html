@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  {% set title = {'home':'欢迎使用 Workbench','receive':'添加收件邮箱','send':'设置发信时段','guide':'快速入门'}[step] %}
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="/static/welcome.css">
+</head>
+<body class="{{ step }}">
+{% macro icon(kind) -%}
+  <svg viewBox="0 0 24 24" aria-hidden="true" class="icon {{ kind }}">
+    <path d="{{ {
+      'mail':'M3 6h18v13H3zM3 7l9 7 9-7',
+      'clock':'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+      'book':'M3 5q4-2 9 1 5-3 9-1v14q-4-2-9 1-5-3-9-1zM12 6v14',
+      'person':'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 20q1-6 8-6t8 6',
+      'doc':'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h4',
+      'draft':'M12 5H4v15h15v-8M9 15l1-4L19 2l3 3-9 9-4 1',
+      'next':'M9 5l7 7-7 7', 'back':'M15 5l-7 7 7 7',
+      'safe':'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6'
+    }[kind] }}"/>
+  </svg>
+{%- endmacro %}
+{% macro finish(label,dest='inbox',style='plain') -%}
+<form method="post" action="/welcome"><input type="hidden" name="action" value="finish">
+  <button name="dest" value="{{ dest }}" class="{{ style }}">{{ label }}</button>
+</form>
+{%- endmacro %}
+{% macro fields(receiving) %}
+  {% if not receiving %}
+    <label>发件人姓名<input name="name" value="{{ values.get('name','') }}" maxlength="100" required placeholder="显示给收件人的姓名"></label>
+  {% endif %}
+  <label>邮箱地址<input type="email" name="email" value="{{ values.get('email','') }}" required autocapitalize="none" spellcheck="false" placeholder="name@example.com"></label>
+  <div class="server">
+    <label>{{ 'IMAP' if receiving else 'SMTP' }} 服务器
+      <input name="host" required value="{{ values.get('host','') }}" autocapitalize="none" spellcheck="false" placeholder="{{ 'imap' if receiving else 'smtp' }}.example.com">
+    </label>
+    <label>端口
+      {% if receiving %}<input name="port" type="number" min="1" max="65535" required value="{{ values.get('port','993') }}">
+      {% else %}<select name="port"><option value="587">587 · STARTTLS</option><option value="465" {% if values.get('port')=='465' %}selected{% endif %}>465 · TLS</option></select>{% endif %}
+    </label>
+  </div>
+  <div class="hint"><button type="button" id="feishu" class="plain">填入飞书参数</button><span>{{ '使用 TLS，需租户已开启 IMAP' if receiving else '需单独开通 SMTP' }}</span></div>
+  <label>登录名 <small>选填</small><input name="username" value="{{ values.get('username','') }}" placeholder="留空使用邮箱地址" spellcheck="false" autocapitalize="none"></label>
+  <label>客户端授权码{% if not receiving %} <small>演练可留空</small>{% endif %}
+    <input name="password" type="password" maxlength="1024" autocomplete="off" {% if receiving %}required{% endif %} placeholder="{{ '服务商提供的 IMAP 授权码' if receiving else '单独填写 SMTP 授权码' }}">
+    <small id="reset-note" role="status"></small>
+  </label>
+{% endmacro %}
+{% macro row(symbol,label,hint) %}
+  {{ icon(symbol) }}<span><strong>{{ label }}</strong><small>{{ hint }}</small></span>{{ icon('next') }}
+{% endmacro %}
+<main>
+  <header>
+    {% if step != 'home' %}<a class="plain" href="/welcome?step=home">{{ icon('back') }}使用引导</a>{% endif %}
+    <span class="badge">{{ icon('safe') }} 演练模式 · 不会发信</span>
+    {% if step != 'home' %}{{ finish('回到收件箱' if accounts else '跳过设置') }}{% endif %}
+  </header>
+  {% if error %}<div class="error" role="alert" tabindex="-1">{{ error }}{% if step in ['receive','send'] %} 已清空授权码。{% endif %}</div>{% endif %}
+  {% if saved == 'receive' and step == 'send' and local %}<p class="notice" role="status">已在本机保存 {{ local[-1] }}。尚未联网验证，请到收件箱点击「刷新」尝试收信。</p>{% endif %}
+  {% if saved == 'forget' and step == 'receive' %}<p class="notice" role="status">已移除收件配置。本地索引和服务器邮件均保留。</p>{% endif %}
+  {% if saved == 'send' and step == 'guide' %}<p class="notice" role="status">发件邮箱和时段已保存。未连接 SMTP，没有试发或排入队列。</p>{% endif %}
+  {% if step == 'home' %}
+    <img src="/static/workbench.png" width="76" height="76" alt="">
+    <h1>{{ title }}</h1>
+    <p>从添加邮箱开始，或先熟悉工作区。每一步都可以跳过。</p>
+    <nav class="card list" aria-label="选择设置">
+      <a href="/welcome?step=receive">{{ row('mail','添加收件邮箱','管理本机收件配置 · 已添加 ' ~ accounts|length ~ ' 个' if accounts else '连接已有邮箱，按需收取邮件') }}</a>
+      <a href="/welcome?step=send">{{ row('clock','设置发信时段','选择发件邮箱、市场时区、每日上限和发送间隔') }}</a>
+      <a href="/welcome?step=guide">{{ row('book','快速入门','从一位联系人到第一封草稿') }}</a>
+    </nav>
+    <footer>{{ finish('先体验通讯录','address-book') }}{{ finish('跳过引导，进入收件箱') }}</footer>
+    <small>稍后可在「前往 → 使用引导」重新打开。快捷键 ⌘7</small>
+  {% elif step == 'guide' %}
+    <h1>{{ title }}</h1>
+    <p>选择一项进入工作区。下次启动会直接打开收件箱。</p>
+    <form action="/welcome" method="post" class="card list">
+      <input type="hidden" name="action" value="finish">
+      <button name="dest" value="inbox">{{ row('mail','收取邮件','选择已添加的账号，点击「刷新」读取最多 50 封信头。点开邮件再读取正文。') }}</button>
+      <button name="dest" value="address-book">{{ row('person','建立通讯录','添加一位联系人，用分组整理。没有邮箱账号也能使用。') }}</button>
+      <button name="dest" value="templates">{{ row('doc','准备模板','填写主题和正文，核对称呼与签名，保留可复用的版本。') }}</button>
+      <button name="dest" value="">{{ row('draft','起草与复核','在工作台选客户、发件人和模板。逐封核对收件人、正文与附件，草稿仍需审批。') }}</button>
+      <button name="dest" value="senders">{{ row('clock','查看发信规则','在「发件邮箱」编辑时区与时段。保存修改会重新安排该邮箱待发队列。') }}</button>
+    </form>
+    <footer>{{ finish('完成，进入收件箱','inbox','primary') }}<a href="/welcome?step=receive">继续添加邮箱</a></footer>
+  {% else %}
+    {% set receiving = step == 'receive' %}
+    <h1>{{ title }}</h1>
+    {% if receiving %}
+      <p>在邮箱服务商的客户端设置中开启 IMAP，取得授权码。仅使用你信任的服务器。</p>
+      {% if accounts %}
+        <details class="card existing" {% if error %}open{% endif %}>
+          <summary>已添加的收件邮箱 · {{ accounts|length }}</summary>
+          {% for account in accounts %}<section><strong>{{ account }}</strong>
+            {% if account in local %}
+              <form method="post" action="/welcome">
+                <input type="hidden" name="action" value="forget"><input type="hidden" name="account" value="{{ account }}">
+                <label><input type="checkbox" name="confirm" required value="yes">仅移除本机收件配置，保留邮件和索引</label>
+                <button class="danger">确认移除</button>
+              </form>
+            {% else %}<small>由原配置文件管理，不能在此修改。</small>{% endif %}
+          </section>{% endfor %}
+          <small>如需更换授权码，先移除本机收件配置，再用相同的地址和服务器重新添加。</small>
+        </details>
+      {% endif %}
+    {% else %}
+      <p>为新发件邮箱设置节奏。<a href="/senders">编辑已有邮箱</a>时，保存修改会重新安排该邮箱的待发队列。</p>
+    {% endif %}
+    <form id="setup" action="/welcome" method="post" autocomplete="off">
+      <input type="hidden" name="action" value="{{ step }}">
+      <div class="columns">
+        <section class="card">
+          {% if not receiving %}<h2>{{ icon('mail') }}发件邮箱</h2>{% endif %}
+          {{ fields(receiving) }}
+          <small>授权码加密保存在本机，密钥位于同一私有目录。保存时不会联网验证。</small>
+          {% if receiving %}
+          <details><summary>保存后如何收取邮件？</summary>
+            <p>到收件箱选择邮箱，点击「刷新」读取最近 50 封信头。更早的邮件、正文和附件按需读取。不会自动开启后台收信。</p>
+            <p>当前支持 IMAP 客户端授权码，暂不支持 OAuth 登录或导入 PST、EML 文件。仅开通 SMTP 不能收信。</p>
+          </details>
+          {% endif %}
+        </section>
+        {% if not receiving %}
+        <section class="card">
+          <h2>{{ icon('clock') }}发送规则</h2>
+          {% set zones = dict([('Europe/London','伦敦'),('Europe/Berlin','柏林'),('Europe/Paris','巴黎'),('Asia/Shanghai','上海'),('Asia/Tokyo','东京'),('Asia/Dubai','迪拜'),('Asia/Singapore','新加坡'),('America/New_York','纽约'),('America/Chicago','芝加哥'),('America/Los_Angeles','洛杉矶'),('Australia/Sydney','悉尼'),('UTC','协调世界时')]) %}
+          {% set zone = values.get('zone', 'Europe/London') %}
+          <div class="server">
+            <label>目标市场时区
+              <select name="zone">
+              {% for key, city in zones.items() %}
+                <option value="{{ key }}" {% if zone==key %}selected{% endif %}>{{ city }} · {{ key }}</option>
+              {% endfor %}
+                <option value="other" {% if zone not in zones %}selected{% endif %}>其他时区…</option>
+              </select>
+            </label>
+            <label>每日上限（封）<input type="number" required min="1" max="10000" name="daily" value="{{ values.get('daily','30') }}"></label>
+          </div>
+          <label id="custom">其他时区（IANA 名称）<input name="custom_zone" value="{{ values.get('custom_zone','') }}" placeholder="例如 Europe/Rome" spellcheck="false" required></label>
+          <div class="section-title"><strong>每日时段</strong><button type="button" id="add" class="plain">＋ 添加时段</button></div>
+          <div id="windows">
+            {% for a,b in pairs %}
+            <div class="window">
+              <input type="time" required name="start" aria-label="时段 {{ loop.index }} 开始" value="{{ a }}">
+              <span>至</span>
+              <input type="time" required name="end" aria-label="时段 {{ loop.index }} 结束" value="{{ b }}">
+              <button type="button" class="remove" aria-label="移除时段 {{ loop.index }}">−</button>
+            </div>
+            {% endfor %}
+          </div>
+          <small>按当地时间执行，跟随夏令时，包含周末。时段不能跨天、重叠或相接。</small>
+          <div class="delay">
+            <label>间隔（分钟）<select name="mode"><option value="random">随机</option><option value="fixed" {% if values.get('mode')=='fixed' %}selected{% endif %}>固定</option></select></label>
+            {% for key, label, value in [('low','最短','3'),('high','最长','10'),('fixed','每封间隔','5')] %}
+            <label data-mode="{{ 'fixed' if key=='fixed' else 'random' }}">{{ label }}<input type="number" name="{{ key }}" required min="1" max="1440" value="{{ values.get(key,value) }}"></label>
+            {% endfor %}
+          </div>
+          <output id="preview" aria-live="polite"></output>
+          <small>每日上限只限制数量，不保证发满。时段设置不会自动批准或发出邮件。</small>
+        </section>
+        {% endif %}
+      </div>
+      <footer><a href="/welcome?step={{ 'send' if receiving else 'guide' }}">{{ '先配置发信' if receiving else '跳过，查看入门' }}</a>
+        <button class="primary">{{ '保存收件邮箱' if receiving else '保存邮箱和时段' }}</button>
+      </footer>
+    </form>
+  {% endif %}
+</main>
+<script src="/static/welcome.js"></script>
+</body>
+</html>

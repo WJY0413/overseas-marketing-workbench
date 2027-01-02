@@ -45,7 +45,7 @@ def profile_at(path):
     data = path / "data"
     data.mkdir(mode=0o700, exist_ok=True)
     private(data, stat.S_ISDIR)
-    for name in (path / ".env", data / "desktop.lock", data / "workbench.db",
+    for name in (path / ".env", data / "native-setup.json", data / "desktop.lock", data / "workbench.db",
                  data / "workbench.db-wal", data / "workbench.db-shm", data / ".secret_key"):
         if name.is_symlink():
             raise ValueError("Profile link refused")
@@ -108,7 +108,7 @@ class Gate:
                     and headers.getlist("origin") != ["http://" + self.host])):
             return await deny(scope, receive, send)
 
-        first = (self.grant is not None and req.method == "GET" and path == "/inbox"
+        first = (self.grant is not None and req.method == "GET" and path in ("/inbox", "/welcome")
                  and not scope["query_string"] and "cookie" not in headers
                  and hmac.compare_digest(headers.get("x-workbench-launch", "").encode(), self.grant.encode()))
         if first:
@@ -131,7 +131,7 @@ class Gate:
             await send(message)
 
         clean = [(k, v) for k, v in scope["headers"] if k not in (b"x-workbench-launch", b"cookie")]
-        await self.app(dict(scope, headers=clean), receive, protect)
+        await self.app(dict(scope, headers=clean, wb_native=True), receive, protect)
 
 
 def run(profile):
@@ -143,7 +143,7 @@ def run(profile):
     os.environ.clear()
     os.environ.update(HOME=str(profile), PATH="/usr/bin:/bin:/usr/sbin:/sbin",
                       WORKBENCH_DATA_DIR=str(data), DRY_RUN_EMAIL="true", DATABASE_URL="",
-                      WORKBENCH_AGENT_WRITE="false", BOUNCE_SCAN_ENABLED="false",
+                      WORKBENCH_NATIVE_SETUP="1", WORKBENCH_AGENT_WRITE="false", BOUNCE_SCAN_ENABLED="false",
                       BD_DATABASE_SQLITE_PATH="", BD_DATABASE_JSON_PATH="", LINKEDIN_MASTER_SQLITE_PATH="")
     from desktop import single_instance
 
@@ -153,8 +153,14 @@ def run(profile):
         os.environ.update(WORKBENCH_AGENT_TOKEN=key, PUBLIC_BASE_URL=f"http://{LOOP}:{port}")
         import uvicorn
         from app.entry import app
+        from starlette.routing import Route
+        from app.onboarding import page, show_on_launch
         from app.server import LocalServer
         from app.version import APP_VERSION
+
+        # Register only inside the authenticated native child, before the catch-all mount.
+        app.router.routes.insert(0, Route("/welcome", page, methods=["GET", "POST"]))
+        app.state.welcome = show_on_launch()
 
         class Child(LocalServer):
             async def main_loop(self):
@@ -167,7 +173,7 @@ def run(profile):
                 loop.add_reader(0, parent_closed)
                 try:
                     # Uvicorn has finished lifespan startup, recovery and socket registration.
-                    ready = dict(port=port, grant=grant, version=APP_VERSION)
+                    ready = dict(port=port, grant=grant, version=APP_VERSION, welcome=app.state.welcome)
                     try:
                         print(json.dumps(ready), flush=True)
                     except BrokenPipeError:
