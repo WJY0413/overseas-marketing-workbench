@@ -1,0 +1,142 @@
+{
+  "utc": "2027-01-01T23:45:03.189681+00:00",
+  "command": [
+    "benchmarks/docker_crm.py",
+    "/workspace/next/live-docker/synthetic.b64",
+    "benchmarks/results/docker-crm"
+  ],
+  "parent": "0a3f0970aac6d1bbcedaa186bede4c9e6239310e",
+  "smoke_evidence": "7ed6344c98beff1db7258fe38a5c67aff2565857",
+  "images": {
+    "b": {
+      "application": "35eefd4921588d851afee4e2290b3b48622b203c",
+      "id": "sha256:2b8574faa4cb6cc83d115b16afd8ae86dd2af6da3c00b077b43c03630763693b",
+      "platform": "linux/amd64",
+      "tar": "/workspace/Workbench-6.1.0-plan-35eefd4-linux-amd64.tar",
+      "sha256": "a204eeafb0b6ce40af0412a27433501e9687468885fd4d1c1b0a2c7389401d5e"
+    },
+    "c": {
+      "application": "7000a15e161f81d97206bcac4ead3bba32348328",
+      "id": "sha256:dad07910e6d10b55a95b481ffefabf38db8b8a5fe9916faea648758f76551b8d",
+      "platform": "linux/amd64",
+      "tar": "/workspace/Workbench-6.1.0-live-7000a15-linux-amd64.tar",
+      "sha256": "2e2fb29140ab2a31775f8f1910db156d4434af81863f20a2d4028e1b7a3f87af"
+    }
+  },
+  "packet": "/workspace/next/live-docker/synthetic.b64",
+  "fixture": "6a7d93c05f8a188b4db40159abb2b5ad76a7d398f07076fc0364e7dbe613dc38",
+  "sqlite_bytes": 1978368,
+  "worker_sha256": "d8c161c32c4fd582befdc8fdabaec8e5bb0da2f5ffb6769bd64f6c1b717b3fbb",
+  "docker_command_prefix": [
+    "docker",
+    "run",
+    "--pull=never",
+    "--rm",
+    "-i",
+    "--network",
+    "none",
+    "--read-only",
+    "--tmpfs",
+    "/tmp:mode=1777,size=128m",
+    "--tmpfs",
+    "/profile:uid=10001,gid=10001,mode=0700",
+    "--cap-drop",
+    "ALL",
+    "--security-opt",
+    "no-new-privileges:true",
+    "--pids-limit",
+    "64"
+  ],
+  "hashes": {
+    "docker_crm.py": "f76fa1482b9410fedd3049548e4b835c1a1c5a6f5eb6865aa6cc46dae768ff22",
+    "docker_live_page.py": "e716c22efad976d07828c9832b0e38ed73307c0f47fc9f9050fa1bd609abc073",
+    "docker_live.py": "0214eba7ce0c1875190842618ef15eba16d06132c7947e23d3d6dfed876e7c9d",
+    "receive50.py": "1763f58cd31a9ffc1bb7c7d92cf1a06118d648e7d6f7507c9f701f176faec4a7",
+    "mail_flow.py": "d68c1a6a5907e9c4b2ee6892b3fb823b5a61eeb2b2e464502eb3e99601c1eed4",
+    "results/live-docker/page.jsonl": "88fc3f16927dacd34adf2775e43cff75a37262830c5a03e775a97c46857040cb"
+  },
+  "order": {
+    "webkit": [
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc"
+    ],
+    "chromium": [
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb",
+      "bc",
+      "cb"
+    ]
+  },
+  "engines": {
+    "chromium": "156.0.8078.79",
+    "webkit": "26.5"
+  },
+  "n_per_cell": 20,
+  "nearest_ranks": [
+    10,
+    19
+  ],
+  "threshold_ms": null,
+  "fresh": [
+    "container",
+    "service",
+    "browser",
+    "context",
+    "page"
+  ],
+  "viewport": [
+    1280,
+    800
+  ],
+  "timer": "goto Dealer CRM through 10 companies, first expansion, visible contact and two frames",
+  "background": "one local fake IMAP session in IDLE, no messages or push",
+  "policy": "No replacements. Keep failures. Stop on fixture, identity or cold-path uncertainty.",
+  "host": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "os": "Debian GNU/Linux 13 (trixie)",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "affinity": 5,
+  "cgroup": {
+    "cpu.max": "400000 100000",
+    "memory.max": "17179869184"
+  },
+  "docker": "29.9.2",
+  "python": "3.12.14",
+  "versions": {
+    "playwright": "1.62.0",
+    "psutil": "7.2.2"
+  }
+}

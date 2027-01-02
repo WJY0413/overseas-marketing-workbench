@@ -91,7 +91,7 @@ WORKER = PRELUDE + inspect.getsource(FakeServer) + "\nAPP=" + repr(APP) + "\n" +
 URL = "http://127.0.0.1:8765"
 
 
-async def one(pw, engine, rc, packet):
+async def one(pw, engine, rc, packet, *, crm_only=False):
     proc = await asyncio.create_subprocess_exec(
         *OPTIONS,
         IMAGES[rc],
@@ -189,7 +189,7 @@ async def one(pw, engine, rc, packet):
         result["crm_tree"] = (
             webkit_tree() if engine == "webkit" else chromium_tree(None)
         )
-        if rc == "c":
+        if rc == "c" and not crm_only:
             assert (await page.goto(URL + "/inbox")).ok
             assert await page.locator(".mail-list .mail-row").count() == 0
             nav = []
