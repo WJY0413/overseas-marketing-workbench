@@ -28,6 +28,9 @@ class FakeServer(socketserver.StreamRequestHandler):
     push = Event()
     listening = Event()
 
+    def header(self, i):
+        return f"From: Fixture <info@example.test>\r\nSubject: Fixture {i} epoch {self.epoch}\r\n"
+
     def wanted(self, op):
         requested = op.split()[2].decode()
         want = set()
@@ -84,8 +87,8 @@ class FakeServer(socketserver.StreamRequestHandler):
                     fields = op.split(b"PEEK[")[1].split(b"]")[0]
                     for i in self.wanted(op):
                         data = (
-                            f"From: Fixture <info@example.test>\r\nSubject: Fixture {i} epoch {self.epoch}\r\n"
-                            f"Message-ID: <{i}@example.test>\r\nReferences: <root@example.test>\r\n\r\n"
+                            self.header(i)
+                            + f"Message-ID: <{i}@example.test>\r\nReferences: <root@example.test>\r\n\r\n"
                         ).encode()
                         write(
                             b"* %d FETCH (UID %d FLAGS () BODY[" % (i, i)

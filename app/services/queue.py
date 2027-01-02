@@ -66,6 +66,10 @@ def _delivery_mode() -> str:
 def record_approval(session: Session, draft: EmailDraft, *, attachment_cache: AttachmentCache | None = None,
                     cancelled_inputs: dict | None = None, source: SignatureSource | None = None) -> None:
     contact = session.get(Contact, draft.contact_id, populate_existing=True)
+    if not cancelled_inputs and not is_native_reply_draft(draft.template_snapshot):
+        from app.services.inline_images import compact
+        if "data:image/" in (draft.body_html or "").lower():
+            draft.body_html = compact(session, draft.body_html)
     current = approval_inputs(session, draft, contact, _delivery_mode(), attachment_cache=attachment_cache, source=source)
     if cancelled_inputs is not None:
         # Cancellation can restore an existing approval, never grant a new
@@ -175,6 +179,9 @@ def audit_draft(session: Session, draft: EmailDraft, *, check_deliverability: bo
         sender = session.get(SenderAccount, draft.sender_account_id) if draft.sender_account_id else None
         try:
             check_queued(draft, contact, sender, _delivery_mode())
+            if "wb-inline:" in (draft.body_html or "") and draft.status == "queued":
+                from app.services.inline_images import reader, transform
+                transform(draft.body_html, lambda kind, blob: "", reader(session.connection()))
         except ValueError as exc:
             issues.append(str(exc))
     for email in _cc_recipients(draft.cc_emails):
@@ -409,6 +416,26 @@ def sender_interval_seconds(sender: SenderAccount) -> int:
     return max(configured, MIN_SEND_INTERVAL_SECONDS)
 
 
+def reserved_interval(snapshot: str | None, sender: SenderAccount) -> int:
+    """Honor the one sampled gap across restarts and any stricter current minimum."""
+    try:
+        gap = snapshot_data(snapshot).get("queue_interval_seconds")
+    except ValueError:
+        gap = None  # The ordinary delivery audit handles malformed snapshots.
+    minimum = max(MIN_SEND_INTERVAL_SECONDS, sender.random_delay_min_seconds)
+    if type(gap) is not int or not 0 < gap <= 86400:
+        return minimum  # Legacy slots retain their stored scheduled_at.
+    return max(gap, minimum)
+
+
+def interval_deadline(session: Session, sender: SenderAccount, snapshot: str | None):
+    # Includes unresolved attempts. The latest global attempt subsumes each sender's.
+    previous = _last_global_sent_at(session)
+    if previous is not None:
+        return previous + timedelta(seconds=reserved_interval(snapshot, sender))
+    return None
+
+
 def _as_aware_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
@@ -425,7 +452,7 @@ def _ordered_sender_queue(session: Session, sender_id: int) -> list[EmailDraft]:
     ).all()
 
 
-def _next_sender_queue_slot(session: Session, sender: SenderAccount) -> datetime:
+def _next_sender_queue_slot(session: Session, sender: SenderAccount, interval: int | None = None) -> datetime:
     candidate = next_window_start(sender)
     if daily_capacity_count(session, sender) >= sender.daily_limit:
         candidate = next_daily_window_start(sender)
@@ -438,7 +465,7 @@ def _next_sender_queue_slot(session: Session, sender: SenderAccount) -> datetime
     ).first()
     if latest_at is not None:
         next_after_latest = _as_aware_utc(latest_at) + timedelta(
-            seconds=sender_interval_seconds(sender)
+            seconds=interval if interval is not None else sender_interval_seconds(sender)
         )
         if next_after_latest > candidate:
             return next_allowed_send_time(sender, next_after_latest)
@@ -475,14 +502,16 @@ def reserve_sender_day_slot(session: Session, sender: SenderAccount, candidate: 
         candidate = next_allowed_send_time(sender, end)
 
 
-def _next_global_queue_slot(session: Session, sender: SenderAccount) -> datetime:
+def _next_global_queue_slot(session: Session, sender: SenderAccount, interval: int | None = None) -> datetime:
     """Reserve a queue slot after all queued or previously sent email.
 
     Sender-specific windows and limits still apply, but all sender accounts share
     one delivery timeline so that a multi-sender batch cannot burst together.
     """
-    candidate = _next_sender_queue_slot(session, sender)
-    delay = timedelta(seconds=sender_interval_seconds(sender))
+    if interval is None:
+        interval = sender_interval_seconds(sender)
+    candidate = _next_sender_queue_slot(session, sender, interval)
+    delay = timedelta(seconds=interval)
     latest_queued_at = session.exec(
         select(EmailDraft.scheduled_at)
         .where(EmailDraft.status == "queued", EmailDraft.scheduled_at.is_not(None))
@@ -504,7 +533,9 @@ def _reschedule_sender_queue_from(session: Session, sender: SenderAccount, start
         session.add(draft)
     session.flush()
     deferred = 0
-    for draft, original in queued:
+    for index, (draft, original) in enumerate(queued):
+        if index:
+            schedule_at += timedelta(seconds=reserved_interval(draft.template_snapshot, sender))
         # Hitting a daily cap can delay a reserved delivery, never move it
         # forward into an earlier day simply because that day has capacity.
         schedule_at = reserve_sender_day_slot(session, sender, max(schedule_at, original), exclude_draft_id=draft.id)
@@ -513,7 +544,6 @@ def _reschedule_sender_queue_from(session: Session, sender: SenderAccount, start
             deferred += 1
             draft.updated_at = utc_now()
             session.add(EmailEvent(draft_id=draft.id, event_type=event_type))
-        schedule_at = next_allowed_send_time(sender, schedule_at + timedelta(seconds=sender_interval_seconds(sender)))
     return deferred
 
 
@@ -716,6 +746,10 @@ def _queue_draft_locked(
     issues = audit_draft(session, draft) if audit_before_queue else []
     if not issues and handoff_inputs is None:
         sanitize_cc_once(session, draft, primary_email=contact.email)
+    interval = sender_interval_seconds(sender)
+    metadata = snapshot_data(draft.template_snapshot)
+    metadata["queue_interval_seconds"] = interval
+    draft.template_snapshot = json.dumps(metadata)
     try:
         queued = delivery_inputs(draft, contact, _delivery_mode(), sender, attachment_cache=attachment_cache,
                                  render_sha256=approved["render_sha256"])
@@ -737,7 +771,7 @@ def _queue_draft_locked(
         if commit:
             session.commit()
         raise ValueError(draft.error_message)
-    planned_at = _as_aware_utc(scheduled_at) if scheduled_at is not None else _next_global_queue_slot(session, sender)
+    planned_at = _as_aware_utc(scheduled_at) if scheduled_at is not None else _next_global_queue_slot(session, sender, interval)
     store_inputs(draft, queued)
     draft.sender_account_id = sender.id
     draft.status = "queued"
@@ -1200,28 +1234,11 @@ def _process_due_queue(session: Session, limit: int = 10, draft_ids: list[int] |
                             session.add(draft)
                             session.commit()
                             continue
-                last_sender_sent_at = _last_sent_at(session, sender.id)
-                last_global_sent_at = _last_global_sent_at(session)
-                previous_send_at = max(
-                    (value for value in (last_sender_sent_at, last_global_sent_at) if value is not None),
-                    default=None,
-                )
-                if previous_send_at is not None:
-                    # Queue scheduling is global, and this is the durable send-time
-                    # guard for overdue work or drafts introduced by older versions.
-                    next_allowed_at = next_allowed_send_time(
-                        sender,
-                        _as_aware_utc(previous_send_at) + timedelta(seconds=sender_interval_seconds(sender)),
-                    )
-                    if utc_now() < next_allowed_at:
-                        _append_draft_to_sender_queue_tail(
-                            session,
-                            sender,
-                            draft,
-                            next_allowed_at,
-                        )
-                        session.commit()
-                        continue
+                deadline = interval_deadline(session, sender, draft.template_snapshot)
+                if deadline is not None and utc_now() < deadline:
+                    # Preserve FIFO even after a slow SMTP transaction or sleep.
+                    # The scheduler sleeps on this same deadline, without database churn.
+                    break
                 # Final suppression read immediately before the durable attempt
                 # boundary. Later opt-outs cannot recall an in-flight transport.
                 recipient_issues = []
@@ -1411,6 +1428,20 @@ def _process_due_queue(session: Session, limit: int = 10, draft_ids: list[int] |
         draft.updated_at = utc_now()
         session.add(draft)
         session.commit()
+    if processed and not session.exec(
+        select(EmailDraft.id).where(EmailDraft.status == "queued").limit(1)
+    ).first():
+        from app.services.inline_images import prune
+        # Reclaim only after durable delivery bookkeeping. Housekeeping
+        # failures must never change a delivery result or cause a resend.
+        try:
+            if session.connection().exec_driver_sql("SELECT 1 FROM draft_images LIMIT 1").first():
+                prune(session)
+                session.commit()
+        except (DBAPIError, ConnectionError):
+            session.rollback()
+            import logging
+            logging.getLogger(__name__).warning("Draft image cleanup deferred")
     return {"processed": processed, "sent": sent, "failed": failed, "skipped": skipped, "deferred": deferred, "paused": False}
 
 

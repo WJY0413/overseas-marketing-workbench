@@ -70,11 +70,17 @@ def snapshot():
             company_by_id={x["company_id"]: {"name": x["company"]} for x in rows},
         )
 
-def draft_response(body):
+def draft_response(body, db=None):
     from starlette.responses import JSONResponse, Response
 
     if body is None:
         return JSONResponse({"detail": "Draft not found"}, status_code=404, headers={"Cache-Control": "no-store"})
+    if "wb-inline:" in body:
+        from app.services.inline_images import expand
+        try:
+            body = expand(body, db)
+        except ValueError as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=409, headers={"Cache-Control": "no-store"})
     return Response(content=body, media_type="text/html", headers={
         "Content-Security-Policy": "sandbox; default-src 'none'; img-src data: http: https:; style-src 'unsafe-inline'",
         "Cache-Control": "no-store",
@@ -96,4 +102,4 @@ def saved_preview(draft_id, requires_recovery):
         if not has_table(db, "email_drafts"):
             return draft_response(None)
         row = db.execute("SELECT body_html FROM email_drafts WHERE draft_id=?", (draft_id,)).fetchone()
-        return draft_response(row[0] if row else None)
+        return draft_response(row[0] if row else None, db)

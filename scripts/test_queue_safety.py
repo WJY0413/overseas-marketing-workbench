@@ -378,6 +378,107 @@ class QueueSafetyTests(unittest.TestCase):
             session.commit()
             self.draft_id, self.contact_id, self.sender_id = draft.id, contact.id, sender.id
 
+    def test_campaign_one_draw_survives_restart_and_transport_lag(self):
+        from app.models import SendRecord
+        now = datetime(2027, 1, 4, 10, tzinfo=timezone.utc)
+        with Session(self.engine) as session, patch.object(queue, "utc_now", return_value=now):
+            sender = session.get(SenderAccount, self.sender_id)
+            sender.send_timezone = "UTC"
+            session.add(SendRecord(company_id=self.draft().company_id, contact_id=self.contact_id,
+                                   sender_account_id=self.sender_id, sender_email=sender.email,
+                                   recipient_email="earlier@example.test", subject="Prior", sent_at=now))
+            session.commit()
+            with patch.object(queue.random, "randint", return_value=181) as draw:
+                queue.queue_draft(session, self.draft_id, self.sender_id)
+                self.assertEqual(draw.call_count, 1)
+        self.engine.dispose()
+        due = now + timedelta(seconds=181)
+        self.assertEqual(queue._as_aware_utc(self.draft().scheduled_at), due)
+        with Session(self.engine) as session:
+            last = session.exec(select(SendRecord)).one()
+            last.sent_at = now + timedelta(seconds=2)
+            session.commit()
+        with patch.object(queue, "utc_now", return_value=due) as clock, patch.object(
+            queue, "sender_interval_seconds", side_effect=AssertionError("redraw")
+        ):
+            self.assertEqual(self.process()["sent"], 0)
+            self.assertEqual(queue._as_aware_utc(self.draft().scheduled_at), due)
+            from app import scheduler
+            with Session(self.engine) as session, patch.object(scheduler, "utc_now", return_value=due), patch.object(
+                scheduler, "get_settings", return_value=_SETTINGS
+            ):
+                self.assertEqual(scheduler._delay(session), 2)
+            clock.return_value += timedelta(seconds=2)
+            self.assertEqual(self.process()["sent"], 1)
+        self.assertEqual(len(self.sent_messages), 1)
+
+    def test_campaign_duplicate_inline_images_roundtrip(self):
+        import base64
+        from app.models import EmailTemplate
+        blob = (Path(__file__).parents[1] / "app/static/workbench.png").read_bytes()
+        uri = "data:image/png;base64," + base64.b64encode(blob).decode()
+        with Session(self.engine) as session:
+            template = EmailTemplate(name="Inline", subject="Image", body_html=f'<img src="{uri}">' * 2)
+            session.add(template)
+            session.flush()
+            main._generate_drafts_for_contacts(session, template, [self.contact_id])
+            draft = session.get(EmailDraft, self.draft_id)
+            self.assertNotIn("base64,", draft.body_html)
+            self.assertEqual(main.saved_draft_preview(draft.id, session).body.count(uri.encode()), 2)
+            self.assertEqual(session.connection().exec_driver_sql("SELECT count(*) FROM draft_images").scalar(), 1)
+        self.enqueue()
+        self.assertEqual(self.process()["sent"], 1)
+        images = [p for p in self.sent_messages[0].walk() if p.get_content_maintype() == "image"]
+        self.assertEqual([p.get_payload(decode=True) for p in images], [blob])
+        html = self.sent_messages[0].get_body(("html",)).get_content()
+        self.assertEqual(html.count("cid:" + images[0]["Content-ID"].strip("<>")), 2)
+
+        with Session(self.engine) as session:
+            self.assertEqual(session.connection().exec_driver_sql("SELECT count(*) FROM draft_images").scalar(), 0)
+
+    def test_campaign_corrupt_image_blocks_preview_and_dispatch(self):
+        from benchmarks.campaign_dataset import sample
+        with Session(self.engine) as session:
+            draft = session.get(EmailDraft, self.draft_id)
+            draft.body_html = sample(1, "multi").body_html
+            queue.record_approval(session, draft)
+            session.commit()
+        self.enqueue()
+        with Session(self.engine) as session:
+            session.connection().exec_driver_sql("UPDATE draft_images SET payload=X'00'")
+            session.commit()
+            self.assertEqual(main.saved_draft_preview(self.draft_id, session).status_code, 409)
+        self.process()
+        self.assert_blocked()
+
+    def test_campaign_invalid_base64_cannot_be_approved(self):
+        from benchmarks.campaign_dataset import sample
+        with Session(self.engine) as session:
+            draft = session.get(EmailDraft, self.draft_id)
+            draft.body_html = sample(1, "broken").body_html
+            draft.status = "pending_review"
+            with self.assertRaisesRegex(ValueError, "Invalid inline"):
+                queue.record_approval(session, draft)
+            self.assertEqual(draft.status, "pending_review")
+            self.assertEqual(self.sent_messages, [])
+
+    def test_campaign_large_image_through_queue(self):
+        from benchmarks.campaign_dataset import sample
+        item = sample(478)
+        with Session(self.engine) as session:
+            from app.models import EmailTemplate
+            from app.services.template_editor import save_form
+            save_form(session, name="Large", subject=item.subject, body_html=item.body_html)
+            template = session.exec(select(EmailTemplate)).one()
+            main._generate_drafts_for_contacts(session, template, [self.contact_id])
+            draft = session.get(EmailDraft, self.draft_id)
+            self.assertLess(len(draft.body_html), 2000)
+        self.enqueue()
+        self.assertEqual(self.process()["sent"], 1)
+        images = [p.get_payload(decode=True) for p in self.sent_messages[0].walk()
+                  if p.get_content_maintype() == "image"]
+        self.assertTrue(tuple(images) == item.images)
+
     def enqueue(self):
         with Session(self.engine) as session:
             queue.queue_draft(session, self.draft_id, self.sender_id,

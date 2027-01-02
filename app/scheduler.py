@@ -14,6 +14,7 @@ from app.models import AppSetting, EmailDraft, QueueHandoffRun, SenderAccount
 from app.services.app_settings import is_queue_paused
 from app.services.power_awake import sync_power_awake
 from app.services.queue import (
+    interval_deadline,
     process_due_queue,
     process_next_queue_handoff_batch,
     scan_followups,
@@ -47,12 +48,23 @@ def _delay(session):
     if get_settings().dry_run_email:
         return None
     due = session.exec(
-        select(EmailDraft.scheduled_at)
+        select(EmailDraft.scheduled_at, EmailDraft.sender_account_id, EmailDraft.template_snapshot)
         .where(EmailDraft.status == "queued", EmailDraft.scheduled_at.is_not(None))
         .order_by(EmailDraft.scheduled_at)
         .limit(1)
     ).first()
-    return max(0, (persisted_utc(due) - utc_now()).total_seconds()) if due else None
+    if due is None:
+        return None
+    slot, sender_id, snapshot = due
+    now = utc_now()
+    when = persisted_utc(slot)
+    if when <= now and sender_id:
+        sender = session.get(SenderAccount, sender_id)
+        if sender and sender.is_active:
+            deadline = interval_deadline(session, sender, snapshot)
+            if deadline:
+                when = max(when, deadline)
+    return max(0, (when - now).total_seconds())
 
 
 def _maintenance(bounces):

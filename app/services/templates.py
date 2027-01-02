@@ -89,4 +89,7 @@ def render_template(
         },
         ensure_ascii=False,
     )
+    if session is not None:
+        from app.services.inline_images import compact
+        body_html = compact(session, body_html)
     return subject, body_html, body_text, snapshot

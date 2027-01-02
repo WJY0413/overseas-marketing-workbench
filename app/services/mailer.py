@@ -1,9 +1,7 @@
 import os
 import hashlib
-import base64
 import json
 import mimetypes
-import re
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -95,39 +93,26 @@ def add_open_pixel(body_html: str, tracking_id: str) -> str:
     return f"{body_html}\n{pixel}"
 
 
-def _prepare_inline_images(body_html: str) -> tuple[str, list[dict[str, str | bytes]]]:
-    inline_images: list[dict[str, str | bytes]] = []
+def _prepare_inline_images(body_html: str, session=None):
+    from app.services.inline_images import reader, transform
+    images = []
+    parts = {}
 
-    def replace_data_image(match: re.Match[str]) -> str:
-        prefix = match.group("prefix")
-        content_type = match.group("content_type").lower()
-        payload = re.sub(r"\s+", "", match.group("payload"))
-        suffix = match.group("suffix")
-        try:
-            image_bytes = base64.b64decode(payload, validate=True)
-        except ValueError:
-            return match.group(0)
-        maintype, subtype = content_type.split("/", 1)
-        if subtype == "jpg":
-            subtype = "jpeg"
+    def make_cid(kind, blob):
+        key = (kind, hashlib.sha256(blob).digest())
+        if key in parts:
+            return parts[key]
         cid = f"template-image-{uuid4().hex}"
-        inline_images.append(
-            {
-                "cid": cid,
-                "data": image_bytes,
-                "maintype": maintype,
-                "subtype": subtype,
-            }
-        )
-        return f"{prefix}cid:{cid}{suffix}"
+        images.append(dict(cid=cid, data=blob, maintype="image", subtype=kind))
+        parts[key] = "cid:" + cid
+        return parts[key]
 
-    html = re.sub(
-        r"(?P<prefix><img\b[^>]*\bsrc=[\"'])data:(?P<content_type>image/(?:png|jpe?g|gif|webp));base64,(?P<payload>[^\"']+)(?P<suffix>[\"'][^>]*>)",
-        replace_data_image,
-        body_html,
-        flags=re.IGNORECASE,
-    )
-    return html, inline_images
+    lookup = reader(session.connection()) if session is not None and "wb-inline:" in body_html else None
+    try:
+        html = transform(body_html, make_cid, lookup)
+    except ValueError as exc:
+        raise PreSendBlockedError(str(exc)) from exc
+    return html, images
 
 
 def send_draft(session: Session, draft: EmailDraft, sender: SenderAccount, *, before_send, attachment_hashes: list[str]) -> str:
@@ -162,7 +147,7 @@ def send_draft(session: Session, draft: EmailDraft, sender: SenderAccount, *, be
         msg["Cc"] = draft.cc_emails
     msg["Subject"] = draft.subject
     msg.set_content(draft.body_text or "Please view this email in an HTML-capable client.")
-    html, inline_images = _prepare_inline_images(html)
+    html, inline_images = _prepare_inline_images(html, session)
     msg.add_alternative(html, subtype="html")
     if inline_images:
         html_part = msg.get_payload()[-1]

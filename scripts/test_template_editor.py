@@ -2,6 +2,7 @@
 from base64 import b64decode
 from importlib.util import find_spec
 from pathlib import Path
+import os
 import shutil
 import sys
 import unittest
@@ -18,10 +19,14 @@ class TemplateEditorTests(unittest.TestCase):
         template = Environment(loader=FileSystemLoader(app / "templates"), autoescape=True).get_template("templates.html")
         old = {"id": 1, "name": "Stored", "subject": "Example", "body_html": "<p>Old</p>", "body_text": "Manual"}
         playwright = self.enterContext(sync_playwright())
-        browser = playwright.chromium.launch(executable_path=shutil.which("chromium"))
+        webkit = os.environ.get("WORKBENCH_TEST_WEBKIT") == "1"
+        browser = playwright.webkit.launch() if webkit else playwright.chromium.launch(
+            executable_path=shutil.which("chromium"))
         self.addCleanup(browser.close)
-        self.page = page = browser.new_page(offline=True)
-        page.route("**/*", lambda route: route.abort())
+        # Playwright's WebKit offline emulation also fails local FileReader
+        # reads. Allow only in-memory blob URLs. No browser network requests.
+        self.page = page = browser.new_page(offline=not webkit, service_workers="block")
+        page.route("**/*", lambda route: route.continue_() if route.request.url.startswith("blob:") else route.abort())
         page.set_content(template.render(settings={}, templates=[old], default_signature_template_name="Demo"))
         page.add_style_tag(path=app / "static/styles.css")
         page.locator("details.template-editor > summary").click()
@@ -43,6 +48,24 @@ class TemplateEditorTests(unittest.TestCase):
                 form.locator(".insert-image-button").click()
             chooser.value.set_files([])
             self.assertEqual(len(choosers), before + 1)
+
+    def test_large_png_insertion_and_size_guard(self):
+        from benchmarks.campaign_dataset import sample
+        from hashlib import sha256
+        form = self.forms[1]
+        image = sample(478).images[0]
+        picker = form.locator(".rich-image-input")
+        picker.set_input_files(dict(name="large.png", mimeType="image/png", buffer=image))
+        form.locator(".rich-editor img").wait_for(state="attached")
+        self.assertTrue(form.get_by_text("编码后", exact=False).is_visible())
+        html = form.locator(".rich-html-input").input_value()
+        data = html.split("data:image/png;base64,", 1)[1].split('"', 1)[0]
+        self.assertEqual(sha256(b64decode(data)).digest(), sha256(image).digest())
+        alerts = []
+        self.page.on("dialog", lambda dialog: (alerts.append(dialog.message), dialog.accept()))
+        picker.set_input_files(dict(name="oversized.png", mimeType="image/png", buffer=image * 2))
+        self.assertIn("5 MiB", alerts[0])
+        self.assertEqual(form.locator(".rich-editor img").count(), 1)
 
     def test_single_line_text_is_unambiguously_html(self):
         text = "L'été & 中文 <QA> · {{ company }}"

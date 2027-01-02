@@ -998,7 +998,7 @@ def saved_draft_preview(draft_id: int, session: Session = Depends(get_session)):
     body = session.exec(select(EmailDraft.body_html).where(EmailDraft.id == draft_id)).first()
     from app.dashboard import draft_response
 
-    return draft_response(body)
+    return draft_response(body, session.connection())
 
 
 @app.post("/drafts/audit-pending")
@@ -2295,6 +2295,9 @@ def bulk_delete_drafts(draft_ids: list[int] = Form(default=[]), session: Session
                 continue
             session.delete(draft)
             deleted += 1
+        if deleted:
+            from app.services.inline_images import prune
+            prune(session)
         session.commit()
     return _redirect(f"Deleted {deleted} draft(s).")
 

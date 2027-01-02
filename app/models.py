@@ -174,6 +174,12 @@ class SenderAccount(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=utc_now)
 
 
+class DraftImage(SQLModel, table=True):
+    __tablename__ = "draft_images"
+    digest: str = Field(primary_key=True)
+    payload: bytes
+
+
 class EmailDraft(SQLModel, table=True):
     __tablename__ = "email_drafts"
 

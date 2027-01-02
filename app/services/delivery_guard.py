@@ -83,6 +83,9 @@ def delivery_inputs(draft: EmailDraft, contact: Contact, mode: str, sender: Send
         "content_sha256": hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest(),
         "attachments": _attachment_hashes(draft.attachment_paths, attachment_cache),
     }
+    if "wb-inline:" in (draft.body_html or ""):
+        # Older senders must reject compact drafts rather than ship local references.
+        inputs["inline_format"] = 1
     if render_sha256 is not None:
         inputs["render_sha256"] = render_sha256
     return inputs

@@ -115,7 +115,7 @@
               <span class="rich-toolbar">
                 <button type="button" class="secondary insert-image-button">插入图片</button>
                 <input type="file" class="rich-image-input" accept="image/png,image/jpeg,image/gif,image/webp" hidden />
-                <small>建议单张图片小于 1.5 MB；发送时会自动转为邮件内嵌图片。</small>
+                <small>单张上限 5 MiB，建议小于 1.5 MiB。同一封内重复使用同一张图片只打包一次。</small>
               </span>
               <div class="rich-editor" contenteditable="true" role="textbox" aria-label="正文" aria-multiline="true" data-placeholder="Dear {{ "{{ first_name }}" }},"></div>
             </div>
@@ -155,7 +155,7 @@
                     <span class="rich-toolbar">
                       <button type="button" class="secondary insert-image-button">插入图片</button>
                       <input type="file" class="rich-image-input" accept="image/png,image/jpeg,image/gif,image/webp" hidden />
-                      <small>建议单张图片小于 1.5 MB；发送时会自动转为邮件内嵌图片。</small>
+                      <small>单张上限 5 MiB，建议小于 1.5 MiB。同一封内重复使用同一张图片只打包一次。</small>
                       <small>只改富文本会保留已有的纯文本正文。如需根据富文本重新生成，请在高级字段中清空纯文本正文后保存。</small>
                     </span>
                     <div class="rich-editor" contenteditable="true" role="textbox" aria-label="正文" aria-multiline="true" data-placeholder="Dear {{ "{{ first_name }}" }},">{{ template.body_html | safe }}</div>
@@ -181,7 +181,7 @@
         const htmlInput = form.querySelector(".rich-html-input");
         const imageButton = form.querySelector(".insert-image-button");
         const imageInput = form.querySelector(".rich-image-input");
-        const maxImageBytes = 1.5 * 1024 * 1024;
+        const maxImageBytes = 5 * 1024 * 1024;
         const insertedImages = new WeakSet();
         const imageStyle = "max-width: 100%; height: auto; display: block; margin: 12px 0;";
         function syncRichEditor(event) {
@@ -237,7 +237,7 @@
           const images = Array.from(files).filter((file) => {
             if (!file.type.startsWith("image/")) return false;
             if (file.size <= maxImageBytes) return true;
-            alert("图片过大。建议压缩到 1.5 MB 以内再插入，避免邮件被拦截或加载过慢。");
+            alert("单张图片超过 5 MiB，请先压缩再插入。");
             return false;
           });
           if (!editor || !images.length) return;
@@ -249,7 +249,10 @@
           const range = original && editor.contains(original.commonAncestorContainer) ? original.cloneRange() : null;
           const before = editor.innerHTML;
           pendingImages++;
-          imageStatus.hidden = true;
+          imageStatus.hidden = !images.some(file => file.size > 1.5 * 1024 * 1024);
+          if (!imageStatus.hidden) {
+            imageStatus.textContent = "大图会增加每封邮件的大小，编码后约增加 37%。请确认邮箱大小限制。";
+          }
           try {
             const urls = await Promise.all(images.map(readImage));
             if (editor.innerHTML !== before || (range && !editor.contains(range.commonAncestorContainer))) {
