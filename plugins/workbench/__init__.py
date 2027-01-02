@@ -19,11 +19,12 @@ def _handler(name, call):
 
 
 def register(ctx):
-    if not os.environ.get("WORKBENCH_AGENT_TOKEN"):
+    native = os.environ.get("WORKBENCH_NATIVE_PROFILE")
+    if not native and not os.environ.get("WORKBENCH_AGENT_TOKEN"):
         return
     from .agent_client import TOOLS, call
 
-    writable = os.environ.get("WORKBENCH_AGENT_WRITE", "").lower() in ("true", "1")
+    writable = not native and os.environ.get("WORKBENCH_AGENT_WRITE", "").lower() in ("true", "1")
     for tool in TOOLS:
         if not writable and not tool["annotations"]["readOnlyHint"]:
             continue

@@ -1,0 +1,259 @@
+"""Exercise the exact staged Python payload on POSIX. No desktop or real account."""
+
+from contextlib import contextmanager
+from http.client import HTTPConnection
+import importlib.util
+import json
+import os
+from pathlib import Path
+import plistlib
+import selectors
+import socket
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+from urllib.parse import urlencode
+
+
+class Payload:
+    def __init__(self, root):
+        contents = root / "Contents"
+        self.resources = contents / "Resources"
+        self.program = self.resources / "program"
+        self.info = plistlib.loads((contents / "Info.plist").read_bytes())
+        self.python = self.info["WorkbenchInterpreter"]
+        if self.python == "embedded":
+            self.python = self.resources / "runtime/bin/python3.12"
+        self.flags = [self.python, "-I", "-S", "-B"]
+        self.host = self.program / "native_host.py"
+
+    def launch(self, profile, override=None):
+        # Deliberately include hostile inherited settings. The shell must ignore these.
+        return subprocess.Popen(self.flags + (override or [self.host, "--serve", profile]),
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                cwd=self.program, env=dict(PATH="/usr/bin:/bin", HOME=str(profile),
+                                DRY_RUN_EMAIL="false", WORKBENCH_AGENT_WRITE="true",
+                                WORKBENCH_INBOXES="not-json", DATABASE_URL="invalid"))
+
+    @contextmanager
+    def session(self, profile, override=None):
+        child = self.launch(profile, override)
+        try:
+            with selectors.DefaultSelector() as sel:
+                sel.register(child.stdout, selectors.EVENT_READ)
+                if not sel.select(15):
+                    raise RuntimeError("Native handshake timeout")
+            line = child.stdout.readline(513)
+            if not line or len(line) > 512:
+                raise RuntimeError("Missing native handshake")
+            hello = json.loads(line)
+            if set(hello) != {"port", "grant", "version"} or hello["version"] != "6.1.0":
+                raise RuntimeError("Unexpected native handshake")
+            yield hello
+        finally:
+            child.stdin.close()
+            try:
+                code = child.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                child.terminate()
+                child.wait(timeout=10)
+                raise
+            finally:
+                child.stdout.close()
+                child.stderr.close()
+            if code != 0:
+                raise RuntimeError(f"Unexpected native exit {code}")
+
+    def mcp(self, profile, method, **params):
+        raw = json.dumps(dict(jsonrpc="2.0", id=1, method=method, params=params))
+        reply = subprocess.check_output(self.flags + [self.host, "--mcp", profile], text=True,
+                                        input=raw+"\n", cwd=self.program, timeout=10)
+        return json.loads(reply)
+
+
+def request(hello, path, headers=None, *, body=None):
+    client = HTTPConnection("127.0.0.1", hello["port"], timeout=10)
+    try:
+        client.request("GET" if body is None else "POST", path, headers=headers or {}, body=body)
+        response = client.getresponse()
+        return response.status, response.headers, response.read()
+    finally:
+        client.close()
+
+
+def login(hello):
+    auth = {"X-Workbench-Launch": hello["grant"]}
+    status, headers, body = request(hello, "/inbox", auth)
+    cookie = headers.get("set-cookie", "")
+    if status != 200 or "HttpOnly" not in cookie or "SameSite=Strict" not in cookie:
+        raise RuntimeError("Session not established")
+    if hello["grant"].encode() in body or "connect-src 'self'" not in headers["content-security-policy"]:
+        raise RuntimeError("Unprotected response")
+    return {"Cookie": cookie.split(";")[0]}
+
+
+@unittest.skipUnless(os.name == "posix", "macOS / Linux payload")
+class Native(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        root = os.environ.get("WB_TEST_NATIVE_PAYLOAD")
+        if root:
+            cls.bundle = Path(root)
+        else:
+            from scripts.build_native import stage
+            temp = TemporaryDirectory()
+            cls.addClassCleanup(temp.cleanup)
+            cls.bundle = Path(temp.name) / "Staged core"
+            stage(cls.bundle, resources_only=True)
+        cls.payload = Payload(cls.bundle)
+
+    def setUp(self):
+        temporary = TemporaryDirectory(dir="/tmp")
+        self.addCleanup(temporary.cleanup)
+        self.profile = Path(temporary.name) / "独立 profile"
+
+    def test_package_layout_and_interpreter_isolation(self):
+        from scripts.build_native import stage
+        p = self.payload
+        self.assertEqual(p.info["CFBundleExecutable"], "Workbench")
+        self.assertEqual(p.info["CFBundleShortVersionString"], "6.1.0")
+        self.assertNotIn("NSAllowsArbitraryLoads", p.info["NSAppTransportSecurity"])
+        self.assertFalse(any(f.name in {".env", "profile", "workbench.db", ".agent-token",
+                                       "Workbench.command", "pip", "playwright"} for f in p.resources.rglob("*")))
+        with self.assertRaises(ValueError):
+            stage(self.bundle, resources_only=True)
+        with self.assertRaises(ValueError):
+            stage(self.profile.with_suffix(".app"), resources_only=True)
+
+    def test_precompiled_inbox_survives_relocation_and_checks_source(self):
+        p = self.payload
+        check = """
+import sys
+from pathlib import Path
+sys.path[:0] = ['program', 'packages']
+from app.views import ui
+env = ui().env
+for name in ('inbox.html', '_mail.html', '_nav.html', '_inbox_live.html'):
+    source, path, _ = env.loader.get_source(env, name)
+    cache = env.bytecode_cache
+    other = '/different/Workbench.app/' + name
+    assert cache.get_bucket(env, name, other, source).code is not None
+    assert cache.get_bucket(env, name, other, source + 'changed').code is None
+"""
+        subprocess.run(p.flags + ["-c", check], cwd=p.resources, check=True, timeout=15)
+
+    def test_one_use_grant_host_origin_and_late_core(self):
+        with self.payload.session(self.profile) as h:
+            self.assertEqual(len(h["grant"]), 64)
+            auth = {"X-Workbench-Launch": h["grant"]}
+            for url, headers in [("/health",{}), ("/inbox",{}), ("/",auth),
+                                 ("/inbox",auth | {"Host":"other.invalid"}),
+                                 ("/inbox",auth | {"Origin":"https://other.invalid"})]:
+                self.assertEqual(request(h, url, headers)[0], 403)
+            cookie = login(h)
+            self.assertEqual(request(h, "/inbox", auth)[0], 403)
+            for extra in [{"Sec-Fetch-Site":"cross-site"}, {"Origin":"null"},
+                          {"Host":"127.0.0.1:1"}, {"Cookie":"wb_native=invalid"}]:
+                self.assertEqual(request(h, "/inbox", cookie | extra)[0], 403)
+            for path in ("/inbox", "/address-book", "/crm", "/send-records",
+                         "/static/mail.css", "/static/workbench.png"):
+                self.assertEqual(request(h, path, cookie)[0], 200, path)
+            self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
+            origin = "http://127.0.0.1:" + str(h["port"])
+            self.assertEqual(request(h, "/api/agent", cookie | {"Origin":origin}, body=b"{}")[0], 403)
+            # A blank profile needs the real seed/migration path on initial template access.
+            self.assertEqual(request(h, "/templates", cookie)[0], 200)
+            self.assertTrue(json.loads(request(h, "/health", cookie)[2])["core"])
+        with self.payload.session(self.profile) as h:
+            cookie = login(h)
+            self.assertEqual(request(h, "/templates", cookie)[0], 200)
+            self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
+            self.assertEqual(request(h, "/queue/handoff/status", cookie)[0], 200)
+            self.assertTrue(json.loads(request(h, "/health", cookie)[2])["core"])
+
+    def test_profile_lock_graceful_eof_restart_and_new_session(self):
+        with self.payload.session(self.profile) as h:
+            old = login(h)
+            second = self.payload.launch(self.profile)
+            out, _ = second.communicate(input=b"", timeout=10)
+            self.assertNotEqual(second.returncode, 0)
+            self.assertEqual(out, b"")
+            self.assertEqual(request(h, "/health", old)[0], 200)
+        self.assertFalse((self.profile / "agent.sock").exists())
+        with socket.socket() as sock:
+            self.assertNotEqual(sock.connect_ex(("127.0.0.1",h["port"])), 0)
+        with self.payload.session(self.profile) as h2:
+            self.assertNotEqual(h["grant"], h2["grant"])
+            self.assertEqual(request(h2, "/inbox", old)[0], 403)
+            login(h2)
+
+    def test_foreign_profile_and_links_fail_closed(self):
+        self.profile.mkdir()
+        sentinel = self.profile / "untouched"
+        sentinel.write_bytes(b"fixture")
+        for path in (self.profile, self.profile.parent / "alias"):
+            if path != self.profile:
+                path.symlink_to(self.profile, target_is_directory=True)
+            proc = self.payload.launch(path)
+            out, _ = proc.communicate(input=b"", timeout=8)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertEqual(out, b"")
+        self.assertEqual(list(self.profile.iterdir()), [sentinel])
+        self.assertEqual(sentinel.read_bytes(), b"fixture")
+
+    def test_contacts_stdio_and_hermes_read_only(self):
+        p = self.payload
+        tools = p.mcp(self.profile, "tools/list")["result"]["tools"]
+        self.assertFalse(self.profile.exists())
+        names = {x["name"] for x in tools}
+        self.assertIn("workbench_status", names)
+        self.assertTrue(all(x["annotations"]["readOnlyHint"] for x in tools))
+        with p.session(self.profile) as h:
+            cookie = login(h)
+            headers = cookie | {"Content-Type":"application/x-www-form-urlencoded"}
+            data = urlencode(dict(name="示例", email="reader@example.test", category="lab", sender=0))
+            self.assertEqual(request(h, "/address-book", headers, body=data)[0], 403)
+            headers["Origin"] = "http://127.0.0.1:" + str(h["port"])
+            self.assertEqual(request(h, "/address-book", headers, body=data)[0], 303)
+            status = p.mcp(self.profile, "tools/call", name="workbench_status")["result"]
+            self.assertTrue(json.loads(status["content"][0]["text"])["dry_run"])
+            self.assertIn("error", p.mcp(self.profile, "tools/call", name="workbench_sync"))
+            from app.agent_client import native_connection
+            conn = native_connection(self.profile)
+            try:
+                conn.request("POST", "/api/agent", json.dumps(dict(name="workbench_sync",
+                             arguments={"account":"fixture"})))
+                reply = conn.getresponse()
+                self.assertEqual(reply.status, 409)
+                reply.read()
+                conn.request("GET", "/inbox")
+                self.assertEqual(conn.getresponse().status, 403)
+            finally:
+                conn.close()
+            init = p.resources / "integrations/workbench/__init__.py"
+            spec = importlib.util.spec_from_file_location("native_fixture_plugin", init)
+            plugin = importlib.util.module_from_spec(spec)
+            sys.modules[spec.name] = plugin
+            self.addCleanup(sys.modules.pop, spec.name, None)
+            self.addCleanup(sys.modules.pop, spec.name + ".agent_client", None)
+            spec.loader.exec_module(plugin)
+            class SyntheticContext:
+                entries = {}
+                def register_tool(self, **kw):
+                    self.entries[kw["name"]] = kw["handler"]
+            ctx = SyntheticContext()
+            with patch.dict(os.environ, WORKBENCH_NATIVE_PROFILE=str(self.profile),
+                            WORKBENCH_AGENT_WRITE="true"):
+                plugin.register(ctx)
+                self.assertEqual(set(ctx.entries), names)
+                self.assertIn("reader@example.test", ctx.entries["workbench_contacts"]({"query":"reader"}))
+            self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
+        self.assertTrue(p.mcp(self.profile, "tools/call", name="workbench_status")["result"]["isError"])
+        with p.session(self.profile) as h:
+            self.assertIn(b"reader@example.test", request(h, "/address-book", login(h))[2])
+
+
+if __name__ == "__main__":
+    unittest.main()

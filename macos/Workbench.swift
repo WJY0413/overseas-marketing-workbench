@@ -1,0 +1,359 @@
+import AppKit
+import WebKit
+import Darwin
+
+// Only fixed entry points. No command parsing or shell expansion.
+struct Installation {
+    let python: URL
+    let host: URL
+    let profile: URL
+    let version: String
+
+    init?() {
+        guard let resources = Bundle.main.resourceURL,
+              let info = Bundle.main.infoDictionary,
+              let version = info["CFBundleShortVersionString"] as? String,
+              let runtime = info["WorkbenchInterpreter"] as? String else { return nil }
+        self.version = version
+        host = resources.appendingPathComponent("program/native_host.py")
+        python = runtime == "embedded"
+            ? resources.appendingPathComponent("runtime/bin/python3.12")
+            : URL(fileURLWithPath: runtime)
+        profile = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Workbench-6.1.0-Native-RC")
+        guard FileManager.default.isExecutableFile(atPath: python.path),
+              FileManager.default.isReadableFile(atPath: host.path) else { return nil }
+    }
+
+    func arguments(_ role: String) -> [String] {
+        ["-I", "-S", "-B", host.path, role, profile.path]
+    }
+
+    func runMCP() -> Never {
+        // No NSApplication, browser or second Workbench server for stdio clients.
+        let strings = [python.path] + arguments("--mcp")
+        let argv: [UnsafeMutablePointer<CChar>?] = strings.map { strdup($0) } + [nil]
+        _ = execv(python.path, argv)
+        exit(1)
+    }
+}
+
+struct Greeting: Decodable {
+    let port: Int
+    let version: String
+    let grant: String
+
+    func valid(for build: String) -> Bool {
+        (1024...65535).contains(port) && version == build &&
+        grant.utf8.count == 64 && grant.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
+}
+
+@MainActor
+final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+    private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 760),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                                  backing: .buffered, defer: false)
+    private var browser: WKWebView?
+    private var child: Process?
+    private var control: FileHandle?
+    private var port: Int?
+    private var quitting = false
+    private var ready = false
+    private var failed = false
+    private let routes = [("收件箱", "/inbox"), ("通讯录", "/address-book"), ("工作台", "/"),
+                          ("客户", "/crm"), ("邮件模板", "/templates"), ("发送记录", "/send-records")]
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        menus()
+        window.title = "Workbench"
+        window.subtitle = "本机演练 · 对外发送已关闭"
+        window.minSize = NSSize(width: 680, height: 480)
+        window.isReleasedWhenClosed = false
+        window.isRestorable = false
+        window.center()
+        let message = NSTextField(labelWithString: "正在打开本地收件箱…")
+        message.textColor = .secondaryLabelColor
+        message.alignment = .center
+        message.frame = window.contentView!.bounds
+        message.frame.size.height = 24
+        message.frame.origin.y = window.contentView!.bounds.midY
+        message.autoresizingMask = [.width, .minYMargin, .maxYMargin]
+        window.contentView?.addSubview(message)
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+
+        guard let install = Installation() else {
+            fail("找不到应用内程序或 Python 运行时。请核对安装包。")
+            return
+        }
+        // Start WebKit and the service concurrently. No readiness polling.
+        start(install)
+        guard !failed else { return }
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        let web = WKWebView(frame: window.contentView!.bounds, configuration: config)
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        web.allowsBackForwardNavigationGestures = true
+        browser = web
+    }
+
+    private func start(_ installation: Installation) {
+        let proc = Process()
+        let input = Pipe(), output = Pipe()
+        proc.standardInput = input
+        proc.standardOutput = output
+        proc.standardError = FileHandle.nullDevice
+        proc.executableURL = installation.python
+        proc.arguments = installation.arguments("--serve")
+        proc.currentDirectoryURL = installation.host.deletingLastPathComponent()
+        proc.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": installation.profile.path]
+        proc.terminationHandler = { [weak self] _ in
+            DispatchQueue.main.async { self?.stopped() }
+        }
+        do { try proc.run() }
+        catch {
+            fail("无法启动本地邮件服务。请检查应用内运行时。")
+            return
+        }
+        child = proc
+        control = input.fileHandleForWriting
+        let handle = output.fileHandleForReading
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var data = Data()
+            while data.count <= 512 && !data.contains(10) {
+                let part = handle.availableData
+                if part.isEmpty { break }
+                data.append(part)
+            }
+            let greeting = data.count <= 512 ? (try? JSONDecoder().decode(Greeting.self, from: data)) : nil
+            DispatchQueue.main.async {
+                self?.openInbox(greeting, version: installation.version)
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+            guard let self = self, !self.ready else { return }
+            self.fail("本地服务启动超时。请检查是否已有实例占用本次演练目录。")
+        }
+    }
+
+    private func openInbox(_ greeting: Greeting?, version: String) {
+        guard !quitting, !failed else { return }
+        guard let greeting = greeting, greeting.valid(for: version), child?.isRunning == true,
+              let url = URL(string: "http://127.0.0.1:\(greeting.port)/inbox") else {
+            fail("本地服务未就绪。请核对构建版本及独立数据目录。")
+            return
+        }
+        port = greeting.port
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.setValue(greeting.grant, forHTTPHeaderField: "X-Workbench-Launch")
+        browser?.load(request)
+    }
+
+    private func local(_ url: URL?) -> Bool {
+        guard let url = url, let port = port, url.scheme == "http", url.host == "127.0.0.1",
+              url.port == port, url.user == nil, url.password == nil else { return false }
+        return true
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard !quitting, !failed, let frame = action.targetFrame else {
+            decisionHandler(.cancel)
+            return
+        }
+        let url = action.request.url
+        let preview = !frame.isMainFrame && ["about:blank", "about:srcdoc"].contains(url?.absoluteString ?? "")
+        decisionHandler(local(url) || preview ? .allow : .cancel)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        guard let http = response.response as? HTTPURLResponse, local(http.url) else {
+            let preview = ["about:blank", "about:srcdoc"].contains(response.response.url?.absoluteString ?? "")
+            decisionHandler(!response.isForMainFrame && preview ? .allow : .cancel)
+            return
+        }
+        if !ready && response.isForMainFrame && http.statusCode != 200 {
+            decisionHandler(.cancel)
+            fail("收件箱无法打开。已停止加载，不会切换到其他本地服务。")
+            return
+        }
+        let disposition = http.value(forHTTPHeaderField: "Content-Disposition") ?? ""
+        if disposition.lowercased().hasPrefix("attachment") {
+            decisionHandler(.download)
+        } else {
+            decisionHandler(response.canShowMIMEType ? .allow : .cancel)
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard local(webView.url), !quitting, !failed else { return }
+        if !ready {
+            window.contentView = webView
+            window.makeFirstResponder(webView)
+            ready = true
+        }
+        window.title = webView.title ?? "Workbench"
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+                 withError error: Error) {
+        if !ready && !quitting { fail("无法连接本次启动的邮件服务。") }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        fail("页面进程已退出。为避免重复操作，请重新打开 Workbench。")
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        guard frame.isMainFrame, local(frame.request.url) else {
+            completionHandler(false)
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.addButton(withTitle: "取消")
+        alert.addButton(withTitle: "确认")
+        alert.beginSheetModal(for: window) { response in completionHandler(response == .alertSecondButtonReturn) }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        guard frame.isMainFrame, local(frame.request.url) else { completionHandler(); return }
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.beginSheetModal(for: window) { _ in completionHandler() }
+    }
+
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        guard frame.isMainFrame, local(frame.request.url) else { completionHandler(nil); return }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.beginSheetModal(for: window) { reply in completionHandler(reply == .OK ? panel.urls : nil) }
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse,
+                 didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
+                  suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+        guard local(response.url) else { completionHandler(nil); return }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = (suggestedFilename as NSString).lastPathComponent
+        panel.beginSheetModal(for: window) { result in
+            guard result == .OK, let url = panel.url, !FileManager.default.fileExists(atPath: url.path)
+                else { completionHandler(nil); return }
+            completionHandler(url)
+        }
+    }
+
+    func download(_ download: WKDownload, willPerformHTTPRedirection response: HTTPURLResponse,
+                  newRequest request: URLRequest, decisionHandler: @escaping (WKDownload.RedirectPolicy) -> Void) {
+        decisionHandler(.cancel)
+    }
+
+    private func menus() {
+        let bar = NSMenu()
+        func menu(_ name: String) -> NSMenu {
+            let entry = NSMenuItem()
+            bar.addItem(entry)
+            let sub = NSMenu(title: name)
+            entry.submenu = sub
+            return sub
+        }
+        let app = menu("Workbench")
+        app.addItem(withTitle: "关于 Workbench", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(.separator())
+        app.addItem(withTitle: "隐藏 Workbench", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: "退出 Workbench", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let file = menu("文件")
+        file.addItem(withTitle: "关闭窗口并退出", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let edit = menu("编辑")
+        for (name, action, key) in [("撤销","undo:","z"), ("重做","redo:","Z"), ("剪切","cut:","x"),
+                                    ("拷贝","copy:","c"), ("粘贴","paste:","v"), ("全选","selectAll:","a")] {
+            edit.addItem(withTitle: name, action: NSSelectorFromString(action), keyEquivalent: key)
+        }
+        let view = menu("显示")
+        for (name, tag, key) in [("放大",1,"+"), ("缩小",-1,"-"), ("实际大小",0,"0")] {
+            let item = view.addItem(withTitle: name, action: #selector(zoomPage(_:)), keyEquivalent: key)
+            item.tag = tag
+            item.target = self
+        }
+        let go = menu("前往")
+        for (index, route) in routes.enumerated() {
+            let item = go.addItem(withTitle: route.0, action: #selector(showPage(_:)), keyEquivalent: String(index + 1))
+            item.tag = index
+            item.target = self
+        }
+        go.addItem(.separator())
+        go.addItem(withTitle: "后退", action: #selector(back), keyEquivalent: "[").target = self
+        go.addItem(withTitle: "前进", action: #selector(forward), keyEquivalent: "]").target = self
+        NSApp.mainMenu = bar
+    }
+
+    @objc private func showPage(_ item: NSMenuItem) {
+        guard ready, let port = port, routes.indices.contains(item.tag),
+              let url = URL(string: "http://127.0.0.1:\(port)" + routes[item.tag].1) else { return }
+        browser?.load(URLRequest(url: url))
+    }
+    @objc private func zoomPage(_ item: NSMenuItem) {
+        guard let browser = browser else { return }
+        browser.pageZoom = item.tag == 0 ? 1 : min(2, max(0.75, browser.pageZoom + CGFloat(item.tag) * 0.1))
+    }
+    @objc private func back() { if browser?.canGoBack == true { browser?.goBack() } }
+    @objc private func forward() { if browser?.canGoForward == true { browser?.goForward() } }
+
+    private func fail(_ message: String) {
+        guard !failed, !quitting else { return }
+        failed = true
+        browser?.stopLoading()
+        let alert = NSAlert()
+        alert.messageText = "Workbench"
+        alert.informativeText = message
+        alert.addButton(withTitle: "退出")
+        alert.runModal()
+        NSApp.terminate(nil)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if child == nil { return .terminateNow }
+        quitting = true
+        browser?.stopLoading()
+        window.contentView = nil
+        browser = nil
+        try? control?.close()
+        control = nil
+        return .terminateLater
+    }
+
+    private func stopped() {
+        child = nil
+        if quitting { NSApp.reply(toApplicationShouldTerminate: true) }
+        else { fail("本地服务已停止。请确认演练目录可用且未被其他实例占用。") }
+    }
+}
+
+@main
+struct Launch {
+    @MainActor static func main() {
+        if CommandLine.arguments.dropFirst().first == "--mcp" {
+            guard let install = Installation() else { exit(1) }
+            install.runMCP()
+        }
+        let application = NSApplication.shared
+        let delegate = Workbench()
+        application.setActivationPolicy(.regular)
+        application.delegate = delegate
+        withExtendedLifetime(delegate) { application.run() }
+    }
+}

@@ -9,7 +9,14 @@ _ROOT = Path(__file__).resolve().parent
 _CACHE = _ROOT / "__pycache__" / "views"
 
 
-class _Installed(FileSystemBytecodeCache):
+class _BundleCache(FileSystemBytecodeCache):
+    def get_cache_key(self, name, filename=None):
+        # The bundle has a single template root and private cache. Finder moves
+        # the root, not the relative name. Jinja still validates the source hash.
+        return super().get_cache_key(name)
+
+
+class _Installed(_BundleCache):
     def dump_bytecode(self, bucket):
         # Source checkout, changed HTML, or a different Python: render normally.
         # Workers must not write to the program directory at runtime.
@@ -26,6 +33,6 @@ def ui():
 if __name__ == "__main__":
     _CACHE.mkdir(parents=True, exist_ok=True)
     env = ui().env
-    env.bytecode_cache = FileSystemBytecodeCache(str(_CACHE))
+    env.bytecode_cache = _BundleCache(str(_CACHE))
     for name in env.list_templates(extensions=["html"]):
         env.get_template(name)

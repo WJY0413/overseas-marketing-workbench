@@ -7,7 +7,6 @@ import socket
 from threading import Event, Lock, Thread
 from time import monotonic
 
-from imapclient.exceptions import LoginError
 from app.services import inbox
 
 _status = "未启用后台收件"
@@ -84,6 +83,13 @@ class Watcher:
 
     def run(self):
         global _status
+        # Loading the IMAP driver belongs to this account's existing worker.
+        # The mail view can already show the local index during this import.
+        try:
+            from imapclient.exceptions import LoginError
+        except ImportError:
+            _status = "收件组件不可用，请检查安装"
+            return
         retry = 2
         while not self.done.is_set():
             try:

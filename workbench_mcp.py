@@ -41,6 +41,8 @@ def counts(name):
 def advertised():
     from app.agent_client import TOOLS as api
 
+    if os.environ.get("WORKBENCH_NATIVE_PROFILE"):
+        return [t for t in api if t["annotations"]["readOnlyHint"]]
     if not os.environ.get("WORKBENCH_AGENT_TOKEN"):
         return [t for t in api if t["name"] in TOOLS]
     return [
@@ -73,7 +75,8 @@ def dispatch(message):
 
             name, args = params["name"], params.get("arguments", {})
             validate(name, args)
-            data = call(name, args) if os.environ.get("WORKBENCH_AGENT_TOKEN") else counts(name)
+            remote = os.environ.get("WORKBENCH_NATIVE_PROFILE") or os.environ.get("WORKBENCH_AGENT_TOKEN")
+            data = call(name, args) if remote else counts(name)
             result = {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}]}
         except Exception:
             result = {

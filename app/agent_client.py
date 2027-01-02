@@ -127,22 +127,54 @@ def validate(name, args):
             raise ValueError("Invalid text length")
 
 
+def native_connection(profile):
+    import socket
+    import stat
+    from http.client import HTTPConnection
+    from pathlib import Path
+
+    root = Path(profile)
+    path = root / "agent.sock"
+    if not root.is_absolute() or not hasattr(socket, "AF_UNIX"):
+        raise ValueError("Expected local native Workbench")
+    for member, kind in ((root, stat.S_ISDIR), (path, stat.S_ISSOCK)):
+        info = member.lstat()
+        if not kind(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError("Unsafe local Workbench endpoint")
+
+    class NativeConnection(HTTPConnection):
+        def connect(self):
+            self.sock = socket.socket(socket.AF_UNIX)
+            self.sock.settimeout(self.timeout)
+            self.sock.connect(str(path))
+
+    return NativeConnection("127.0.0.1", timeout=45)
+
+
 def call(name, args):
     from http.client import HTTPConnection
 
     validate(name, args)
-    token = os.environ.get("WORKBENCH_AGENT_TOKEN", "")
-    if not token:
-        raise ValueError("Workbench integration is disabled")
-    connection = HTTPConnection(
-        "127.0.0.1", int(os.environ.get("WORKBENCH_PORT", "8765")), timeout=45
-    )
+    headers = {"Content-Type": "application/json"}
+    profile = os.environ.get("WORKBENCH_NATIVE_PROFILE")
+    if profile:
+        if not BY_NAME[name]["annotations"]["readOnlyHint"]:
+            raise ValueError("Native candidate is read only for agents")
+        connection = native_connection(profile)
+    else:
+        token = os.environ.get("WORKBENCH_AGENT_TOKEN", "")
+        if not token:
+            raise ValueError("Workbench integration is disabled")
+        headers["Authorization"] = "Bearer " + token
+        connection = HTTPConnection(
+            "127.0.0.1", int(os.environ.get("WORKBENCH_PORT", "8765")), timeout=45
+        )
     try:
         connection.request(
             "POST",
             "/api/agent",
             json.dumps(dict(name=name, arguments=args)),
-            {"Content-Type": "application/json", "Authorization": "Bearer " + token},
+            headers,
         )
         response = connection.getresponse()
         data = json.loads(response.read(4 * 1024 * 1024))

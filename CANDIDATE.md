@@ -1,12 +1,14 @@
 # Workbench 6.1.0 本地候选版
 
+**Mac 主产品入口**　[原生候选 N1 构建与验收](macos/README.md)。Swift / AppKit 窗口内使用系统 WKWebView，支持内嵌 Python 运行时。Apple Silicon 编译和窗口实测待验。RC3c 的脚本与浏览器入口保留为对照。Linux Docker 继续使用共享业务核心，历史 Windows 安装测试不阻塞 Mac 验收。
+
 [6.1.0 RC3b 验收](benchmarks/PLAN.md) · [模板与业务核心拆分](benchmarks/CATALOG.md)。模板和计划预览可独立使用，首次进入完整业务核心仍有额外等待，万封争用目标未过。
 
 第二轮性能候选已保留。[第二轮验收](benchmarks/COLD.md) 单独列出首次核心加载、只读访问、普通公司录入和未通过项。前一轮 Mac 安装未替换。
 
 本分支供审查和隔离验证，未发布。业务安全优先于内存数字。安装、运行、更新都不应指向现有业务目录。下文只操作新的空目录，保持演练模式。旧版 Windows 的覆盖安装说明不适用于本候选。
 
-## 本地安装
+## RC3c 对照用本地脚本安装
 
 从经核对的候选提交解包。源码摘要只用于发现文件差异，信任依据是另行核对的 Git 提交。Apple Silicon 用 arm64 Python 3.12，Linux 用系统对应的 Python 3.12，均需 venv 和 pip。没有要求管理员权限、全局 Python 包、开机项或开放防火墙。
 
