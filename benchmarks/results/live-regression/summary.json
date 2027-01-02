@@ -1,0 +1,226 @@
+{
+  "application": "7000a15e161f81d97206bcac4ead3bba32348328",
+  "raw_sha256": "ae4c9e83413b646e67f3d188884f1f10fd0285c16befc5b3d2776f9ff621cd2a",
+  "exit_code": 0,
+  "discovered": 327,
+  "methods_in_source": 327,
+  "unique_results": 327,
+  "unittest_seconds": "168.658",
+  "passed": 326,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 1,
+  "exceptions": [
+    {
+      "case": "test_workbench_update.WorkbenchUpdateTests.test_preview_then_install_preserves_operator_data",
+      "log_line": 339,
+      "result": "skipped 'PowerShell required for installer integration'"
+    }
+  ],
+  "warning_lines": [
+    100,
+    121,
+    123,
+    127,
+    136,
+    323
+  ],
+  "modules": {
+    "test_agent610": {
+      "total": 1,
+      "ok": 1,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_batch_planner": {
+      "total": 5,
+      "ok": 5,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_bounce_cleanup": {
+      "total": 2,
+      "ok": 2,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_bounce_scanner": {
+      "total": 11,
+      "ok": 11,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_catalog610": {
+      "total": 6,
+      "ok": 6,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_codex_bundle": {
+      "total": 3,
+      "ok": 3,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_contact_import": {
+      "total": 40,
+      "ok": 40,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_desktop_integrity": {
+      "total": 4,
+      "ok": 4,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_desktop_launch": {
+      "total": 7,
+      "ok": 7,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_desktop_ports": {
+      "total": 5,
+      "ok": 5,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_desktop_updates": {
+      "total": 7,
+      "ok": 7,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_draft_forms": {
+      "total": 7,
+      "ok": 7,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_followup_cadence_form": {
+      "total": 1,
+      "ok": 1,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_import_cc_scope": {
+      "total": 7,
+      "ok": 7,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_inbox_live610": {
+      "total": 3,
+      "ok": 3,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_linkedin_capture": {
+      "total": 3,
+      "ok": 3,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_linkedin_search": {
+      "total": 2,
+      "ok": 2,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_mail610": {
+      "total": 5,
+      "ok": 5,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_page_query_scope": {
+      "total": 3,
+      "ok": 3,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_planner_preview": {
+      "total": 1,
+      "ok": 1,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_primary_email_routes": {
+      "total": 28,
+      "ok": 28,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_protocol610": {
+      "total": 1,
+      "ok": 1,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_queue_safety": {
+      "total": 119,
+      "ok": 119,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_readpaths610": {
+      "total": 4,
+      "ok": 4,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_sending_report": {
+      "total": 10,
+      "ok": 10,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_template_editor": {
+      "total": 6,
+      "ok": 6,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_template_versions": {
+      "total": 22,
+      "ok": 22,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 0
+    },
+    "test_workbench_update": {
+      "total": 14,
+      "ok": 13,
+      "FAIL": 0,
+      "ERROR": 0,
+      "skipped": 1
+    }
+  }
+}

@@ -1,0 +1,54 @@
+"""Offline extraction. Do not import a test module or application."""
+import ast, collections, hashlib, json, re
+from pathlib import Path
+d=Path("benchmarks/results/live-regression")
+env=json.loads((d/"environment.json").read_text())
+ex=json.loads((d/"exit.json").read_text())
+log=(d/"unittest.txt").read_bytes()
+assert hashlib.sha256(log).hexdigest()==ex["combined_log_sha256"]
+expected=set()
+for name,digest in env["source_check"]["test_modules"].items():
+    src=(Path("scripts")/name).read_bytes()
+    assert hashlib.sha256(src).hexdigest()==digest
+    for cls in ast.parse(src).body:
+        if not isinstance(cls,ast.ClassDef): continue
+        for fn in cls.body:
+            if isinstance(fn,(ast.AsyncFunctionDef,ast.FunctionDef)) and fn.name.startswith("test_"):
+                expected.add(f"{Path(name).stem}.{cls.name}.{fn.name}")
+text=log.decode()
+total,seconds=re.search(r"^Ran (\d+) tests in ([.\d]+)s$",text,re.M).groups()
+records={}
+modules={}
+abnormal=[]
+warning_lines=[]
+lines=text.splitlines()
+for i,line in enumerate(lines,1):
+    if re.search(r'\w+Warning:',line):
+        warning_lines.append(i)
+    match=re.match(r"^test_\w+ \((test_\w+\.\w+\.test_\w+)\) \.\.\. (.*)$",line)
+    if not match: continue
+    ident,res=match.groups()
+    assert ident not in records,ident
+    if res not in ("ok","FAIL","ERROR") and not res.startswith("skipped "):
+        for part in lines[i:]:
+            if part in ("ok","FAIL","ERROR") or part.startswith("skipped "):
+                res=part
+                break
+            assert not part.startswith("test_"),(i,ident,res)
+    status=res.split()[0]
+    assert status in ("ok","FAIL","ERROR","skipped"),(ident,res)
+    records[ident]=status
+    mod=ident.split('.')[0]
+    count=modules.setdefault(mod,dict(total=0,ok=0,FAIL=0,ERROR=0,skipped=0))
+    count["total"]+=1
+    count[status]+=1
+    if status!="ok":
+        abnormal.append(dict(case=ident,log_line=i,result=res))
+assert len(records)==int(total) and set(records)==expected,(len(records),expected-set(records),set(records)-expected)
+counts=collections.Counter(records.values())
+assert bool(ex['exit_code']==0)==(counts["ERROR"]==counts["FAIL"]==0)
+print(json.dumps(dict(application=env["source"],raw_sha256=ex['combined_log_sha256'],exit_code=ex["exit_code"],
+                      discovered=int(total),methods_in_source=len(expected),unique_results=len(records),
+                      unittest_seconds=seconds,passed=counts["ok"],failures=counts["FAIL"],errors=counts["ERROR"],
+                      skipped=counts["skipped"],exceptions=abnormal,warning_lines=warning_lines,
+                      modules=modules),indent=2))

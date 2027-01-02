@@ -1,0 +1,80 @@
+"""Run unchanged unittest discovery once from the pinned offline source."""
+import hashlib, io, json, os, platform, subprocess as sp, sys, tarfile, tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from time import monotonic
+
+root = Path("/workspace/next/live/candidate")
+output = Path("/workspace/cold/benchmarks/results/live-regression")
+rev = "7000a15e161f81d97206bcac4ead3bba32348328"
+parent = "70745911ce6608645fffa04e00dbabb02e275bea"
+py = "/workspace/rc/bin/python"
+cmd = [py,"-m","unittest","discover","-s","scripts","-p","test_*.py","-v"]
+def sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream,"sha256").hexdigest()
+def utc():
+    return datetime.now(timezone.utc).isoformat()
+def verify():
+    with tarfile.open(fileobj=io.BytesIO(sp.check_output(["git","archive",rev]))) as archive:
+        src={f.name:hashlib.sha256(archive.extractfile(f).read()).hexdigest()
+             for f in archive if f.isfile()}
+    assert not any(f.is_symlink() for f in root.rglob("*"))
+    files={str(f.relative_to(root)):sha(f) for f in root.rglob("*") if f.is_file()
+           and "__pycache__" not in f.parts}
+    assert files==src and len(files)==336
+    manifest=(root/"SHA256SUMS.txt").read_text().splitlines()
+    assert len(manifest)==335 and all(files[s[66:]]==s[:64] for s in manifest)
+    tests=sorted(root.glob("scripts/test_*.py"))
+    assert len(tests)==28 and (root/"VERSION").read_text().strip()=="6.1.0"
+    assert not (root/".env").exists() and not (root/"data").exists()
+    return {"git_archive_files":len(src),"manifest_entries":len(manifest),
+            "manifest_sha256":files["SHA256SUMS.txt"],
+            "test_modules":{p.name:sha(p) for p in tests}}
+assert sp.check_output(["git","rev-parse","HEAD"],text=True).strip()==parent
+assert sp.check_output(["git","branch","--show-current"],text=True).strip()=="codex/6.1.0-coldpath"
+before=verify()
+bundle=Path("/workspace/Workbench-6.1.0-live-7000a15-linux-amd64.tar")
+archive_hash=sha(bundle)
+assert archive_hash=="2e2fb29140ab2a31775f8f1910db156d4434af81863f20a2d4028e1b7a3f87af"
+with tempfile.TemporaryDirectory(prefix="wb610-") as lab:
+    env={"PATH":"/workspace/rc/bin:/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin:/usr/local/bin:/usr/bin:/bin",
+         "LANG":"C.UTF-8","PYTHONDONTWRITEBYTECODE":"1","PYTHONNOUSERSITE":"1","DRY_RUN_EMAIL":"true","BOUNCE_SCAN_ENABLED":"false"}
+    for var in ["HOME","TMPDIR","XDG_CONFIG_HOME","XDG_CACHE_HOME","WORKBENCH_DATA_DIR"]:
+        loc=Path(lab)/var.lower()
+        loc.mkdir(mode=0o700)
+        env[var]=str(loc)
+    def label(*args):
+        return sp.check_output(args,cwd=root,env=env,text=True).strip()
+    runtime=json.loads(label(py,"-c",'''import importlib.metadata as im, json, platform, shutil, sqlite3
+print(json.dumps({"python":platform.python_version(),"sqlite":sqlite3.sqlite_version,
+"packages":{s:im.version(s) for s in ("sqlmodel","uvicorn","fastapi","starlette","jinja2","httpx","playwright","openpyxl","imapclient")},
+"powershell":shutil.which("pwsh") or shutil.which("powershell")}))'''))
+    assert runtime["powershell"] is None
+    env_info={"version":"6.1.0 RC3c","source":rev,"parent":parent,"cwd":str(root),
+              "command":cmd,"allowlisted_environment":env,"source_check":before,
+              "python_sha256":sha(Path(py)),"runtime":runtime,"platform":platform.platform(),
+              "system":platform.freedesktop_os_release()["PRETTY_NAME"],
+              "chromium":label("chromium","--version"),"node":label("node","--version"),
+              "openssl":label("openssl","version"),"cpu":next(s.split(":",1)[1].strip() for s in
+              Path("/proc/cpuinfo").read_text().splitlines() if s.startswith("model name")),
+              "affinity":len(os.sched_getaffinity(0)),
+              "limits":{k:Path("/sys/fs/cgroup",k).read_text().strip() for k in ("cpu.max","memory.max")},
+              "tar":str(bundle),"tar_sha256":archive_hash}
+    with (output/"environment.json").open("x") as f:
+        print(json.dumps(env_info,indent=2),file=f)
+    log=output/"unittest.txt"
+    with log.open("xb") as sink:
+        started=utc()
+        tic=monotonic()
+        result=sp.run(cmd,cwd=root,env=env,stdout=sink,stderr=sp.STDOUT)
+        elapsed=round(monotonic()-tic,3)
+        ended=utc()
+record={"started_utc":started,"ended_utc":ended,"elapsed_seconds":elapsed,"exit_code":result.returncode,
+        "combined_log_sha256":sha(log),"temporary_root_removed":not Path(lab).exists()}
+with (output/"exit.json").open("x") as f:
+    print(json.dumps(record,indent=2),file=f)
+print(record,flush=True)
+assert verify()==before
+print("After run: 336 tracked files identical, no extra source or profile files outside __pycache__")
+raise SystemExit(result.returncode)
