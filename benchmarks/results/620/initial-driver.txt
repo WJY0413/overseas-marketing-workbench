@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/workspace/cold/benchmarks/campaign/cold_plan.py", line 78, in <module>
+    data = sample(bundle.resolve(), seed.resolve())
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/cold/benchmarks/campaign/cold_plan.py", line 57, in sample
+    status, _, raw = request(hello, "/api/planner/run", headers, form)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: request() takes from 2 to 3 positional arguments but 4 were given

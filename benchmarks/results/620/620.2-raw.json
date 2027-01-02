@@ -1,0 +1,18 @@
+{
+  "Info.plist": "38fb9d80354dc103daf8271f0bd3b9f1f2a9f3608a11b8ad28fa0df2f6b04305",
+  "audit.json": "8c9e2d6894a9ca45477e6e425f368bf5af0696c8af17017f5f541d04871e2701",
+  "audit.log": "462ba987a69b64bae5108ab5efaa7905d7161d00a2c9ca419d5713a13e13eeea",
+  "days.csv": "661c39b64d2d053d81ded25389ea38b13feae18ef0a142fcf2e9e9ebe28bba9a",
+  "events.jsonl": "e23d97642e23996f0ec246f10161045e99c3c2a36fca047ac2eab5b1a1744a0b",
+  "images_remaining": 0,
+  "integrity": "ok",
+  "mail-check.csv": "f026625111fda6395e6cf01e8e87f34f64a14f19b49b1cf9369b5500eb0e2077",
+  "program_py": "7f4f20dc85a8ed9cbdac6bccac7e55fd2280b62a66a3a05e1d6cb305717dea74",
+  "roster.json": "bb4c62aa3a448619e637b611029d3aebdb139bd78e73545f9425f68a211da71a",
+  "run.log": "55ce97d2ef8d439d9ddc33ac0576599b2392fbe58f08cd842cedb30032dad2ee",
+  "seed.db": "0e400e742c28837cbaace4277ecad6dff6c5e02cbe4fd859846460e9448f3d5e",
+  "service.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "sink.jsonl": "359a9049e6a2bf4616d4132e9fb147d3de875be54df6bc91ac2cbd1cd6b31726",
+  "timing.csv": "e5183540dd9e2111955cfb18421262ad22d7c2e2dc098402b4b1d69c5707c3c5",
+  "wire_manifest": "8cfeef8eefdec305455d05affd5fa4a4fa5e725d592d22bac6d6691a3002550e"
+}

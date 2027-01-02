@@ -1,0 +1,53 @@
+test_catalog_rejects_foreign_schema_and_rolls_back_ddl (scripts.test_native610.Native.test_catalog_rejects_foreign_schema_and_rolls_back_ddl) ... ok
+test_contacts_stdio_and_hermes_read_only (scripts.test_native610.Native.test_contacts_stdio_and_hermes_read_only) ... ERROR
+test_foreign_profile_and_links_fail_closed (scripts.test_native610.Native.test_foreign_profile_and_links_fail_closed) ... ok
+test_fresh_catalog_is_canonical_under_racing_first_access (scripts.test_native610.Native.test_fresh_catalog_is_canonical_under_racing_first_access) ... ok
+test_no_ui_concurrent_calls_reuse_one_owner_and_lease (scripts.test_native610.Native.test_no_ui_concurrent_calls_reuse_one_owner_and_lease) ... ERROR
+test_no_ui_rejects_foreign_endpoint (scripts.test_native610.Native.test_no_ui_rejects_foreign_endpoint) ... ok
+test_one_use_grant_host_origin_and_late_core (scripts.test_native610.Native.test_one_use_grant_host_origin_and_late_core) ... ok
+test_package_layout_and_interpreter_isolation (scripts.test_native610.Native.test_package_layout_and_interpreter_isolation) ... ok
+test_precompiled_inbox_survives_relocation_and_checks_source (scripts.test_native610.Native.test_precompiled_inbox_survives_relocation_and_checks_source) ... ok
+test_profile_lock_graceful_eof_restart_and_new_session (scripts.test_native610.Native.test_profile_lock_graceful_eof_restart_and_new_session) ... ok
+
+======================================================================
+ERROR: test_contacts_stdio_and_hermes_read_only (scripts.test_native610.Native.test_contacts_stdio_and_hermes_read_only)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/cold/scripts/test_native610.py", line 365, in test_contacts_stdio_and_hermes_read_only
+    with p.session(self.profile) as h:
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/contextlib.py", line 144, in __exit__
+    next(self.gen)
+  File "/workspace/cold/scripts/test_native610.py", line 60, in session
+    code = child.wait(timeout=20)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 1264, in wait
+    return self._wait(timeout=timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 2045, in _wait
+    raise TimeoutExpired(self.args, timeout)
+subprocess.TimeoutExpired: Command '['/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12', '-I', '-S', '-B', PosixPath('/workspace/v620/test-tmp/tmp6ylkxvwb/Staged core/Contents/Resources/program/native_host.py'), '--serve', PosixPath('/tmp/tmp6be2vv7r/独立 profile')]' timed out after 20 seconds
+
+======================================================================
+ERROR: test_no_ui_concurrent_calls_reuse_one_owner_and_lease (scripts.test_native610.Native.test_no_ui_concurrent_calls_reuse_one_owner_and_lease)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/cold/scripts/test_native610.py", line 260, in test_no_ui_concurrent_calls_reuse_one_owner_and_lease
+    with p.session(root) as hello:
+         ^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/contextlib.py", line 144, in __exit__
+    next(self.gen)
+  File "/workspace/cold/scripts/test_native610.py", line 60, in session
+    code = child.wait(timeout=20)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 1264, in wait
+    return self._wait(timeout=timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/subprocess.py", line 2045, in _wait
+    raise TimeoutExpired(self.args, timeout)
+subprocess.TimeoutExpired: Command '['/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3.12', '-I', '-S', '-B', PosixPath('/workspace/v620/test-tmp/tmp6ylkxvwb/Staged core/Contents/Resources/program/native_host.py'), '--serve', PosixPath('/tmp/tmpdguv27ck/独立 profile')]' timed out after 20 seconds
+
+----------------------------------------------------------------------
+Ran 10 tests in 81.806s
+
+FAILED (errors=2)

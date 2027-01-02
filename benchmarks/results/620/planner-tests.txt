@@ -1,0 +1,19 @@
+test_actual_plan_matches_dispatch_without_sending_or_writing (scripts.test_catalog610.Catalog.test_actual_plan_matches_dispatch_without_sending_or_writing) ... ok
+test_both_paths_use_same_immutable_writer (scripts.test_catalog610.Catalog.test_both_paths_use_same_immutable_writer) ... ok
+test_cold_views_equal_full_without_side_effects (scripts.test_catalog610.Catalog.test_cold_views_equal_full_without_side_effects) ... ok
+test_error_after_commit_is_not_replayed (scripts.test_catalog610.Catalog.test_error_after_commit_is_not_replayed) ... ok
+test_latest_progress_preview_and_recovery_gate (scripts.test_catalog610.Catalog.test_latest_progress_preview_and_recovery_gate) ... ok
+test_stale_concurrent_edit_commits_once (scripts.test_catalog610.Catalog.test_stale_concurrent_edit_commits_once) ... ok
+test_trigger_and_invalid_form_fall_back (scripts.test_catalog610.Catalog.test_trigger_and_invalid_form_fall_back) ... ok
+test_existing_drafts_and_cooldown_boundaries_keep_exclusion_order (scripts.test_batch_planner.PlannerTests.test_existing_drafts_and_cooldown_boundaries_keep_exclusion_order) ... ok
+test_history_cutoffs_never_forget_used_templates (scripts.test_batch_planner.PlannerTests.test_history_cutoffs_never_forget_used_templates) ... ok
+test_history_skips_message_bodies_and_preserves_latest_success (scripts.test_batch_planner.PlannerTests.test_history_skips_message_bodies_and_preserves_latest_success) ... ok
+test_only_matching_rules_are_checked_without_caching_their_expiry (scripts.test_batch_planner.PlannerTests.test_only_matching_rules_are_checked_without_caching_their_expiry) ... ok
+test_read_only_batches_keep_same_rank_contact_and_template_identity (scripts.test_batch_planner.PlannerTests.test_read_only_batches_keep_same_rank_contact_and_template_identity) ... ok
+test_recipient_cooldown_uses_exact_mailboxes_across_address_spellings (scripts.test_batch_planner.PlannerTests.test_recipient_cooldown_uses_exact_mailboxes_across_address_spellings) ... ok
+test_warm_plan_skips_inline_template_and_history_bodies (scripts.test_batch_planner.PlannerTests.test_warm_plan_skips_inline_template_and_history_bodies) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 31.524s
+
+OK

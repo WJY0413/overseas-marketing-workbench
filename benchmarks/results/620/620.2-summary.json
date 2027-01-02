@@ -1,0 +1,145 @@
+{
+  "after_ms": {
+    "maximum": 22.33,
+    "n": 20,
+    "p50": 5.22,
+    "p95": 15.32
+  },
+  "browser_rss_pss_mib": null,
+  "dispatch": {
+    "cpu_s": 65.55,
+    "elapsed_s": 121.274,
+    "one_core_pct": 54.05,
+    "status_ms": {
+      "maximum": 56.1,
+      "n": 238,
+      "p50": 7.05,
+      "p95": 25.88
+    }
+  },
+  "enqueue": {
+    "cpu_s": 39.03,
+    "elapsed_s": 41.218,
+    "one_core_pct": 94.69,
+    "status_ms": {
+      "maximum": 101.36,
+      "n": 78,
+      "p50": 22.36,
+      "p95": 56.13
+    }
+  },
+  "first_status_after_ms": 22.33,
+  "generate": {
+    "cpu_s": 37.16,
+    "elapsed_s": 41.101,
+    "one_core_pct": 90.41,
+    "status_ms": {
+      "maximum": 174.13,
+      "n": 77,
+      "p50": 24.51,
+      "p95": 107.1
+    }
+  },
+  "generated_to_queued_ms": 82158.79,
+  "handoff_ms": 4213.62,
+  "host": null,
+  "idle_cpu_s": 0.62,
+  "including_plan": {
+    "cpu_s": 148.37,
+    "elapsed_s": 211.072,
+    "one_core_pct": 70.29,
+    "status_ms": {
+      "maximum": 174.13,
+      "n": 393,
+      "p50": 10.39,
+      "p95": 46.61
+    }
+  },
+  "including_release": {
+    "cpu_s": 148.99,
+    "elapsed_s": 271.129,
+    "one_core_pct": 54.95,
+    "status_ms": {
+      "maximum": 174.13,
+      "n": 393,
+      "p50": 10.39,
+      "p95": 46.61
+    }
+  },
+  "machine": null,
+  "peak_rss_mib": 87.67,
+  "plan_and_prep": {
+    "cpu_s": 6.63,
+    "elapsed_s": 7.478,
+    "one_core_pct": 88.66,
+    "status_ms": null
+  },
+  "planner_ms": 4419.41,
+  "queued_db_mib": 40.79,
+  "service_rss_pss_mib": {
+    "finished": [
+      87.67,
+      80.46
+    ],
+    "generated": [
+      80.52,
+      74.38
+    ],
+    "idle10": [
+      79.86,
+      72.54
+    ],
+    "idle3": [
+      79.92,
+      72.75
+    ],
+    "idle30": [
+      79.86,
+      72.63
+    ],
+    "idle60": [
+      79.86,
+      72.68
+    ],
+    "inbox": [
+      73.34,
+      65.08
+    ],
+    "prepared": [
+      79.87,
+      73.35
+    ],
+    "queued": [
+      84.98,
+      79.05
+    ],
+    "reused": [
+      80.1,
+      72.92
+    ],
+    "sent100": [
+      86.73,
+      80.04
+    ],
+    "sent501": [
+      87.67,
+      80.98
+    ],
+    "sent901": [
+      87.67,
+      80.74
+    ],
+    "settled": [
+      79.86,
+      72.68
+    ]
+  },
+  "settle": {
+    "cpu_s": 0.62,
+    "elapsed_s": 60.058,
+    "one_core_pct": 1.03,
+    "status_ms": null
+  },
+  "vmhwm_mib": 87.67,
+  "web_kit_ms": null
+}

@@ -1,0 +1,15 @@
+test_catalog_rejects_foreign_schema_and_rolls_back_ddl (scripts.test_native610.Native.test_catalog_rejects_foreign_schema_and_rolls_back_ddl) ... ok
+test_contacts_stdio_and_hermes_read_only (scripts.test_native610.Native.test_contacts_stdio_and_hermes_read_only) ... ok
+test_foreign_profile_and_links_fail_closed (scripts.test_native610.Native.test_foreign_profile_and_links_fail_closed) ... ok
+test_fresh_catalog_is_canonical_under_racing_first_access (scripts.test_native610.Native.test_fresh_catalog_is_canonical_under_racing_first_access) ... ok
+test_no_ui_concurrent_calls_reuse_one_owner_and_lease (scripts.test_native610.Native.test_no_ui_concurrent_calls_reuse_one_owner_and_lease) ... ok
+test_no_ui_rejects_foreign_endpoint (scripts.test_native610.Native.test_no_ui_rejects_foreign_endpoint) ... ok
+test_one_use_grant_host_origin_and_late_core (scripts.test_native610.Native.test_one_use_grant_host_origin_and_late_core) ... ok
+test_package_layout_and_interpreter_isolation (scripts.test_native610.Native.test_package_layout_and_interpreter_isolation) ... ok
+test_precompiled_inbox_survives_relocation_and_checks_source (scripts.test_native610.Native.test_precompiled_inbox_survives_relocation_and_checks_source) ... ok
+test_profile_lock_graceful_eof_restart_and_new_session (scripts.test_native610.Native.test_profile_lock_graceful_eof_restart_and_new_session) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 44.655s
+
+OK
