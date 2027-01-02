@@ -7,7 +7,7 @@ test "$(uname -s)" = Darwin && test "$(uname -m)" = arm64 || exit 2
 xcrun --find swiftc >/dev/null
 export RUNNER_TEMP="$(mktemp -d /tmp/workbench-631.XXXXXXXX)"
 trap 'rm -rf -- "$RUNNER_TEMP"' EXIT
-out="$GITHUB_WORKSPACE/Workbench-6.3.1-macOS-arm64.zip"
+out="$GITHUB_WORKSPACE/Workbench-6.3.1-631.2-macOS-arm64.zip"
 if [[ -e "$out" || -L "$out" ]]; then echo "Choose a clean source folder." >&2; exit 2; fi
 export HOME="$RUNNER_TEMP/home" PIP_CONFIG_FILE=/dev/null PIP_NO_CACHE_DIR=1
 mkdir "$HOME"
@@ -25,7 +25,12 @@ export WB_TEST_RELEASE_PAYLOAD="$RUNNER_TEMP/Workbench.app" WB_TEST_ISOLATED_PAY
 "$py" -I -B scripts/build_native.py --isolated-check --resources-only --host-python --output "$WB_TEST_ISOLATED_PAYLOAD"
 "$py" -I -B scripts/verify_native_macos.py "$WB_TEST_RELEASE_PAYLOAD"
 export WB_TEST_NATIVE_PAYLOAD="$WB_TEST_ISOLATED_PAYLOAD"
-"$py" -B -m unittest -v scripts.test_release630 scripts.test_daily631.Daily.test_configure_four_restart_separate_mailboxes_disable_one scripts.test_daily631.Daily.test_daily_route
+"$py" -B -m unittest -v scripts.test_release630 scripts.test_daily631.Daily.test_configure_four_restart_separate_mailboxes_disable_one scripts.test_native610.Native.test_no_ui_concurrent_calls_reuse_one_owner_and_lease scripts.test_native610.Native.test_contacts_stdio_and_hermes_read_only
+if [[ -n "${WB_PREVIEW_SOURCE:-}" ]]; then
+  export WB_PREVIEW_PAYLOAD="$RUNNER_TEMP/preview"
+  "$py" -I -B "$WB_PREVIEW_SOURCE/scripts/build_native.py" --resources-only --host-python --output "$WB_PREVIEW_PAYLOAD"
+  "$py" -B -m unittest -v scripts.test_daily631.Daily.test_offline_upgrade benchmarks.pre631.upgrade
+fi
 codesign --verify --strict "$WB_TEST_RELEASE_PAYLOAD"
 ditto -c -k --keepParent "$WB_TEST_RELEASE_PAYLOAD" "$RUNNER_TEMP/packed.zip"
 mkdir "$RUNNER_TEMP/relocated"

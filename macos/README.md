@@ -1,4 +1,4 @@
-# Workbench 6.3.1 · macOS 原生应用 631.1
+# Workbench 6.3.1 · macOS 原生应用 631.2
 
 ## 正常使用与发送
 

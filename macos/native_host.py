@@ -88,7 +88,7 @@ def release_bundle():
         return False
     info = plistlib.loads(path.read_bytes())
     return (info.get("CFBundleIdentifier") == "local.workbench.mail.native"
-            and info.get("CFBundleVersion") == "631.1")
+            and info.get("CFBundleVersion") == "631.2")
 
 
 def set_delivery_mode(live):
@@ -255,7 +255,7 @@ def attach():
                 time.sleep(.025)
         else:
             raise RuntimeError("No available headless owner")
-        lease.sendall(b"Workbench/631.1\n")
+        lease.sendall(b"Workbench/631.2\n")
         lease.settimeout(12)
         with lease.makefile("rb") as stream:
             line = stream.readline(513)
@@ -367,7 +367,7 @@ def serve(ui, agent, listener):
         async def handle(self, reader, writer):
             accepted = False
             try:
-                if (await asyncio.wait_for(reader.readline(), 2) != b"Workbench/631.1\n"
+                if (await asyncio.wait_for(reader.readline(), 2) != b"Workbench/631.2\n"
                         or self.attached or self.should_exit):
                     return
                 self.attached = accepted = True
@@ -437,10 +437,49 @@ def serve(ui, agent, listener):
 
 
 
+def _discard_partial(path):
+    # No recursive removal of unrecognized contents, even with a valid tag.
+    private(path, stat.S_ISDIR)
+    entries = {".native-profile", "data"}
+    names = {"native-setup.json", "workbench.db", "workbench.db-wal",
+             "workbench.db-shm", "workbench.db-journal"}
+    if any(p.name not in entries for p in path.iterdir()):
+        raise ValueError("Unexpected import file")
+    data = path/"data"
+    if data.is_symlink() or data.exists():
+        private(data, stat.S_ISDIR)
+        files = list(data.iterdir())
+        for p in files:
+            if p.name not in names:
+                raise ValueError("Unexpected staged data")
+            private(p, stat.S_ISREG)
+        for p in files:
+            p.unlink()
+        data.rmdir()
+    (path/".native-profile").unlink(missing_ok=True)
+    path.rmdir()
+
+
+def _publish_profile(staging, profile):
+    # Atomic and exclusive even if another launcher creates the destination
+    # between the existence check and the end of the SQLite backup.
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+    source, dest = os.fsencode(staging), os.fsencode(profile)
+    if sys.platform == "darwin":
+        result = libc.renamex_np(source, dest, 4)  # RENAME_EXCL
+    elif sys.platform.startswith("linux"):
+        result = libc.renameat2(-100, source, -100, dest, 1)  # AT_FDCWD, RENAME_NOREPLACE
+    else:
+        raise OSError("No exclusive directory rename")
+    if result:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code))
+
+
 def import_preview(profile):
     """Explicit first launch only. No old authorizations, dispatch or overwrite."""
     import fcntl
-    import shutil
     import sqlite3
     from contextlib import closing
     from app.services.cadence_defaults import CADENCE_SETTING_KEY
@@ -461,17 +500,42 @@ def import_preview(profile):
     os.umask(0o077)
     with lock.open("rb") as lease:
         fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        for ext in ("-wal", "-journal"):
+        for ext in ("-wal", "-shm", "-journal"):
             side = Path(str(source)+ext)
-            if side.is_symlink() or (side.exists() and side.stat().st_size):
-                raise ValueError("Close and checkpoint preview first")
-        # Reserve the destination exclusively. Marker last, so no other launcher
-        # can open a partly migrated profile, including on an interrupted import.
-        profile.mkdir(mode=0o700)
+            if side.is_symlink() or side.exists():
+                private(side, stat.S_ISREG)
+                if ext == "-journal" and side.stat().st_size:
+                    raise ValueError("Close and recover preview first")
+        if profile.exists() or profile.is_symlink():
+            raise FileExistsError(profile)
+        # A stopped preview can have committed pages only in the WAL.
+        # SQLite must read these under its normal locks. Immutable ignores WAL.
+        wal = Path(str(source)+"-wal")
+        query = "?mode=ro" if wal.exists() and wal.stat().st_size else "?mode=ro&immutable=1"
+        # Never expose a partial profile to the launcher. Only reclaim a private,
+        # explicitly tagged scratch tree while holding the old desktop's lock.
+        scratch = profile.with_name(".Workbench-6.3.importing")
+        tag = scratch / ".workbench-import"
+        marker = b"Workbench preview import v1\n"
+        if scratch.is_symlink() or scratch.exists():
+            private(scratch, stat.S_ISDIR)
+            private(tag, stat.S_ISREG)
+            if tag.read_bytes() != marker or set(scratch.iterdir()) - {tag, scratch/"payload"}:
+                raise ValueError("Unrecognized import directory")
+            if (scratch/"payload").is_symlink():
+                raise ValueError("Linked import directory")
+            if (scratch/"payload").exists():
+                _discard_partial(scratch/"payload")
+        else:
+            scratch.mkdir(mode=0o700)
+            with tag.open("xb") as f:
+                f.write(marker)
+        staging = scratch / "payload"
         try:
-            target = profile / "data"
+            staging.mkdir(mode=0o700)
+            target = staging / "data"
             target.mkdir(mode=0o700)
-            with closing(sqlite3.connect(source.as_uri()+"?mode=ro&immutable=1",uri=True)) as src, \
+            with closing(sqlite3.connect(source.as_uri()+query,uri=True)) as src, \
                  closing(sqlite3.connect(target/"workbench.db")) as db:
                 src.backup(db)
                 db.execute("PRAGMA trusted_schema=OFF")
@@ -497,10 +561,17 @@ def import_preview(profile):
                     raise ValueError("Damaged database")
             (target/"native-setup.json").write_text(json.dumps(
                 dict(version=1, step="home", accounts={}, imported_preview=True)))
-            (profile/".native-profile").write_text(MARKER)
-        except BaseException:
-            shutil.rmtree(profile)
-            raise
+            (staging/".native-profile").write_text(MARKER)
+            _publish_profile(staging, profile)
+        finally:
+            # After successful publication, cleanup cannot invalidate success.
+            try:
+                if staging.exists():
+                    _discard_partial(staging)
+                tag.unlink()
+                scratch.rmdir()
+            except OSError:
+                pass
 
 
 def backup_profile(profile):

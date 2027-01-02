@@ -1,0 +1,33 @@
+name: Check 631.2 preview import and package
+on:
+  push:
+    branches: [codex/6.3.1-import-fix]
+    paths: ['macos/**','app/**','scripts/**','benchmarks/pre631/upgrade.py','.github/workflows/upgrade631.yml']
+permissions: {}
+jobs:
+  native:
+    if: github.repository == 'WJY0413/overseas-marketing-workbench' && github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: Package, verify, interrupt and retry the preview import in a new synthetic profile
+        run: |
+          set -eu
+          uname -m
+          sw_vers
+          git init -q
+          preview=58c4281eb701efdfa2b875ef74c62c8aab173e1f
+          git fetch -q --depth=1 https://github.com/WJY0413/overseas-marketing-workbench.git "$GITHUB_SHA" "$preview"
+          git checkout -q --detach "$GITHUB_SHA"
+          git rev-parse HEAD
+          shasum -a 256 --check --quiet SHA256SUMS.txt
+          export WB_PREVIEW_SOURCE="$RUNNER_TEMP/old"
+          mkdir "$WB_PREVIEW_SOURCE"
+          git archive "$preview" | tar -x -C "$WB_PREVIEW_SOURCE"
+          bash macos/build-arm64.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Workbench-631.2-arm64
+          path: Workbench-6.3.1-631.2-macOS-arm64.zip
+          retention-days: 90
+          if-no-files-found: error
