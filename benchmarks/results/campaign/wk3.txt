@@ -1,0 +1,7 @@
+test_large_png_insertion_and_size_guard (scripts.test_template_editor.TemplateEditorTests.test_large_png_insertion_and_size_guard) ... Skipping host requirements validation logic because `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS` env variable is set.
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 18.788s
+
+OK

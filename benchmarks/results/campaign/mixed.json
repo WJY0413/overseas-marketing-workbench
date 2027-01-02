@@ -1,0 +1,22 @@
+{
+  "by_sender": {
+    "1": 250,
+    "2": 250,
+    "3": 250,
+    "4": 250
+  },
+  "counts": {
+    "shared": 300,
+    "grouped": 200,
+    "unique": 200,
+    "multi": 200,
+    "plain": 98,
+    "large": 2
+  },
+  "references": 1502,
+  "mime_images": 1302,
+  "largest_message_bytes": 4308795,
+  "decoded_bytes": 121843620,
+  "stored_images": 408,
+  "stored_bytes": 37569518
+}

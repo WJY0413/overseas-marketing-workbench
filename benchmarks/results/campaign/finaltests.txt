@@ -1,0 +1,13 @@
+test_changed_body_keeps_new_edits_and_focus_after_image_read (scripts.test_template_editor.TemplateEditorTests.test_changed_body_keeps_new_edits_and_focus_after_image_read) ... ok
+test_failed_read_does_not_block_saving_the_original_body (scripts.test_template_editor.TemplateEditorTests.test_failed_read_does_not_block_saving_the_original_body) ... ok
+test_image_replacement_undo_and_redo_preserve_text_and_image_style (scripts.test_template_editor.TemplateEditorTests.test_image_replacement_undo_and_redo_preserve_text_and_image_style) ... ok
+test_large_png_insertion_and_size_guard (scripts.test_template_editor.TemplateEditorTests.test_large_png_insertion_and_size_guard) ... ok
+test_only_the_image_button_opens_a_file_chooser (scripts.test_template_editor.TemplateEditorTests.test_only_the_image_button_opens_a_file_chooser) ... ok
+test_pending_image_blocks_save_and_respects_a_new_selection (scripts.test_template_editor.TemplateEditorTests.test_pending_image_blocks_save_and_respects_a_new_selection) ... ok
+test_single_line_text_is_unambiguously_html (scripts.test_template_editor.TemplateEditorTests.test_single_line_text_is_unambiguously_html) ... ok
+test_campaign_large_image_through_queue (scripts.test_queue_safety.QueueSafetyTests.test_campaign_large_image_through_queue) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 39.963s
+
+OK

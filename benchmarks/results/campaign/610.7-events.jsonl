@@ -1,0 +1,76 @@
+{"event": "ready", "wall": 68970.162359678, "ms": 758.95, "webkit": "26.5"}
+{"event": "inbox", "wall": 68970.609482086, "ms": 445.97}
+{"event": "resource", "wall": 68970.669060953, "stage": "inbox", "service": {"rss": 75333632, "pss": 71265280, "threads": 5, "cpu_ms": 2540.0, "voluntary": 52, "forced": 52, "read_count": 1505, "write_count": 71, "read_bytes": 0, "write_bytes": 204800, "read_chars": 16442362, "write_chars": 111288, "peak_rss": 75333632}, "engine": [["bash", 1892352, 674816], ["WPEWebProcess", 245157888, 204589056], ["MiniBrowser", 101330944, 61861888], ["WPENetworkProcess", 56868864, 30883840]], "mib": [71.84, 67.96, 386.48, 284.2], "sqlite_bytes": 34927272}
+{"event": "planner_open", "wall": 68971.585524455, "ms": 916.34}
+{"event": "planner", "wall": 68974.977089141, "summary": {"already_arranged": 144, "newly_queueable": 1000, "total_newly_queueable": 1000, "plan_truncated": false, "excluded": 6659, "no_compatible_unused_template": 3569, "company_48h_cooldown": 0, "recipient_7d_cooldown": 0, "source_success_locked": 0, "enabled_rotation_templates": 1}, "reasons": {"no_go_company": 933, "primary_recipient_suppressed": 2157, "no_compatible_unused_template": 3569}, "ms": 3391.36}
+{"event": "planner_visible", "wall": 68975.097844514, "visible": 20, "ms": 3512.12}
+{"event": "prep", "wall": 68977.566363455, "ms": 2050.75, "result": "/?message=Added 1000 CRM contact(s) to draft prep."}
+{"event": "generated", "wall": 68980.508918656, "batch": 1, "ms": 2936.96, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 68983.331068969, "batch": 2, "ms": 2821.44, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 68986.107997098, "batch": 3, "ms": 2776.57, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 68988.981631953, "batch": 4, "ms": 2873.37, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 68991.892655425, "batch": 5, "ms": 2910.79, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 68994.689051706, "batch": 6, "ms": 2796.16, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 68997.432151535, "batch": 7, "ms": 2742.88, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 69000.260959892, "batch": 8, "ms": 2828.15, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 69003.260979939, "batch": 9, "ms": 2998.36, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 69006.035833844, "batch": 10, "ms": 2774.63, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 69011.303578087, "batch": 11, "ms": 5267.51, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 69017.399904235, "batch": 12, "ms": 6094.75, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 69022.32338754, "batch": 13, "ms": 4922.99, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 69028.074717252, "batch": 14, "ms": 5751.03, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 69034.176178803, "batch": 15, "ms": 6100.7, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 69039.015777662, "batch": 16, "ms": 4838.35, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 69043.702988404, "batch": 17, "ms": 4686.96, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 69047.457619024, "batch": 18, "ms": 3753.79, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 69051.276935258, "batch": 19, "ms": 3818.35, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generated", "wall": 69055.941291762, "batch": 20, "ms": 4663.61, "result": {"processed": 50, "created": 50, "updated": 0, "auto_approved": 50, "exceptions": 0, "skipped": 0, "consumed_prep": 50}}
+{"event": "generation", "wall": 69055.941884798, "ms": 78369.95}
+{"event": "resource", "wall": 69056.008394481, "stage": "generated", "service": {"rss": 89960448, "pss": 84408320, "threads": 4, "cpu_ms": 84110.0, "voluntary": 3729, "forced": 88, "read_count": 51057, "write_count": 4375, "read_bytes": 0, "write_bytes": 10080256, "read_chars": 219403682, "write_chars": 9901880, "peak_rss": 89960448}, "engine": [["bash", 1892352, 564224], ["WPEWebProcess", 305717248, 264922112], ["MiniBrowser", 104493056, 64697344], ["WPENetworkProcess", 56950784, 30865408]], "mib": [85.79, 80.5, 447.32, 344.32], "sqlite_bytes": 40386328}
+{"event": "blobs", "wall": 69056.01485298, "storage": [[1, 77759]], "html": 721181}
+{"event": "handoff", "wall": 69067.790650675, "ms": 11773.31, "response": "/?message=Started sending: 1000 draft(s) accepted as one queue intake. It will import continuously in batches of 50 with no further confirmation."}
+{"event": "intake", "wall": 69067.793554037, "ms": 11776.2, "count": 0, "skips": 0, "status": "pending"}
+{"event": "intake", "wall": 69074.442234657, "ms": 18424.89, "count": 50, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69082.301136539, "ms": 26283.79, "count": 100, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69090.569105281, "ms": 34551.76, "count": 150, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69097.61663302, "ms": 41599.29, "count": 200, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69105.700841766, "ms": 49683.5, "count": 250, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69113.397054294, "ms": 57379.69, "count": 300, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69118.266973012, "ms": 62249.63, "count": 350, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69126.230175252, "ms": 70212.83, "count": 400, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69134.611789109, "ms": 78594.44, "count": 450, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69143.988703824, "ms": 87971.36, "count": 500, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69150.913737706, "ms": 94896.39, "count": 550, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69161.901602802, "ms": 105884.26, "count": 600, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69171.883207247, "ms": 115865.86, "count": 650, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69179.225587738, "ms": 123208.23, "count": 700, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69181.874892189, "ms": 125857.54, "count": 750, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69184.961028596, "ms": 128943.69, "count": 800, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69187.634457064, "ms": 131617.11, "count": 850, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69190.317168639, "ms": 134299.83, "count": 900, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69193.192942731, "ms": 137175.6, "count": 950, "skips": 0, "status": "running"}
+{"event": "intake", "wall": 69196.087452053, "ms": 140070.11, "count": 1000, "skips": 0, "status": "completed"}
+{"event": "queued", "wall": 69196.089854233, "ms": 140072.51, "from_generation_ms": 218517.92, "status": "completed", "count": 1000, "skips": 0}
+{"event": "verified", "wall": 69196.118662584, "first": "2027-01-04 09:30:00.000000", "last": "2027-01-27 09:36:54.000000", "by_sender": {"1": 250, "2": 250, "3": 250, "4": 250}}
+{"event": "resource", "wall": 69196.15868433, "stage": "queued", "service": {"rss": 97312768, "pss": 91145216, "threads": 3, "cpu_ms": 218160.0, "voluntary": 7913, "forced": 180, "read_count": 3540936, "write_count": 8257, "read_bytes": 0, "write_bytes": 20217856, "read_chars": 14512603834, "write_chars": 19902240, "peak_rss": 97312768}, "engine": [["bash", 1892352, 524288], ["WPEWebProcess", 305704960, 215767040], ["MiniBrowser", 104488960, 51678208], ["WPENetworkProcess", 56946688, 22322176]], "mib": [92.8, 86.92, 447.3, 276.84], "sqlite_bytes": 42009088}
+{"event": "progress", "wall": 69196.159896881, "count": 0, "ms": 1.06}
+{"event": "progress", "wall": 69214.63484904, "count": 100, "ms": 18476.01}
+{"event": "resource", "wall": 69214.664937272, "stage": "sent100", "service": {"rss": 98512896, "pss": 91950080, "threads": 3, "cpu_ms": 230810.0, "voluntary": 8296, "forced": 185, "read_count": 3726344, "write_count": 18200, "read_bytes": 0, "write_bytes": 53456896, "read_chars": 15271091702, "write_chars": 52085275, "peak_rss": 98512896}, "engine": [["bash", 1892352, 526336], ["WPEWebProcess", 305704960, 215750656], ["MiniBrowser", 104488960, 51681280], ["WPENetworkProcess", 56946688, 22324224]], "mib": [93.95, 87.69, 447.3, 276.83], "sqlite_bytes": 42213888}
+{"event": "progress", "wall": 69234.096032477, "count": 200, "ms": 37937.16}
+{"event": "progress", "wall": 69248.279476382, "count": 301, "ms": 52120.63}
+{"event": "progress", "wall": 69268.630964483, "count": 400, "ms": 72472.12}
+{"event": "progress", "wall": 69290.418314823, "count": 500, "ms": 94259.47}
+{"event": "resource", "wall": 69290.497948708, "stage": "sent500", "service": {"rss": 99254272, "pss": 92603392, "threads": 3, "cpu_ms": 283880.0, "voluntary": 9855, "forced": 212, "read_count": 4553000, "write_count": 57595, "read_bytes": 0, "write_bytes": 184467456, "read_chars": 18653300412, "write_chars": 178903076, "peak_rss": 99254272}, "engine": [["bash", 1892352, 604160], ["WPEWebProcess", 305233920, 264651776], ["MiniBrowser", 104071168, 64488448], ["WPENetworkProcess", 56942592, 30860288]], "mib": [94.66, 88.31, 446.45, 343.9], "sqlite_bytes": 42713600}
+{"event": "progress", "wall": 69310.678577855, "count": 600, "ms": 114519.74}
+{"event": "progress", "wall": 69326.945823341, "count": 700, "ms": 130786.98}
+{"event": "progress", "wall": 69340.59465016, "count": 800, "ms": 144435.81}
+{"event": "progress", "wall": 69362.553513293, "count": 900, "ms": 166394.67}
+{"event": "resource", "wall": 69362.765182856, "stage": "sent900", "service": {"rss": 99700736, "pss": 93472768, "threads": 3, "cpu_ms": 331500.0, "voluntary": 11395, "forced": 269, "read_count": 5523253, "write_count": 96763, "read_bytes": 81920, "write_bytes": 315199488, "read_chars": 22623684566, "write_chars": 305348996, "peak_rss": 99700736}, "engine": [["bash", 1892352, 588800], ["WPEWebProcess", 304984064, 262707200], ["MiniBrowser", 103874560, 63823872], ["WPENetworkProcess", 56942592, 29358080]], "mib": [95.08, 89.14, 446.03, 339.96], "sqlite_bytes": 43221504}
+{"event": "progress", "wall": 69373.610831423, "count": 1000, "ms": 177451.99}
+{"event": "finished", "wall": 69373.666046558, "ms": 177452.33, "from_generation_ms": 396039.24, "states": [["sent", 1000]], "events": [["auto_approved", 1000], ["queued", 1000], ["send_attempt_started", 1000], ["sent", 1000], ["template_refreshed_before_send", 1000]]}
+{"event": "resource", "wall": 69373.741814878, "stage": "finished", "service": {"rss": 99700736, "pss": 93297664, "threads": 3, "cpu_ms": 337360.0, "voluntary": 11614, "forced": 270, "read_count": 5792733, "write_count": 106329, "read_bytes": 253952, "write_bytes": 347406336, "read_chars": 23726531346, "write_chars": 336545791, "peak_rss": 99700736}, "engine": [["bash", 1892352, 604160], ["WPEWebProcess", 304984064, 264515584], ["MiniBrowser", 103874560, 64403456], ["WPENetworkProcess", 56942592, 30874624]], "mib": [95.08, 88.98, 446.03, 343.7], "sqlite_bytes": 43360768}
+{"event": "received", "wall": 69374.656289951, "ms": 445.23, "visible": 50, "commands": ["headers", "flags"], "sessions": 1}
+{"event": "open_body", "wall": 69375.220444162, "ms": 340.7, "commands": ["headers", "flags", "structure", "body"]}
+{"event": "mark_reply", "wall": 69375.249151922, "result": "/?message=Company marked as replied. Follow-ups will stop.", "state": [["replied"]]}
+{"event": "browser", "wall": 69375.249325363, "blocked": [], "errors": []}
+{"event": "exit", "wall": 69375.648160506, "code": -15}

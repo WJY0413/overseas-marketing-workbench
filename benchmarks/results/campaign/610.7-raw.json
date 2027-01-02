@@ -1,0 +1,10 @@
+{
+  "audit.json": "b7166ad3beef0f087e6175c120fe20eb9bbffb28e239b68aade00744cda2b8ee",
+  "events.jsonl": "003618cb38ac6e10e5d3464cde9fbbf5cd1a90bb9aa099be7b51095a00170aba",
+  "run.log": "10eff315146f1ecfa10dd6acae7715b2b34f14a67e47d276feb118ce25b103fb",
+  "service.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "mail-check.csv": "0e64d2ef60152745e3c530b14c191a09bbce273b26849826075b0e3cc93be76c",
+  "days.csv": "661c39b64d2d053d81ded25389ea38b13feae18ef0a142fcf2e9e9ebe28bba9a",
+  "sink.jsonl": "78595b42d0736188dc6e6581aeb6894f0d8210d0f083f9b2de9ef014052f1e48",
+  "roster.json": "bb4c62aa3a448619e637b611029d3aebdb139bd78e73545f9425f68a211da71a"
+}
