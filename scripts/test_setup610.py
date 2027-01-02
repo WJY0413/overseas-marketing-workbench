@@ -192,7 +192,10 @@ class Setup(unittest.TestCase):
             self.assertEqual(sorted(results), [303, 422])
             self.post(OUT | dict(daily=72), 422)
             self.assertIn("09:30-11:30, 14:00-16:30", request(h, "/senders", self.cookie)[2].decode())
+            self.assertFalse(json.loads(request(h, "/health", self.cookie)[2])["core"])
+            self.assertEqual(request(h, "/rules", self.cookie)[0], 200)
             self.assertTrue(json.loads(request(h, "/health", self.cookie)[2])["core"])
+            self.assertIn("09:30-11:30, 14:00-16:30", request(h, "/senders", self.cookie)[2].decode())
             with closing(sqlite3.connect(self.data / "workbench.db")) as db:
                 db.row_factory = sqlite3.Row
                 for table in ("activity_records", "email_drafts"):
@@ -226,6 +229,51 @@ class Setup(unittest.TestCase):
             self.open(h, False)
             self.post(OUT | dict(email=fields["email"]), 422)
             self.assertIn("09:00-12:00", request(h, "/senders", self.cookie)[2].decode())
+
+    def test_sender_insert_matches_full_writer_and_defers_custom_schema(self):
+        def save(profile, mode):
+            with self.payload.session(profile) as h:
+                self.open(h)
+                db_path = profile / "data/workbench.db"
+                if mode == "active":
+                    self.assertEqual(request(h, "/rules", self.cookie)[0], 200)
+                if mode == "trigger":
+                    self.assertEqual(request(h, "/templates", self.cookie)[0], 200)
+                    with closing(sqlite3.connect(db_path)) as db:
+                        db.execute("CREATE TRIGGER before_sender BEFORE INSERT ON sender_accounts BEGIN SELECT 1; END")
+                self.post(OUT | dict(password=""))
+                self.assertEqual(json.loads(request(h, "/health", self.cookie)[2])["core"], mode != "cold")
+                with closing(sqlite3.connect(db_path)) as db:
+                    db.row_factory = sqlite3.Row
+                    rows = db.execute("SELECT * FROM sender_accounts WHERE email=?", (OUT["email"],)).fetchall()
+                    self.assertEqual(len(rows), 1)
+                    return {k: rows[0][k] for k in rows[0].keys() if k not in ("created_at", "updated_at")}
+
+        original = save(self.profile, "active")
+        for mode in ("cold", "trigger"):
+            with self.subTest(mode=mode):
+                self.assertEqual(save(self.profile.parent / mode, mode), original)
+
+    def test_sender_after_commit_progress_failure_is_not_replayed(self):
+        override = ["-c", """
+import sys
+program, packages, profile = sys.argv[1:]
+sys.path[:0] = [program, packages]
+import native_host
+from app import onboarding
+def fail(*args):
+    raise OSError("progress unavailable")
+onboarding._save = fail
+native_host.run(native_host.Path(profile))
+""", self.payload.program, self.payload.resources / "packages", self.profile]
+        with self.payload.session(self.profile, override) as h:
+            self.open(h)
+            self.assertIn("发件邮箱已保存", self.post(OUT, 422))
+            self.assertIn("已存在", self.post(OUT, 422))
+            with closing(sqlite3.connect(self.data / "workbench.db")) as db:
+                self.assertEqual(db.execute("SELECT count(*) FROM sender_accounts WHERE email=?",
+                                            (OUT["email"],)).fetchone(), (1,))
+            self.assertFalse(json.loads(request(h, "/health", self.cookie)[2])["core"])
 
     def test_failed_replace_preserves_state_and_rejects_links(self):
         from app.onboarding import _save, read_state

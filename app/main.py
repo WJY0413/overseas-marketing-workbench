@@ -996,12 +996,9 @@ def index(
 @app.get("/drafts/{draft_id}/preview")
 def saved_draft_preview(draft_id: int, session: Session = Depends(get_session)):
     body = session.exec(select(EmailDraft.body_html).where(EmailDraft.id == draft_id)).first()
-    if body is None:
-        raise HTTPException(status_code=404, detail="Draft not found")
-    return Response(content=body, media_type="text/html", headers={
-        "Content-Security-Policy": "sandbox; default-src 'none'; img-src data: http: https:; style-src 'unsafe-inline'",
-        "Cache-Control": "no-store",
-    })
+    from app.dashboard import draft_response
+
+    return draft_response(body)
 
 
 @app.post("/drafts/audit-pending")
@@ -2079,28 +2076,10 @@ def create_sender(
     return _redirect_to("/settings", "Sender account saved.")
 
 
-def store_sender(session, *, name, email, smtp_host, smtp_port, smtp_username, smtp_password,
-                 password_env, daily_limit, start, end, zone, windows, delay_min, delay_max,
-                 enable_open_tracking):
-    """Persist one validated new sender. This never edits an existing sender's queue."""
-    address = email.strip().lower()
-    sender = SenderAccount(
-        name=name,
-        email=address,
-        smtp_host=smtp_host,
-        smtp_port=smtp_port,
-        smtp_username=smtp_username or address,
-        password_env=password_env or None,
-        smtp_password_encrypted=encrypt_secret(smtp_password) if smtp_password else None,
-        daily_limit=daily_limit,
-        window_start=start,
-        window_end=end,
-        send_timezone=zone,
-        send_windows_json=windows,
-        random_delay_min_seconds=delay_min,
-        random_delay_max_seconds=delay_max,
-        enable_open_tracking=enable_open_tracking,
-    )
+def store_sender(session, **values):
+    from app.services.sender_entry import sender_fields
+
+    sender = SenderAccount(**sender_fields(**values))
     session.add(sender)
     session.commit()
 
@@ -2555,22 +2534,16 @@ def process_queue_now(session: Session = Depends(get_session)):
 @app.get("/queue/handoff/status")
 def queue_handoff_status(session: Session = Depends(get_session)):
     """Read-only progress for the current or most recent one-click intake."""
+    from app.handoff_view import progress
+
     handoff = session.exec(
-        select(QueueHandoffRun).order_by(QueueHandoffRun.created_at.desc(), QueueHandoffRun.id.desc())
+        select(QueueHandoffRun)
+        .options(load_only(QueueHandoffRun.id, QueueHandoffRun.status, QueueHandoffRun.total_count,
+                           QueueHandoffRun.cursor, QueueHandoffRun.queued_count, QueueHandoffRun.excluded_count,
+                           QueueHandoffRun.batch_size, QueueHandoffRun.last_error, QueueHandoffRun.updated_at))
+        .order_by(QueueHandoffRun.created_at.desc(), QueueHandoffRun.id.desc()).limit(1)
     ).first()
-    if handoff is None:
-        return {"status": "idle", "total": 0, "cursor": 0, "queued": 0, "excluded": 0, "last_error": None}
-    return {
-        "id": handoff.id,
-        "status": handoff.status,
-        "total": handoff.total_count,
-        "cursor": handoff.cursor,
-        "queued": handoff.queued_count,
-        "excluded": handoff.excluded_count,
-        "batch_size": handoff.batch_size,
-        "last_error": handoff.last_error,
-        "updated_at": handoff.updated_at,
-    }
+    return progress(handoff)
 
 
 @app.post("/followups/scan")

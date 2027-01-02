@@ -118,6 +118,9 @@ def check(payload, browser, name, held):
                 layout = visible(page)
                 shown = ms(start)
                 assert fixture.listening.wait(5)
+                if payload.info["CFBundleVersion"] == "610.6":
+                    page.locator("#mail-watch", has_text="后台收件已连接").wait_for()
+                    assert "隐藏窗口仍可收件" in page.locator("#mail-watch").inner_text()
                 assert navigation == ["/inbox"] and fixture.sessions == 1
                 assert commands == ["headers","flags"]
                 if held:

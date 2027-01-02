@@ -69,3 +69,31 @@ def snapshot():
             contact_by_id={x["contact_id"]: x for x in rows},
             company_by_id={x["company_id"]: {"name": x["company"]} for x in rows},
         )
+
+def draft_response(body):
+    from starlette.responses import JSONResponse, Response
+
+    if body is None:
+        return JSONResponse({"detail": "Draft not found"}, status_code=404, headers={"Cache-Control": "no-store"})
+    return Response(content=body, media_type="text/html", headers={
+        "Content-Security-Policy": "sandbox; default-src 'none'; img-src data: http: https:; style-src 'unsafe-inline'",
+        "Cache-Control": "no-store",
+    })
+
+
+def saved_preview(draft_id, requires_recovery):
+    from contextlib import closing
+    import sqlite3
+    from app.mail_store import database
+
+    path = database()
+    if not path.is_file():
+        return draft_response(None)
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=4)) as db:
+        db.execute("BEGIN")
+        if requires_recovery(db):
+            return None
+        if not has_table(db, "email_drafts"):
+            return draft_response(None)
+        row = db.execute("SELECT body_html FROM email_drafts WHERE draft_id=?", (draft_id,)).fetchone()
+        return draft_response(row[0] if row else None)

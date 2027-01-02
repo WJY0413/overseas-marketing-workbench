@@ -39,3 +39,34 @@ class LiveInbox(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(asyncio.CancelledError):
             await request
         self.assertEqual(idle.revision(), seen)
+
+    async def test_transition_wakes_visible_view_only_once_and_ends(self):
+        previous = idle.view()
+        try:
+            idle._publish("正在连接收件箱")
+            seen = idle.revision()
+            request = asyncio.create_task(anext(idle.notification(seen)))
+            await asyncio.sleep(0)
+            idle._publish("后台收件已连接")
+            current = await asyncio.wait_for(request, 1)
+            self.assertEqual(idle.view(), (current, "后台收件已连接", False))
+            idle._publish("后台收件已连接")
+            self.assertEqual(idle.revision(), current)
+            idle._publish("服务器不支持 IDLE，请手动刷新", terminal=True)
+            self.assertTrue(idle.view()[2])
+            self.assertNotEqual(idle.revision(), current)
+        finally:
+            idle._publish(previous[1], terminal=previous[2])
+
+    async def test_stop_returns_terminal_status_even_on_early_return(self):
+        from unittest.mock import patch
+        previous = idle.view()
+        worker = idle.Watcher("offline")
+        try:
+            with patch.object(worker, "_listen", lambda: worker.done.wait(5)):
+                worker.start()
+                await asyncio.to_thread(worker.close)
+            self.assertFalse(worker.thread.is_alive())
+            self.assertEqual(idle.view()[1:], ("后台收件已停止", True))
+        finally:
+            idle._publish(previous[1], terminal=previous[2])

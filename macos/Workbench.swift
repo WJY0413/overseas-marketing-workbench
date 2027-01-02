@@ -13,14 +13,24 @@ struct Installation {
         guard let resources = Bundle.main.resourceURL,
               let info = Bundle.main.infoDictionary,
               let version = info["CFBundleShortVersionString"] as? String,
+              let identity = info["CFBundleIdentifier"] as? String,
               let runtime = info["WorkbenchInterpreter"] as? String else { return nil }
         self.version = version
         host = resources.appendingPathComponent("program/native_host.py")
         python = runtime == "embedded"
             ? resources.appendingPathComponent("runtime/bin/python3.12")
             : URL(fileURLWithPath: runtime)
+        // The test identity can never select the installed candidate's profile.
+        // Both GUI and stdio clients use this fixed mapping, never a CLI path.
+        let directory: String
+        switch identity {
+        case "local.workbench.mail.native.rc": directory = "Workbench-6.1.0-Native-RC"
+        case "local.workbench.mail.native.rc.n3check": directory = "Workbench-6.1.0-Native-N3-Check"
+        default: return nil
+        }
         profile = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Workbench-6.1.0-Native-RC")
+            .appendingPathComponent("Library/Application Support")
+            .appendingPathComponent(directory)
         guard FileManager.default.isExecutableFile(atPath: python.path),
               FileManager.default.isReadableFile(atPath: host.path) else { return nil }
     }

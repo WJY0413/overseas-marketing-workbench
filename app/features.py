@@ -40,11 +40,12 @@ def install(app, templates):
         account = account or next(iter(accounts), "")
         live = account in accounts and account == get_settings().workbench_idle_account
         revision = watch = ""
+        ended = False
         if live:
             from app.services import idle
 
             # Sample before the read so a commit racing rendering cannot be lost.
-            revision, watch = idle.revision(), idle.state()
+            revision, watch, ended = idle.view()
         rows, thread, content, selected = [], [], None, None
         try:
             if account:
@@ -62,6 +63,7 @@ def install(app, templates):
             rows=rows,
             accounts=accounts,
             watch=watch,
+            ended=ended,
             revision=revision,
             account=account,
             base=base,

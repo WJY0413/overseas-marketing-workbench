@@ -42,6 +42,9 @@ class Catalog(TestCase):
     def test_actual_plan_matches_dispatch_without_sending_or_writing(self):
         self.probe("plan")
 
+    def test_latest_progress_preview_and_recovery_gate(self):
+        self.probe("progress")
+
     def test_cold_views_equal_full_without_side_effects(self):
         self.probe("read")
 
@@ -147,7 +150,7 @@ def seed():
 
 def check(mode):
     from starlette.testclient import TestClient
-    from app.entry import app
+    from app.entry import app, core
     from app.mail_store import database, dispatch_lock
     from unittest.mock import patch
 
@@ -164,6 +167,10 @@ def check(mode):
         def active():
             return client.get("/health").json()["core"]
 
+        def activate():
+            client.portal.call(core.activate)
+            assert active()
+
         def post(path, form):
             r = client.post(path, data=form, follow_redirects=False)
             assert r.status_code == 303, r.text
@@ -176,6 +183,38 @@ def check(mode):
             return datetime.fromisoformat(stamp).isoformat()
 
         assert not active()
+        if mode == "progress":
+            from app.models import EmailDraft, QueueHandoffRun
+            from app.db import engine
+            from sqlmodel import Session
+            stamp = datetime(2026, 1, 4, 9, 35, 0, 54321)
+            with Session(engine) as session:
+                session.add(EmailDraft(company_id="ok", contact_id=11, subject="safe",
+                                       body_html="<p>Sample</p>", status="pending_review"))
+                for ident in ("b", "a"):
+                    session.add(QueueHandoffRun(id=ident, status="failed", created_at=stamp,
+                        updated_at=stamp, total_count=12, queued_count=4, excluded_count=1,
+                        cursor=5, batch_size=5, approval_snapshot="private" * 10000,
+                        last_error="暂停核实"))
+                session.commit()
+            url = "/queue/handoff/status"
+            progress = client.get(url)
+            assert progress.json() == dict(id="b", status="failed", total=12, cursor=5, queued=4,
+                excluded=1, batch_size=5, last_error="暂停核实", updated_at=stamp.isoformat())
+            preview = client.get("/drafts/1/preview")
+            assert preview.text == "<p>Sample</p>"
+            assert "sandbox" in preview.headers["content-security-policy"]
+            assert not active()
+            # Simulate a newly detected interrupted attempt. Never expose a
+            # stale idle result or re-submit an unknown delivery.
+            db.execute("UPDATE email_drafts SET status='sending' WHERE draft_id=1")
+            db.commit()
+            assert client.get(url).content == progress.content and active()
+            assert db.execute("SELECT status FROM email_drafts WHERE draft_id=1").fetchone() == ("send_unknown",)
+            full = client.get("/drafts/1/preview")
+            assert (full.content, full.headers["content-security-policy"]) == (
+                preview.content, preview.headers["content-security-policy"])
+            return
         if mode == "plan":
             endpoint = "/api/planner/run"
 
@@ -211,13 +250,14 @@ def check(mode):
                 "app.services.mailer",
                 "app.services.importer",
             }
-            assert client.get("/queue/handoff/status").status_code == 200 and active()
+            activate()
             assert preview() == cold
             return
         if mode == "read":
             paths = ["/templates?message=%3Cunsafe%3E", "/settings", "/planner"] + [
                 f"/templates/{k}/preview" for k in (1, 3, 4, 999)
             ]
+            paths.extend(("/senders?message=%3Cunsafe%3E", "/queue/handoff/status", "/drafts/0/preview"))
             prior = list(db.iterdump())
             responses = [client.get(p) for p in paths]
             assert [r.status_code for r in responses] == [
@@ -228,7 +268,11 @@ def check(mode):
                 404,
                 404,
                 404,
+                200,
+                200,
+                404,
             ]
+            assert "do-not-serialize" not in responses[-3].text
             assert all(r.headers["cache-control"] == "no-store" for r in responses)
             assert "do-not-serialize" not in responses[1].text
             assert "发送记录占用 1/30" in responses[1].text
@@ -244,7 +288,7 @@ def check(mode):
                 "app.services.batch_planner",
                 "app.services.mailer",
             }
-            assert client.get("/queue/handoff/status").status_code == 200 and active()
+            activate()
             for p, r in zip(paths, responses):
                 full = client.get(p)
                 assert (r.status_code, r.content) == (full.status_code, full.content), p
@@ -298,7 +342,7 @@ def check(mode):
             assert not active()
             return
         if mode == "hot":
-            assert client.get("/queue/handoff/status").status_code == 200 and active()
+            activate()
         assert (
             client.post(
                 "/templates", data=data, headers={"origin": "https://invalid.test"}
@@ -336,7 +380,7 @@ def check(mode):
             assert db.execute(
                 "SELECT scope,is_enabled,priority FROM template_rotation_policies WHERE template_id=8"
             ).fetchone() == ("manual_only", 0, 8)
-        assert client.get("/queue/handoff/status").status_code == 200 and active()
+        activate()
         policies = list(
             db.execute("""SELECT template_id,scope,match_keywords,is_enabled,priority
             FROM template_rotation_policies ORDER BY template_id""")

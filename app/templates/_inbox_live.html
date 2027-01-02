@@ -62,7 +62,7 @@
   function start(delay = 1000) {
     stop();
     const list = document.querySelector(listSelector);
-    if (!list || document.hidden || document.querySelector(account)?.value !== list.dataset.account) return;
+    if (!list || list.hasAttribute("data-terminal") || document.hidden || document.querySelector(account)?.value !== list.dataset.account) return;
     const task = active = new AbortController();
     const live = () => task === active && list.isConnected && !document.hidden &&
       document.querySelector(account)?.value === list.dataset.account;
@@ -86,7 +86,14 @@
         if (!live()) return;
         if (!next || next.dataset.account !== list.dataset.account ||
             next.dataset.listUrl !== list.dataset.listUrl) throw Error();
+        const watch = document.getElementById("mail-watch");
+        const status = doc.getElementById("mail-watch");
+        if (watch && status && watch.textContent !== status.textContent) watch.textContent = status.textContent;
         patch(list, next);
+        if (next.hasAttribute("data-terminal")) {
+          list.setAttribute("data-terminal", "");
+          return;
+        }
         delay = 1000;
       }
     })().catch(() => {

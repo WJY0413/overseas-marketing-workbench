@@ -106,6 +106,12 @@ def _settings(db):
         ),
         _signature(db),
     )
+    return settings_context(
+        source, _sender_usage(db), options.get("queue_paused", "false").lower() == "true", False
+    )
+
+
+def _sender_usage(db):
     usage = []
     # Recovery check in the same snapshot excludes every unresolved attempt.
     # Match the ORM's SQLite DateTime binding and sender-local day, including DST.
@@ -130,9 +136,12 @@ def _settings(db):
             (sender.id, *bounds),
         ).fetchone()[0]
         usage.append(usage_item(sender, (sent, 0)))
-    return settings_context(
-        source, usage, options.get("queue_paused", "false").lower() == "true", False
-    )
+    return usage
+
+
+def _senders(db):
+    return dict(sender_usage=_sender_usage(db),
+                default_recommended_daily_limit=DEFAULT_RECOMMENDED_DAILY_LIMIT)
 
 
 def _planner(db):
@@ -209,7 +218,7 @@ def read(request, views, requires_recovery):
                 status_code=200 if row else 404,
                 headers={"Cache-Control": "no-store"},
             )
-        data = {"/templates": _templates, "/planner": _planner, "/settings": _settings}[
+        data = {"/templates": _templates, "/planner": _planner, "/settings": _settings, "/senders": _senders}[
             route
         ](db)
     data.update(

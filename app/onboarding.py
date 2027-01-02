@@ -167,23 +167,28 @@ def _sender_values(form, pairs):
                 delay_min=low * 60, delay_max=high * 60, enable_open_tracking=False)
 
 
+def _check_new(address, exists):
+    from app.catalog import PLACEHOLDER_SENDER_EMAIL
+
+    if address == PLACEHOLDER_SENDER_EMAIL or exists:
+        raise Invalid("此发件邮箱已存在或为系统示例。请到「发件邮箱」查看现有设置。")
+
+
 def _insert(values):
     from sqlmodel import Session, select, func
-    from app.catalog import PLACEHOLDER_SENDER_EMAIL
     from app.db import engine
     from app.main import store_sender
     from app.models import SenderAccount
 
     with Session(engine) as session:
         address = values["email"]
-        if address == PLACEHOLDER_SENDER_EMAIL or session.exec(
+        _check_new(address, session.exec(
             select(SenderAccount.id).where(func.lower(SenderAccount.email) == address)
-        ).first() is not None:
-            raise Invalid("此发件邮箱已存在或为系统示例。请到「发件邮箱」查看现有设置。")
+        ).first() is not None)
         store_sender(session, **values)
 
 
-def _apply(form, sender, first_run):
+def _apply(form, sender, first_run, *, local=False):
     with _lock:
         cfg = get_settings()
         state = read_state(cfg.data_dir)
@@ -197,7 +202,14 @@ def _apply(form, sender, first_run):
             _save(cfg.data_dir, state, "done")
             return "/" + dest
         if action == "send":
-            _insert(sender)
+            if local:
+                from app.first_catalog import add_sender
+                from app.entry import _requires_recovery
+
+                if not add_sender(sender, _check_new, _requires_recovery):
+                    return None
+            else:
+                _insert(sender)
             try:
                 _save(cfg.data_dir, state, "guide")
             except OSError:
@@ -262,6 +274,12 @@ async def page(request):
                 from app.entry import core
 
                 sender = await run_in_threadpool(_sender_values, form, pairs)
+                async with core.lock:
+                    if core.app is None and not core.failed:
+                        result = await run_in_threadpool(_apply, form, sender, request.app.state.welcome, local=True)
+                        if result is not None:
+                            return RedirectResponse(result, 303, headers={"Cache-Control": "no-store"})
+                # Only a declined, unwritten insert may use the canonical path.
                 await core.activate()
             result = await run_in_threadpool(_apply, form, sender, request.app.state.welcome)
             return RedirectResponse(result, 303, headers={"Cache-Control": "no-store"})

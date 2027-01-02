@@ -9,10 +9,16 @@
 {% else %}
 <p>请在本机配置文件的 <code>WORKBENCH_INBOXES</code> 中指定账户、IMAP 主机和专用密码变量，再启动工作台。</p>
 {% endif %}
-<p>发件邮箱不会自动授予收件权限。配置后，点击「刷新」读取最近 50 封邮件的标题。</p></section>
+<p>发件邮箱不会自动授予收件权限。配置后，点击「刷新」读取最近 50 封邮件的标题。</p>
+{% if request.scope.get("wb_native") %}<p>后台收件默认关闭。关闭窗口即退出。</p>{% endif %}</section>
 {% else %}
 <section class="panel">
-{% if watch %}<p role="status">{{ watch }} · 此页可见时自动更新列表。</p>{% endif %}
+{% if watch %}
+<p id="mail-watch" role="status">{{ watch }}{% if not ended %} · 此页可见时自动更新列表。{% if request.scope.get("wb_native") %}隐藏窗口仍可收件。{% endif %}{% endif %}</p>
+{% elif request.scope.get("wb_native") %}
+<p role="status">当前账户仅手动收件。点击「刷新」检查新邮件。</p>
+{% endif %}
+{% if request.scope.get("wb_native") %}<p>关闭窗口或按 ⌘Q 将退出，停止收件和队列处理。</p>{% endif %}
 <form class="mail-tools">
 <label>收件账户<select name="account">{% for a in accounts %}<option {% if a==account %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
 <label>本地搜索<input type="search" name="q" value="{{ q }}" placeholder="发件人或主题"></label>
@@ -24,7 +30,7 @@
 </section>
 <div class="reader{% if selected %} open{% endif %}">
 <section class="panel mail-list" aria-label="邮件列表"{% if revision %}
- data-revision="{{ revision }}" data-account="{{ account }}" data-list-url="{{ base }}&before={{ before }}"{% endif %}><h2>邮件列表</h2>
+ {% if ended %}data-terminal {% endif %}data-revision="{{ revision }}" data-account="{{ account }}" data-list-url="{{ base }}&before={{ before }}"{% endif %}><h2>邮件列表</h2>
 {% for row in rows %}
 <a class="mail-row" id="m{{ row.id }}" href="{{ base }}&before={{ before }}&item={{ row.id }}" {% if selected and row.id==selected.id %}aria-current="true"{% endif %}>
 <span>{{ row.sender }}</span><strong>{% if row.unread %}<i role="img" aria-label="未读"></i>{% endif %}{{ row.subject or '无主题' }}</strong>

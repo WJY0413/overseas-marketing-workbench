@@ -10,6 +10,7 @@ from time import monotonic
 from app.services import inbox
 
 _status = "未启用后台收件"
+_terminal = False
 
 
 # One configured IDLE account per process. Keep only an opaque revision, never
@@ -24,9 +25,15 @@ def revision():
         return _revision
 
 
-def _publish():
-    global _revision
+def _publish(status=None, *, terminal=False):
+    # A status transition wakes the same visible readers as a header commit.
+    # Publish the text, terminal flag and revision in one critical section.
+    global _revision, _status, _terminal
     with _lock:
+        if status is not None:
+            if (_status, _terminal) == (status, terminal):
+                return
+            _status, _terminal = status, terminal
         _revision = secrets.token_hex(12)
         listeners = tuple(_waiters)
     for loop, event in listeners:
@@ -61,8 +68,13 @@ async def notification(seen):
     yield revision()
 
 
+def view():
+    with _lock:
+        return _revision, _status, _terminal
+
+
 def state():
-    return _status
+    return view()[1]
 
 
 class Watcher:
@@ -82,23 +94,29 @@ class Watcher:
         self.signal.close()
 
     def run(self):
-        global _status
+        try:
+            self._listen()
+        finally:
+            if self.done.is_set():
+                _publish("后台收件已停止", terminal=True)
+
+    def _listen(self):
         # Loading the IMAP driver belongs to this account's existing worker.
         # The mail view can already show the local index during this import.
         try:
             from imapclient.exceptions import LoginError
         except ImportError:
-            _status = "收件组件不可用，请检查安装"
+            _publish("收件组件不可用，请检查安装", terminal=True)
             return
         retry = 2
         while not self.done.is_set():
             try:
-                _status = "正在连接收件箱"
+                _publish("正在连接收件箱")
                 key = inbox.identity(self.account)
                 inbox.setup()
                 with inbox.connect(self.account) as (client, info):
                     if not client.has_capability("IDLE"):
-                        _status = "服务器不支持 IDLE，请手动刷新"
+                        _publish("服务器不支持 IDLE，请手动刷新", terminal=True)
                         return
                     draining = False
                     while not self.done.is_set():
@@ -113,7 +131,7 @@ class Watcher:
                             # Drain forward gaps in bounded transactions. Older pages remain manual.
                             continue
                         client.idle()
-                        _status = "后台收件已连接"
+                        _publish("后台收件已连接")
                         start = monotonic()
                         readable, _, _ = select.select(
                             [self.signal, client.socket()], [], [], 25 * 60
@@ -130,10 +148,9 @@ class Watcher:
                             return
                         info = client.select_folder("INBOX", readonly=True)
             except (LoginError, inbox.MailError):
-                _status = "授权或配置不可用，请检查收件配置后重启"
+                _publish("授权或配置不可用，请检查收件配置后重启", terminal=True)
                 return
             except Exception:
-                _status = "后台收件中断，保留本地索引并等待重连"
+                _publish("后台收件中断，保留本地索引并等待重连")
                 self.done.wait(retry)
                 retry = min(300, retry * 2)
-        _status = "后台收件已停止"

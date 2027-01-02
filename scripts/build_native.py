@@ -107,7 +107,7 @@ def icon(program, resources):
         run(["/usr/bin/iconutil", "-c", "icns", iconset, "-o", resources / "Workbench.icns"])
 
 
-def stage(target, runtime=None, resources_only=False):
+def stage(target, runtime=None, resources_only=False, isolated_check=False):
     if sys.version_info[:2] != (3, 12):
         raise ValueError("Use the locked Python 3.12 environment")
     if not resources_only and (sys.platform != "darwin" or target.suffix != ".app"):
@@ -174,13 +174,18 @@ if sys.argv[2] == 'embedded':
          str(program), str(vendor)], cwd=resources)
     run([*flags, "-c", "import sys,runpy; sys.path.insert(0,'packages'); runpy.run_path('program/app/views.py',run_name='__main__')"],
         cwd=resources)
+    run([*flags, "-c", "import sys; sys.path[:0]=sys.argv[1:]; "
+         "from app.first_catalog import compile_defaults; compile_defaults()", program, vendor],
+        cwd=resources)
     meta = dict(CFBundleExecutable="Workbench", CFBundleName="Workbench", CFBundleDisplayName="Workbench",
                 CFBundlePackageType="APPL", CFBundleIdentifier="local.workbench.mail.native.rc",
-                CFBundleShortVersionString="6.1.0", CFBundleVersion="610.5",
+                CFBundleShortVersionString="6.1.0", CFBundleVersion="610.6",
                 CFBundleDevelopmentRegion="zh_CN", LSMinimumSystemVersion="13.0",
                 NSHighResolutionCapable=True, NSPrincipalClass="NSApplication",
                 CFBundleIconFile="Workbench.icns", NSAppTransportSecurity={"NSAllowsLocalNetworking": True},
                 WorkbenchInterpreter="embedded" if runtime else str(python))
+    if isolated_check:
+        meta["CFBundleIdentifier"] = "local.workbench.mail.native.rc.n3check"
     (contents / "Info.plist").write_bytes(plistlib.dumps(meta))
     if not resources_only:
         binary = contents / "MacOS/Workbench"
@@ -208,5 +213,6 @@ if __name__ == "__main__":
     group.add_argument("--runtime", type=Path, help="Existing relocatable CPython 3.12 install root")
     group.add_argument("--host-python", action="store_true", help="Local-only build, retain base Python path")
     parser.add_argument("--resources-only", action="store_true", help="No Swift, signing, install or launch")
+    parser.add_argument("--isolated-check", action="store_true", help="Build with a separate N3 test identity and profile")
     args = parser.parse_args()
-    print(json.dumps(stage(args.output, args.runtime, args.resources_only), sort_keys=True))
+    print(json.dumps(stage(args.output, args.runtime, args.resources_only, args.isolated_check), sort_keys=True))

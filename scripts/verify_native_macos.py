@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 
-def verify(bundle):
+def verify(bundle, isolated_check=False):
     if sys.platform != "darwin":
         raise SystemExit("Needs macOS and a compiled bundle")
     if not bundle.is_absolute() or bundle.suffix != ".app":
@@ -19,7 +19,9 @@ def verify(bundle):
     contents = bundle / "Contents"
     binary = contents / "MacOS/Workbench"
     info = plistlib.loads((contents / "Info.plist").read_bytes())
-    if (info.get("CFBundleIdentifier") != "local.workbench.mail.native.rc"
+    identity = "local.workbench.mail.native.rc" + (".n3check" if isolated_check else "")
+    if (info.get("CFBundleIdentifier") != identity
+            or info.get("CFBundleVersion") != "610.6"
             or info.get("CFBundleShortVersionString") != "6.1.0"
             or info.get("CFBundleExecutable") != "Workbench"):
         raise SystemExit("Unexpected bundle identity")
@@ -36,7 +38,7 @@ def verify(bundle):
     if ("workbench_status" not in {t["name"] for t in tools}
             or not all(t["annotations"]["readOnlyHint"] for t in tools)):
         raise SystemExit("Unexpected native tool set")
-    print(json.dumps(dict(archs=archs, macOS=platform.mac_ver()[0],
+    print(json.dumps(dict(archs=archs, macOS=platform.mac_ver()[0], bundle_id=identity, build=info["CFBundleVersion"],
                           binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
                           embedded=info["WorkbenchInterpreter"] == "embedded",
                           readonly_discovery=len(tools), window_tested=False)))
@@ -45,4 +47,6 @@ def verify(bundle):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
-    verify(parser.parse_args().bundle)
+    parser.add_argument("--isolated-check", action="store_true", help="Require the isolated N3 test identity")
+    args = parser.parse_args()
+    verify(args.bundle, args.isolated_check)

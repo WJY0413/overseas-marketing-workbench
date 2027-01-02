@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from http.client import HTTPConnection
 import importlib.util
 import json
+import sqlite3
 import os
 from pathlib import Path
 import plistlib
@@ -158,21 +159,80 @@ for name in ('inbox.html', '_mail.html', '_nav.html', '_inbox_live.html'):
             for extra in [{"Sec-Fetch-Site":"cross-site"}, {"Origin":"null"},
                           {"Host":"127.0.0.1:1"}, {"Cookie":"wb_native=invalid"}]:
                 self.assertEqual(request(h, "/inbox", cookie | extra)[0], 403)
+            self.assertEqual(request(h, "/queue/handoff/status", cookie)[0], 200)
+            self.assertFalse((self.profile / "data/workbench.db").exists())
             for path in ("/inbox", "/address-book", "/crm", "/send-records",
                          "/static/mail.css", "/static/workbench.png"):
                 self.assertEqual(request(h, path, cookie)[0], 200, path)
             self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
             origin = "http://127.0.0.1:" + str(h["port"])
             self.assertEqual(request(h, "/api/agent", cookie | {"Origin":origin}, body=b"{}")[0], 403)
-            # A blank profile needs the real seed/migration path on initial template access.
+            self.assertIn("后台收件默认关闭", request(h, "/inbox", cookie)[2].decode())
             self.assertEqual(request(h, "/templates", cookie)[0], 200)
-            self.assertTrue(json.loads(request(h, "/health", cookie)[2])["core"])
+            self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
         with self.payload.session(self.profile) as h:
             cookie = login(h)
             self.assertEqual(request(h, "/templates", cookie)[0], 200)
             self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
             self.assertEqual(request(h, "/queue/handoff/status", cookie)[0], 200)
+            self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
+
+            self.assertEqual(request(h, "/rules", cookie)[0], 200)
             self.assertTrue(json.loads(request(h, "/health", cookie)[2])["core"])
+
+    def test_fresh_catalog_is_canonical_under_racing_first_access(self):
+        from contextlib import closing
+        from concurrent.futures import ThreadPoolExecutor
+
+        def snapshot(profile):
+            with closing(sqlite3.connect(profile / "data/workbench.db")) as db:
+                assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+                objects = list(db.execute("SELECT name,sql FROM sqlite_master ORDER BY name"))
+                rows = {}
+                for table, in db.execute("SELECT name FROM sqlite_master WHERE type='table'"):
+                    fields = [r[1] for r in db.execute(f"PRAGMA table_info({table})")
+                              if r[1] not in ("created_at", "updated_at")]
+                    rows[table] = list(db.execute(f"SELECT {','.join(fields)} FROM {table} ORDER BY rowid"))
+                return objects, rows
+
+        with self.payload.session(self.profile) as h:
+            cookie = login(h)
+            with ThreadPoolExecutor(5) as pool:
+                paths = ("/templates", "/settings", "/planner", "/senders", "/")
+                self.assertEqual(list(pool.map(lambda path: request(h, path, cookie)[0], paths)), [200] * 5)
+            self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
+            seeded = snapshot(self.profile)
+            self.assertEqual(len(seeded[1]["email_templates"]), 2)
+            self.assertEqual(request(h, "/rules", cookie)[0], 200)
+            self.assertTrue(json.loads(request(h, "/health", cookie)[2])["core"])
+            self.assertEqual(snapshot(self.profile), seeded)
+        other = self.profile.parent / "orm"
+        with self.payload.session(other) as h:
+            cookie = login(h)
+            self.assertEqual(request(h, "/rules", cookie)[0], 200)
+            self.assertEqual(snapshot(other), seeded)
+
+    def test_catalog_rejects_foreign_schema_and_rolls_back_ddl(self):
+        from app.first_catalog import _create, _mail_only
+        from contextlib import closing
+        with closing(sqlite3.connect(":memory:")) as db:
+            db.execute("CREATE TABLE inbox_headers (id INTEGER)")
+            db.execute("INSERT INTO inbox_headers VALUES (19)")
+            db.commit()
+            self.assertTrue(_mail_only(db))
+            with self.assertRaises(sqlite3.OperationalError), db:
+                db.execute("BEGIN IMMEDIATE")
+                _create(db, ["CREATE TABLE app_settings (id INTEGER)", "not SQL"], {})
+            self.assertTrue(_mail_only(db))
+            self.assertEqual(db.execute("SELECT id FROM inbox_headers").fetchone(), (19,))
+            db.execute("CREATE VIEW foreign_view AS SELECT * FROM inbox_headers")
+            self.assertFalse(_mail_only(db))
+            db.execute("DROP VIEW foreign_view")
+            db.execute("PRAGMA user_version=11")
+            self.assertFalse(_mail_only(db))
+            db.execute("PRAGMA user_version=0")
+            db.execute("CREATE TABLE app_settings (key TEXT)")
+            self.assertFalse(_mail_only(db))
 
     def test_profile_lock_graceful_eof_restart_and_new_session(self):
         with self.payload.session(self.profile) as h:
