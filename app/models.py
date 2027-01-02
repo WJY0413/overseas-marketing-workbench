@@ -18,13 +18,7 @@ def _local_row_index() -> int:
     return int(uuid4().hex[:12], 16)
 
 
-# SQLModel table instances use SQLAlchemy construction. Reserve Pydantic's
-# validation/serialization schemas for explicit validate/dump calls.
-class _Table(SQLModel):
-    model_config = {"defer_build": True}
-
-
-class Company(_Table, table=True):
+class Company(SQLModel, table=True):
     __tablename__ = "companies"
 
     id: str = Field(default_factory=_local_company_id, sa_column=Column("company_id", String, primary_key=True))
@@ -56,7 +50,7 @@ class Company(_Table, table=True):
     crm_owner: str | None = Field(default=None, index=True)
 
 
-class Contact(_Table, table=True):
+class Contact(SQLModel, table=True):
     __tablename__ = "contacts"
     __table_args__ = (UniqueConstraint("primary_email", name="uq_contacts_primary_email"),)
 
@@ -95,7 +89,7 @@ class Contact(_Table, table=True):
     updated_at: datetime = Field(default_factory=utc_now)
 
 
-class ContactRoute(_Table, table=True):
+class ContactRoute(SQLModel, table=True):
     __tablename__ = "contact_routes"
     __table_args__ = (
         UniqueConstraint("contact_id", "route_type", "route_value", name="uq_contact_routes_contact_type_value"),
@@ -113,7 +107,7 @@ class ContactRoute(_Table, table=True):
     updated_at: datetime = Field(default_factory=utc_now)
 
 
-class DraftPrepItem(_Table, table=True):
+class DraftPrepItem(SQLModel, table=True):
     __tablename__ = "draft_prep_items"
 
     id: Optional[int] = Field(default=None, sa_column=Column("prep_id", Integer, primary_key=True))
@@ -121,7 +115,7 @@ class DraftPrepItem(_Table, table=True):
     created_at: datetime = Field(default_factory=utc_now)
 
 
-class EmailTemplate(_Table, table=True):
+class EmailTemplate(SQLModel, table=True):
     __tablename__ = "email_templates"
 
     id: Optional[int] = Field(default=None, sa_column=Column("template_id", Integer, primary_key=True))
@@ -140,7 +134,7 @@ class EmailTemplate(_Table, table=True):
     updated_at: datetime = Field(default_factory=utc_now)
 
 
-class TemplateRotationPolicy(_Table, table=True):
+class TemplateRotationPolicy(SQLModel, table=True):
     """Durable planner policy; never infer compatibility from template IDs."""
 
     __tablename__ = "template_rotation_policies"
@@ -156,7 +150,7 @@ class TemplateRotationPolicy(_Table, table=True):
     updated_at: datetime = Field(default_factory=utc_now)
 
 
-class SenderAccount(_Table, table=True):
+class SenderAccount(SQLModel, table=True):
     __tablename__ = "sender_accounts"
 
     id: Optional[int] = Field(default=None, sa_column=Column("sender_account_id", Integer, primary_key=True))
@@ -180,13 +174,13 @@ class SenderAccount(_Table, table=True):
     updated_at: datetime = Field(default_factory=utc_now)
 
 
-class DraftImage(_Table, table=True):
+class DraftImage(SQLModel, table=True):
     __tablename__ = "draft_images"
     digest: str = Field(primary_key=True)
     payload: bytes
 
 
-class EmailDraft(_Table, table=True):
+class EmailDraft(SQLModel, table=True):
     __tablename__ = "email_drafts"
 
     id: Optional[int] = Field(default=None, sa_column=Column("draft_id", Integer, primary_key=True))
@@ -212,7 +206,7 @@ class EmailDraft(_Table, table=True):
     updated_at: datetime = Field(default_factory=utc_now)
 
 
-class QueueHandoffRun(_Table, table=True):
+class QueueHandoffRun(SQLModel, table=True):
     """Durable cursor for a one-click, chunked queue intake."""
 
     __tablename__ = "queue_handoff_runs"
@@ -235,7 +229,7 @@ class QueueHandoffRun(_Table, table=True):
     updated_at: datetime = Field(default_factory=utc_now)
 
 
-class SendRecord(_Table, table=True):
+class SendRecord(SQLModel, table=True):
     __tablename__ = "activity_records"
 
     id: Optional[int] = Field(default=None, sa_column=Column("activity_id", Integer, primary_key=True))
@@ -268,7 +262,7 @@ class SendRecord(_Table, table=True):
     error_message: str | None = Field(default=None, sa_column=Column(Text))
 
 
-class BounceRecord(_Table, table=True):
+class BounceRecord(SQLModel, table=True):
     __tablename__ = "bounce_records"
     __table_args__ = (
         UniqueConstraint("sender_account_id", "mailbox_uid", "recipient_email", name="uq_bounce_sender_uid_recipient"),
@@ -293,7 +287,7 @@ class BounceRecord(_Table, table=True):
     detected_at: datetime = Field(default_factory=utc_now, index=True)
 
 
-class FollowUpRule(_Table, table=True):
+class FollowUpRule(SQLModel, table=True):
     __tablename__ = "follow_up_rules"
 
     id: Optional[int] = Field(default=None, sa_column=Column("rule_id", Integer, primary_key=True))
@@ -317,7 +311,7 @@ class _SuppressionExpiryDateTime(DATETIME):
         return serialize
 
 
-class Suppression(_Table, table=True):
+class Suppression(SQLModel, table=True):
     __tablename__ = "suppressions"
 
     id: Optional[int] = Field(default=None, sa_column=Column("suppression_id", Integer, primary_key=True))
@@ -327,7 +321,7 @@ class Suppression(_Table, table=True):
     created_at: datetime = Field(default_factory=utc_now)
 
 
-class EmailEvent(_Table, table=True):
+class EmailEvent(SQLModel, table=True):
     __tablename__ = "email_events"
 
     id: Optional[int] = Field(default=None, sa_column=Column("event_id", Integer, primary_key=True))
@@ -339,7 +333,7 @@ class EmailEvent(_Table, table=True):
     metadata_json: str | None = Field(default=None, sa_column=Column(Text))
 
 
-class AppSetting(_Table, table=True):
+class AppSetting(SQLModel, table=True):
     __tablename__ = "app_settings"
 
     id: Optional[int] = Field(default=None, sa_column=Column("setting_id", Integer, primary_key=True))
@@ -348,7 +342,7 @@ class AppSetting(_Table, table=True):
     updated_at: datetime = Field(default_factory=utc_now)
 
 
-class CompanySourceLink(_Table, table=True):
+class CompanySourceLink(SQLModel, table=True):
     __tablename__ = "source_identity_links"
     __table_args__ = (
         UniqueConstraint("source_system", "external_company_id", name="uq_source_links_source_external"),
@@ -368,7 +362,7 @@ class CompanySourceLink(_Table, table=True):
     updated_at: datetime = Field(default_factory=utc_now)
 
 
-class BdMasterSyncRun(_Table, table=True):
+class BdMasterSyncRun(SQLModel, table=True):
     __tablename__ = "master_sync_runs"
 
     id: str = Field(sa_column=Column("run_id", String, primary_key=True))
@@ -398,7 +392,7 @@ class BdMasterSyncRun(_Table, table=True):
     finished_at: datetime | None = Field(default=None, index=True)
 
 
-class BdMasterSyncConflict(_Table, table=True):
+class BdMasterSyncConflict(SQLModel, table=True):
     __tablename__ = "master_sync_conflicts"
 
     id: Optional[int] = Field(default=None, sa_column=Column("conflict_id", Integer, primary_key=True))
