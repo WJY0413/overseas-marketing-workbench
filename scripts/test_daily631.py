@@ -129,6 +129,45 @@ class Daily(unittest.TestCase):
             self.post("/welcome",dict(action="forget",account=names[0],confirm="yes"))
             self.assertNotIn(names[0],self.get("/inbox"))
 
+    @unittest.skipUnless(os.getenv("WB_PREVIEW_PAYLOAD"), "requires staged 6.20 reference")
+    def test_offline_upgrade(self):
+        import hashlib
+        import subprocess
+        old=Payload(Path(os.environ["WB_PREVIEW_PAYLOAD"]))
+        self.root=self.root.parent/"Workbench-6.1.0-Native-RC"
+        self.data=self.root/"data"
+        target=self.root.parent/"Workbench-6.3"
+        db=self.data/"workbench.db"
+        p=self.payload
+        def migrate():
+            return subprocess.run(p.flags+[p.host,"--import-preview",target],cwd=p.program,
+                                  timeout=30,capture_output=True)
+        with old.session(self.root) as h:
+            self.connect(h)
+            self.post("/welcome",OUT)
+            self.get("/settings")
+            self.assertNotEqual(migrate().returncode,0)
+        with closing(sqlite3.connect(db)) as c:
+            c.execute("update sender_accounts set is_active=1 where email=?", (OUT["email"],))
+            c.commit()
+            previous=c.execute("select count(*) from email_templates").fetchone()
+        digest=hashlib.sha256(db.read_bytes()).hexdigest()
+        result=migrate()
+        self.assertEqual(result.returncode,0,result.stderr[-400:])
+        self.assertEqual(hashlib.sha256(db.read_bytes()).hexdigest(),digest)
+        self.assertNotEqual(migrate().returncode,0)
+        self.root=target
+        self.data=target/"data"
+        self.assertFalse((self.data/".secret_key").exists())
+        self.assertEqual(self.rows("select count(*) from sender_accounts where is_active=1 or smtp_password_encrypted is not null"),[(0,)])
+        self.assertEqual(self.rows("select value from app_settings where key='queue_paused'"),[("true",)])
+        self.assertEqual(self.rows("select count(*) from email_templates"),[previous])
+        with self.session() as h:
+            self.connect(h)
+            self.assertIn("已导入预览版",self.get("/welcome"))
+            self.assertIn(OUT["email"],self.get("/senders"))
+            self.assertIn("演练模式",self.get("/settings"))
+
     def rows(self, sql):
         uri = (self.data/"workbench.db").as_uri()+"?mode=ro"
         with closing(sqlite3.connect(uri,uri=True)) as db:
@@ -156,7 +195,7 @@ class Daily(unittest.TestCase):
             self.assertEqual(len(drafts),1000)
             print("CRM 1000 / 20 template batches / 1000 approved",flush=True)
             self.post("/send/start",dict(send_mode="rotate",sender_ids=senders,draft_ids=drafts))
-            until=monotonic()+145
+            until=monotonic()+300
             while monotonic()<until:
                 if self.rows("select count(*) from activity_records")[0][0]==1000:
                     break

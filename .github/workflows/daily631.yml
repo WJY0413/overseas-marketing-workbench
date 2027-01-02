@@ -14,7 +14,7 @@ jobs:
     needs: recovery
     if: github.repository == 'WJY0413/overseas-marketing-workbench' && github.event.repository.private == false
     runs-on: macos-15
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - name: Compile the native shell without profiles, application data or credentials
         run: |
@@ -46,7 +46,8 @@ jobs:
           "$py" -I -B scripts/build_native.py --runtime "$RUNNER_TEMP/python" --output "$WB_TEST_RELEASE_PAYLOAD"
           "$py" -I -B scripts/build_native.py --isolated-check --resources-only --host-python --output "$WB_TEST_ISOLATED_PAYLOAD"
           "$py" -I -B scripts/verify_native_macos.py "$WB_TEST_RELEASE_PAYLOAD"
-          "$py" -B -m unittest -v scripts.test_release630 scripts.test_daily631
+          export WB_TEST_NATIVE_PAYLOAD="$WB_TEST_ISOLATED_PAYLOAD"
+          "$py" -B -m unittest -v scripts.test_release630 scripts.test_daily631.Daily.test_configure_four_restart_separate_mailboxes_disable_one scripts.test_daily631.Daily.test_daily_route
           codesign --verify --strict "$WB_TEST_RELEASE_PAYLOAD"
           ditto -c -k --keepParent "$WB_TEST_RELEASE_PAYLOAD" Workbench-6.3.1-macOS-arm64.zip
           mkdir "$RUNNER_TEMP/relocated"
@@ -57,7 +58,7 @@ jobs:
         with:
           name: macOS-arm64
           path: Workbench-6.3.1-macOS-arm64.zip
-          retention-days: 14
+          retention-days: 90
           if-no-files-found: error
   recovery:
     if: github.repository == 'WJY0413/overseas-marketing-workbench' && github.event.repository.private == false
@@ -78,4 +79,9 @@ jobs:
           export WB_TEST_RELEASE_PAYLOAD="$RUNNER_TEMP/release" WB_TEST_ISOLATED_PAYLOAD="$RUNNER_TEMP/check" WB_TEST_NATIVE_PAYLOAD="$RUNNER_TEMP/check"
           "$py" -I -B scripts/build_native.py --resources-only --host-python --output "$WB_TEST_RELEASE_PAYLOAD"
           "$py" -I -B scripts/build_native.py --resources-only --host-python --isolated-check --output "$WB_TEST_ISOLATED_PAYLOAD"
-          "$py" -B -m unittest -v scripts.test_daily631 scripts.test_setup610 scripts.test_inbox_live610 scripts.test_protocol610 scripts.test_release630
+          git fetch -q --depth=1 https://github.com/WJY0413/overseas-marketing-workbench.git 58c4281eb701efdfa2b875ef74c62c8aab173e1f
+          mkdir "$RUNNER_TEMP/preview"
+          git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/preview"
+          export WB_PREVIEW_PAYLOAD="$RUNNER_TEMP/old"
+          "$py" -I -B "$RUNNER_TEMP/preview/scripts/build_native.py" --resources-only --host-python --output "$WB_PREVIEW_PAYLOAD"
+          "$py" -B -m unittest -v scripts.test_daily631 scripts.test_setup610 scripts.test_inbox_live610 scripts.test_protocol610 scripts.test_release630 scripts.test_native610

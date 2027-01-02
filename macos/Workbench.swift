@@ -109,6 +109,53 @@ final class Workbench: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
             fail("找不到应用内程序或 Python 运行时。请核对安装包。")
             return
         }
+        let old = install.profile.deletingLastPathComponent()
+            .appendingPathComponent("Workbench-6.1.0-Native-RC/data/workbench.db")
+        if install.profile.lastPathComponent == "Workbench-6.3",
+           !FileManager.default.fileExists(atPath: install.profile.path),
+           FileManager.default.fileExists(atPath: old.path) {
+            guard !CommandLine.arguments.contains("--background") else {
+                NSApp.terminate(nil)
+                return
+            }
+            let prompt = NSAlert()
+            prompt.messageText = "是否从 Mac 预览版导入本地业务库？"
+            prompt.informativeText = "请先退出旧版并处理待发及结果未明的邮件。导入会保留原库和发送历史，停用发件邮箱与自动跟进，清除新库中的发件授权，暂停队列。收件账号和外部库需重新设置。选择全新开始会建立独立空库，此后不再提示。"
+            prompt.addButton(withTitle: "导入业务库")
+            prompt.addButton(withTitle: "全新开始")
+            prompt.addButton(withTitle: "稍后再说并退出")
+            switch prompt.runModal() {
+            case .alertFirstButtonReturn:
+                message.stringValue = "正在导入本地业务库并校验…"
+                let task = Process()
+                task.executableURL = install.python
+                task.arguments = install.arguments("--import-preview")
+                task.currentDirectoryURL = install.host.deletingLastPathComponent()
+                task.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": install.profile.path]
+                task.standardError = FileHandle.nullDevice
+                task.terminationHandler = { [weak self] process in
+                    DispatchQueue.main.async {
+                        guard let self = self, !self.quitting else { return }
+                        guard process.terminationStatus == 0 else {
+                            self.fail("未完成导入。请检查旧版是否已退出、旧队列是否还有待发或结果未知的邮件，以及磁盘空间和资料目录。请保留旧库。")
+                            return
+                        }
+                        message.stringValue = "正在打开 Workbench…"
+                        self.startWorkspace(install)
+                    }
+                }
+                do { try task.run() } catch { fail("无法启动本机导入。原库保留。") }
+                return
+            case .alertSecondButtonReturn: break
+            default:
+                NSApp.terminate(nil)
+                return
+            }
+        }
+        startWorkspace(install)
+    }
+
+    private func startWorkspace(_ install: Installation) {
         // Start WebKit and the service concurrently. No readiness polling.
         start(install)
         guard !failed else { return }

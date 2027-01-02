@@ -437,6 +437,72 @@ def serve(ui, agent, listener):
 
 
 
+def import_preview(profile):
+    """Explicit first launch only. No old authorizations, dispatch or overwrite."""
+    import fcntl
+    import shutil
+    import sqlite3
+    from contextlib import closing
+    from app.services.cadence_defaults import CADENCE_SETTING_KEY
+
+    if not release_bundle() or profile.name != "Workbench-6.3" or not profile.is_absolute():
+        raise ValueError("Expected the standard new profile")
+    old = profile.parent / "Workbench-6.1.0-Native-RC"
+    data = old / "data"
+    marker = old / ".native-profile"
+    lock = data / "desktop.lock"
+    source = data / "workbench.db"
+    for path in (old, data):
+        private(path, stat.S_ISDIR)
+    for path in (marker, lock, source):
+        private(path, stat.S_ISREG)
+    if marker.read_text() != MARKER:
+        raise ValueError("Unknown profile")
+    os.umask(0o077)
+    with lock.open("rb") as lease:
+        fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        for ext in ("-wal", "-journal"):
+            side = Path(str(source)+ext)
+            if side.is_symlink() or (side.exists() and side.stat().st_size):
+                raise ValueError("Close and checkpoint preview first")
+        # Reserve the destination exclusively. Marker last, so no other launcher
+        # can open a partly migrated profile, including on an interrupted import.
+        profile.mkdir(mode=0o700)
+        try:
+            target = profile / "data"
+            target.mkdir(mode=0o700)
+            with closing(sqlite3.connect(source.as_uri()+"?mode=ro&immutable=1",uri=True)) as src, \
+                 closing(sqlite3.connect(target/"workbench.db")) as db:
+                src.backup(db)
+                db.execute("PRAGMA trusted_schema=OFF")
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='trigger' LIMIT 1").fetchone():
+                    raise ValueError("Custom source schema")
+                if (db.execute("SELECT 1 FROM email_drafts WHERE status IN "
+                               "('queued','sending','send_unknown') LIMIT 1").fetchone()
+                        or db.execute("SELECT 1 FROM queue_handoff_runs WHERE status IN "
+                                      "('pending','running') LIMIT 1").fetchone()):
+                    raise ValueError("Resolve pending or uncertain deliveries first")
+                db.execute("PRAGMA secure_delete=ON")
+                with db:
+                    db.execute("UPDATE sender_accounts SET smtp_password_encrypted=NULL,"
+                               "password_env=NULL,is_active=0")
+                    db.execute("UPDATE email_drafts SET status='pending_review',approved_at=NULL,"
+                               "scheduled_at=NULL WHERE status='approved'")
+                    db.execute("INSERT OR REPLACE INTO app_settings(key,value,updated_at) "
+                               "VALUES('queue_paused','true',CURRENT_TIMESTAMP)")
+                    db.execute("UPDATE app_settings SET value=json_set(value,'$.enabled',json('false')) "
+                               "WHERE key=? AND json_valid(value)", (CADENCE_SETTING_KEY,))
+                db.execute("VACUUM")
+                if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                    raise ValueError("Damaged database")
+            (target/"native-setup.json").write_text(json.dumps(
+                dict(version=1, step="home", accounts={}, imported_preview=True)))
+            (profile/".native-profile").write_text(MARKER)
+        except BaseException:
+            shutil.rmtree(profile)
+            raise
+
+
 def backup_profile(profile):
     """Explicit, offline pre-upgrade backup. No implicit restore or external libraries."""
     from desktop import single_instance
@@ -488,10 +554,12 @@ def fail_walk(error):
 
 if __name__ == "__main__":
     sys.path[:0] = [str(ROOT), str(ROOT.parent / "packages")]
-    if len(sys.argv) != 3 or sys.argv[1] not in ("--serve", "--mcp", "--agent-host", "--backup"):
+    if len(sys.argv) != 3 or sys.argv[1] not in ("--serve", "--mcp", "--agent-host", "--backup", "--import-preview"):
         raise SystemExit("Expected native role and absolute profile path")
     profile = Path(sys.argv[2])
-    if sys.argv[1] == "--backup":
+    if sys.argv[1] == "--import-preview":
+        import_preview(profile)
+    elif sys.argv[1] == "--backup":
         print(backup_profile(profile))
     elif sys.argv[1] == "--mcp":
         import runpy

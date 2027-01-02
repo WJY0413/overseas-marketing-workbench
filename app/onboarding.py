@@ -266,7 +266,8 @@ def _render(request, step, form, pairs, error):
     if step == "send" and local:
         values.setdefault("email", local[-1])
     owner = getattr(request.app.state, "watcher", None)
-    data = dict(managed=bool(cfg.workbench_idle_account), chosen=state.get("background", []),
+    data = dict(imported=state.get("imported_preview") and state["step"] != "done",
+                managed=bool(cfg.workbench_idle_account), chosen=state.get("background", []),
                 running=tuple(owner.workers) if owner else (), step=step, values=values, error=error, local=local, accounts=list(cfg.workbench_inboxes),
                 pairs=pairs[:8] or [("09:30", "11:30"), ("14:00", "16:30")],
                 saved=request.query_params.get("saved") if not error else "")

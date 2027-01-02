@@ -66,7 +66,10 @@
   {% if step == 'home' %}
     <img src="/static/workbench.png" width="76" height="76" alt="">
     <h1>{{ title }}</h1>
-    <p>从添加邮箱开始，或先熟悉工作区。每一步都可以跳过。</p>
+    {% if imported %}
+    <p role="status">已导入预览版业务库。请核对客户和历史记录。发件账号已停用，队列已暂停，原审批需复核。</p>
+    <p>请重新添加收件账号，并到<a href="/senders">发件邮箱</a>填写各自授权码后逐一启用。外部库、附件路径和签名请单独确认。</p>
+    {% else %}<p>从添加邮箱开始，或先熟悉工作区。每一步都可以跳过。</p>{% endif %}
     <nav class="card list" aria-label="选择设置">
       <a href="/welcome?step=receive">{{ row('mail','添加收件邮箱','管理本机收件配置 · 已添加 ' ~ accounts|length ~ ' 个' if accounts else '连接已有邮箱，按需收取邮件') }}</a>
       <a href="/welcome?step=send">{{ row('clock','设置发信时段','选择发件邮箱、市场时区、每日上限和发送间隔') }}</a>
