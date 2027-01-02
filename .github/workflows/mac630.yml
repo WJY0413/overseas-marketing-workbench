@@ -1,0 +1,26 @@
+name: Workbench macOS 630.1 compile
+on:
+  push:
+    branches: [codex/6.1.0-coldpath]
+    paths:
+      - macos/Workbench.swift
+      - .github/workflows/mac630.yml
+permissions: {}
+jobs:
+  compile:
+    if: github.repository == 'WJY0413/overseas-marketing-workbench' && github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 6
+    steps:
+      - name: Compile the native shell without profiles, application data or credentials
+        run: |
+          set -eu
+          git init -q
+          git fetch -q --depth=1 https://github.com/WJY0413/overseas-marketing-workbench.git "$GITHUB_SHA"
+          git show "$GITHUB_SHA":macos/Workbench.swift >Workbench.swift
+          arch=$(uname -m)
+          sw_vers
+          xcrun swiftc --version
+          xcrun swiftc -swift-version 5 -parse-as-library -target "$arch-apple-macosx13.0" -O -framework AppKit -framework WebKit Workbench.swift -o Workbench
+          otool -L Workbench
+          shasum -a 256 Workbench Workbench.swift
