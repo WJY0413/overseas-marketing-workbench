@@ -16,7 +16,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PROGRAM = {"desktop.py", "workbench_mcp.py", "VERSION", "requirements-py312.lock"}
-NATIVE = {"macos/Workbench.swift", "macos/native_host.py", "scripts/build_native.py",
+NATIVE = {"LICENSE", "macos/Workbench.swift", "macos/native_host.py", "scripts/build_native.py",
           "plugins/workbench/__init__.py", "plugins/workbench/plugin.yaml"}
 
 
@@ -135,6 +135,7 @@ def stage(target, runtime=None, resources_only=False, isolated_check=False):
             shutil.copyfile(src, dest)
     shutil.copyfile(files["macos/native_host.py"], program / "native_host.py")
     # The plugin stays inside the bundle for explicit registration. No host edits.
+    shutil.copyfile(files["LICENSE"], resources / "LICENSE")
     plugin = resources / "integrations/workbench"
     plugin.mkdir(parents=True)
     for name in ("plugins/workbench/__init__.py", "plugins/workbench/plugin.yaml", "app/agent_client.py"):

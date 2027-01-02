@@ -25,6 +25,10 @@ def deny(event,args):
 sys.addaudithook(deny)
 class Sink:
     def __init__(self,host,port,**kw):
+        import ssl
+        ctx = kw["context"]
+        assert ctx.check_hostname and ctx.verify_mode == ssl.CERT_REQUIRED
+        assert ctx.cert_store_stats()["x509_ca"] > 0
         assert host=='smtp.invalid' and port==465
     def __enter__(self): return self
     def __exit__(self,*args): return False

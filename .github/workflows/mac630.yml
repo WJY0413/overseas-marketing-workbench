@@ -24,3 +24,34 @@ jobs:
           xcrun swiftc -swift-version 5 -parse-as-library -target "$arch-apple-macosx13.0" -O -framework AppKit -framework WebKit Workbench.swift -o Workbench
           otool -L Workbench
           shasum -a 256 Workbench Workbench.swift
+      - name: Build Apple Silicon application with pinned relocatable runtime and wheels
+        run: |
+          set -eu
+          test "$(uname -m)" = arm64
+          git checkout -q --detach FETCH_HEAD
+          curl -fsSL --retry 2 'https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-aarch64-apple-darwin-install_only_stripped.tar.gz' -o "$RUNNER_TEMP/runtime.tar.gz"
+          cd "$RUNNER_TEMP"
+          echo '608715a9847420a9928bdf8d2fb8138b85fdd688880a5f957c25513160597255  runtime.tar.gz' | shasum -a 256 -c -
+          tar xzf runtime.tar.gz
+          py="$RUNNER_TEMP/python/bin/python3.12"
+          "$py" -I -m pip download --no-deps --only-binary=:all: -r "$GITHUB_WORKSPACE/requirements-py312.lock" -d wheels
+          (cd wheels && shasum -a 256 -c "$GITHUB_WORKSPACE/macos/arm64-wheels.sha256")
+          "$py" -I -m pip install --no-deps --no-index --find-links wheels -r "$GITHUB_WORKSPACE/requirements-py312.lock"
+          cd "$GITHUB_WORKSPACE"
+          export WB_TEST_RELEASE_PAYLOAD="$RUNNER_TEMP/Workbench.app" WB_TEST_ISOLATED_PAYLOAD="$RUNNER_TEMP/Check"
+          "$py" -I -B scripts/build_native.py --runtime "$RUNNER_TEMP/python" --output "$WB_TEST_RELEASE_PAYLOAD"
+          "$py" -I -B scripts/build_native.py --isolated-check --resources-only --host-python --output "$WB_TEST_ISOLATED_PAYLOAD"
+          "$py" -I -B scripts/verify_native_macos.py "$WB_TEST_RELEASE_PAYLOAD"
+          "$py" -B -m unittest -v scripts.test_release630
+          codesign --verify --strict "$WB_TEST_RELEASE_PAYLOAD"
+          ditto -c -k --keepParent "$WB_TEST_RELEASE_PAYLOAD" Workbench-6.3.0-macOS-arm64.zip
+          mkdir "$RUNNER_TEMP/relocated"
+          ditto -x -k Workbench-6.3.0-macOS-arm64.zip "$RUNNER_TEMP/relocated"
+          "$py" -I -B scripts/verify_native_macos.py "$RUNNER_TEMP/relocated/Workbench.app"
+          shasum -a 256 Workbench-6.3.0-macOS-arm64.zip
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: macOS-arm64
+          path: Workbench-6.3.0-macOS-arm64.zip
+          retention-days: 1
+          if-no-files-found: error

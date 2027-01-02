@@ -304,6 +304,11 @@ def run(profile, agent_only=False):
     os.environ.update(HOME=str(profile), PATH="/usr/bin:/bin:/usr/sbin:/sbin",
                       WORKBENCH_DATA_DIR=str(data), DRY_RUN_EMAIL="true", DATABASE_URL="",
                       WORKBENCH_NATIVE_SETUP="1", WORKBENCH_AGENT_WRITE="false")
+    # A relocatable OpenSSL build may have no system CA file. Use the
+    # verified CA bundle already packaged with this application for mail TLS.
+    ca = ROOT.parent / "packages/certifi/cacert.pem"
+    if ca.is_file():
+        os.environ["SSL_CERT_FILE"] = str(ca)
     if not release_bundle():
         os.environ.update(BOUNCE_SCAN_ENABLED="false", BD_DATABASE_SQLITE_PATH="",
                           BD_DATABASE_JSON_PATH="", LINKEDIN_MASTER_SQLITE_PATH="")
