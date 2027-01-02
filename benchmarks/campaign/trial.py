@@ -22,6 +22,9 @@ from measure import measure
 from contextlib import nullcontext
 
 headless = "--headless-core" in sys.argv
+residency = "--residency" in sys.argv
+if residency:
+    assert headless and "--cost" in sys.argv and "--exit-probe" not in sys.argv
 if not headless:
     from live_fixture import engine
     from playwright.sync_api import sync_playwright
@@ -170,6 +173,9 @@ def run(browser):
     if sys.platform == "darwin" and "--cost" in sys.argv:
         from host_cost import HostProbe
         host = HostProbe(proc)
+    if residency:
+        snap("pre_idle")
+        time.sleep(5)
     snap("inbox")
     if browser:
         start = now()
@@ -295,7 +301,7 @@ def run(browser):
             return  # trial finally stops only its own synthetic worker
         end = now()
         if headless:
-            for seconds in (3, 10, 30, 60):
+            for seconds in ((3, 10, 30, 60, 300) if residency else (3, 10, 30, 60)):
                 time.sleep(max(0, end + seconds - now()))
                 snap(f"idle{seconds}")
         else:
@@ -303,6 +309,19 @@ def run(browser):
         snap("settled")
         emit("after", samples=[timed_read() for _ in range(20)])
         snap("reused")
+        if residency:
+            assert Inbox.listening.wait(10)
+            assert not scalar("SELECT count(*) FROM inbox_headers")
+            t = now()
+            Inbox.total = 50
+            Inbox.push.set()
+            while scalar("SELECT count(*) FROM inbox_headers") != 50:
+                assert elapsed(t) < 10000
+                time.sleep(.01)
+            emit("background_index", ms=elapsed(t), sessions=Inbox.sessions,
+                 count=scalar("SELECT count(*) FROM inbox_headers"), commands=mail_flow.commands)
+            assert Inbox.listening.wait(10)
+            snap("received_idle")
         if host is not None:
             emit("host", summary=host.finish(), samples=host.samples)
         assert samples and all(isinstance(ms, float) for _, ms in samples)
