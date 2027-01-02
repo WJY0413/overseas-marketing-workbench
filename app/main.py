@@ -2529,6 +2529,29 @@ def resume_queue(session: Session = Depends(get_session)):
     )
 
 
+@app.post("/inbox/confirm-reply")
+def confirm_inbox_reply(account: str = Form(...), item: int = Form(...),
+                        draft_id: int = Form(...), confirm: str = Form(""),
+                        session: Session = Depends(get_session)):
+    from app.services import inbox
+    from urllib.parse import urlencode
+
+    note = "未修改，请重新核对当前邮箱、回复和发送记录。"
+    with QUEUE_PROCESSING_LOCK:
+        try:
+            match = inbox.reply_candidate(account, item) if confirm == "yes" else None
+        except inbox.MailError:
+            match = None
+        if match and match["draft_id"] == draft_id:
+            company = session.get(Company, match["company_id"])
+            if company and not is_no_go_company(company):
+                mark_replied(draft_id, session)
+                note = "已确认客户回复，停止该公司后续营销跟进。"
+            elif company:
+                note = "该公司已停止跟进，保留原有状态。"
+    return RedirectResponse("/inbox?" + urlencode(dict(account=account, item=item, note=note)), 303)
+
+
 @app.post("/drafts/{draft_id}/mark-replied")
 def mark_replied(draft_id: int, session: Session = Depends(get_session)):
     draft = session.get(EmailDraft, draft_id)

@@ -4,6 +4,8 @@ on:
     branches: [codex/6.3.1-daily]
     paths:
       - scripts/test_daily631.py
+      - .github/workflows/daily631.yml
+      - scripts/**
       - app/**
       - macos/**
 permissions: {}
@@ -11,7 +13,7 @@ jobs:
   compile:
     if: github.repository == 'WJY0413/overseas-marketing-workbench' && github.event.repository.private == false
     runs-on: macos-15
-    timeout-minutes: 6
+    timeout-minutes: 12
     steps:
       - name: Compile the native shell without profiles, application data or credentials
         run: |
@@ -56,3 +58,23 @@ jobs:
           path: Workbench-6.3.1-macOS-arm64.zip
           retention-days: 14
           if-no-files-found: error
+  recovery:
+    if: github.repository == 'WJY0413/overseas-marketing-workbench' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Synthetic four-account flow and local protocol faults
+        run: |
+          set -eu
+          git init -q
+          git fetch -q --depth=1 https://github.com/WJY0413/overseas-marketing-workbench.git "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          python3.12 -m venv "$RUNNER_TEMP/test"
+          py="$RUNNER_TEMP/test/bin/python"
+          "$py" -I -m pip install --no-deps --only-binary=:all: -r requirements-py312.lock
+          export HOME="$RUNNER_TEMP/home" WORKBENCH_DATA_DIR="$RUNNER_TEMP/data" DRY_RUN_EMAIL=true BOUNCE_SCAN_ENABLED=false
+          mkdir "$HOME"
+          export WB_TEST_RELEASE_PAYLOAD="$RUNNER_TEMP/release" WB_TEST_ISOLATED_PAYLOAD="$RUNNER_TEMP/check" WB_TEST_NATIVE_PAYLOAD="$RUNNER_TEMP/check"
+          "$py" -I -B scripts/build_native.py --resources-only --host-python --output "$WB_TEST_RELEASE_PAYLOAD"
+          "$py" -I -B scripts/build_native.py --resources-only --host-python --isolated-check --output "$WB_TEST_ISOLATED_PAYLOAD"
+          "$py" -B -m unittest -v scripts.test_setup610 scripts.test_inbox_live610 scripts.test_protocol610 scripts.test_release630 scripts.test_daily631

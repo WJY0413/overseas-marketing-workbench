@@ -307,6 +307,37 @@ def message(account, item):
         return dict(row)
 
 
+def reply_candidate(account, item):
+    """A received From header is untrusted. Only suggest a unique local match."""
+    from email.utils import getaddresses
+    from sqlite3 import OperationalError
+
+    row = message(account, item)
+    addresses = getaddresses([row["sender"]])
+    if len(addresses) != 1 or "@" not in addresses[0][1]:
+        return None
+    address = addresses[0][1]
+    try:
+        with transaction() as db:
+            matches = db.execute(
+                """SELECT r.draft_id,r.company_id,c.standard_company_name AS company,
+                          r.subject,r.recipient_email,c.status,c.is_blacklisted
+                   FROM activity_records r
+                   JOIN companies c ON c.company_id=r.company_id
+                   JOIN email_drafts d ON d.draft_id=r.draft_id AND d.company_id=r.company_id
+                   WHERE r.sender_email=? COLLATE NOCASE AND r.recipient_email=? COLLATE NOCASE
+                     AND r.smtp_status='sent' AND d.status='sent'
+                   ORDER BY r.sent_at DESC,r.activity_id DESC LIMIT 2""",
+                (account, address),
+            ).fetchall()
+    except OperationalError:
+        # Empty mailbox-only profiles and legacy databases do not have dispatch tables.
+        return None
+    if len(matches) != 1:
+        return None
+    return dict(matches[0])
+
+
 def mark(account, item, unread):
     row = message(account, item)
     with transaction() as db:

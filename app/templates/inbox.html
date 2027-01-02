@@ -45,6 +45,21 @@
 <h2>{{ selected.subject or '无主题' }}</h2><p>{{ selected.sender }} · {{ selected.stamp }}</p>
 <form class="mail-tools" method="post"><input type="hidden" name="account" value="{{ account }}"><input type="hidden" name="item" value="{{ selected.id }}">
 <button class="secondary" name="action" value="read">标为已读</button><button class="secondary" name="action" value="unread">标为未读</button></form>
+{% if candidate %}
+<details><summary>核对客户回复 · {{ candidate.company }}</summary>
+<p>本账号曾向 {{ candidate.recipient_email }} 发送「{{ candidate.subject }}」。发件地址不能证明身份，请核对正文，排除退信和自动回复。</p>
+{% if candidate.status == "replied" %}<p>公司已标记回复。</p>
+{% elif not candidate.is_blacklisted %}
+<form method="post" action="/inbox/confirm-reply">
+<input type="hidden" name="account" value="{{ account }}">
+<input type="hidden" name="item" value="{{ selected.id }}">
+<input type="hidden" name="draft_id" value="{{ candidate.draft_id }}">
+<label><input type="checkbox" name="confirm" value="yes" required>已核实，停止该公司后续营销跟进</label>
+<button>确认客户已回复</button>
+</form>
+{% endif %}</details>
+{% else %}<p>没有唯一匹配的发信记录，可到<a href="/send-records">发送记录</a>核对。</p>{% endif %}
+<a href="/rules">查看跟进规则和生成待审核草稿</a>
 {% if content %}<pre>{{ content.text }}</pre>
 {% if content.truncated %}<p>正文超过 512 KiB，仅显示开头。</p>{% endif %}
 {% for file in content.files %}<a class="mail-row" href="/inbox/file?account={{ account|urlencode }}&item={{ selected.id }}&section={{ file.section }}">下载 {{ file.name }} · {{ file.size }} B</a>{% endfor %}{% endif %}

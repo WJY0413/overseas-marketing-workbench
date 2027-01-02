@@ -46,12 +46,14 @@ def install(app, templates):
             # Sample before the read so a commit racing rendering cannot be lost.
             revision, watch, ended = owner.workers[account].channel.view()
         rows, thread, content, selected = [], [], None, None
+        candidate = None
         try:
             if account:
                 rows = inbox.search(account, q, before, unread)
             if item:
                 selected = inbox.message(account, item)
                 thread = inbox.thread(account, item)
+                candidate = inbox.reply_candidate(account, item)
                 content = inbox.read(account, item)
         except inbox.MailError as exc:
             note = str(exc)
@@ -67,6 +69,7 @@ def install(app, templates):
             account=account,
             base=base,
             selected=selected,
+            candidate=candidate,
             thread=thread,
             content=content,
             note=note,
