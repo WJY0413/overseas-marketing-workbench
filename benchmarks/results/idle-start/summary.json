@@ -1,0 +1,861 @@
+{
+  "chromium": {
+    "rc3b": {
+      "n": 20,
+      "misses": 10,
+      "means": {
+        "health": 494.899,
+        "idle_minus_health": 171.412,
+        "driver_gap": 1.04,
+        "navigation_to_visible": 367.773,
+        "total": 1035.124
+      },
+      "health_range": [
+        188.332,
+        897.209
+      ],
+      "p50_p95_ms": {
+        "health": [
+          358.57,
+          864.658
+        ],
+        "idle_minus_health": [
+          156.268,
+          285.177
+        ],
+        "driver_gap": [
+          0.135,
+          4.564
+        ],
+        "navigation_to_visible": [
+          377.929,
+          450.451
+        ],
+        "total": [
+          963.082,
+          1416.824
+        ],
+        "idle_at": [
+          514.838,
+          1001.494
+        ],
+        "visit_at": [
+          518.137,
+          1001.613
+        ]
+      },
+      "rank_n": {
+        "10": 90,
+        "19": 75,
+        "20": 103
+      },
+      "misses_n": [
+        3,
+        18,
+        62,
+        75,
+        103,
+        131,
+        146,
+        175,
+        246,
+        259
+      ],
+      "already_late": {
+        "health": [],
+        "idle_at": [
+          62,
+          103
+        ],
+        "visit_at": [
+          62,
+          103
+        ]
+      },
+      "deadline": {
+        "True": {
+          "n": 10,
+          "misses": 10,
+          "means": {
+            "health": 751.447,
+            "idle_minus_health": 148.849,
+            "driver_gap": 0.568,
+            "navigation_to_visible": 346.693,
+            "total": 1247.557
+          },
+          "health_range": [
+            417.407,
+            897.209
+          ]
+        },
+        "False": {
+          "n": 10,
+          "misses": 0,
+          "means": {
+            "health": 238.352,
+            "idle_minus_health": 193.974,
+            "driver_gap": 1.512,
+            "navigation_to_visible": 388.854,
+            "total": 822.692
+          },
+          "health_range": [
+            188.332,
+            358.57
+          ]
+        }
+      },
+      "runs_first_in_pair": {
+        "True": {
+          "n": 10,
+          "misses": 6,
+          "means": {
+            "health": 520.664,
+            "idle_minus_health": 182.783,
+            "driver_gap": 1.241,
+            "navigation_to_visible": 363.286,
+            "total": 1067.974
+          },
+          "health_range": [
+            212.395,
+            897.209
+          ]
+        },
+        "False": {
+          "n": 10,
+          "misses": 4,
+          "means": {
+            "health": 469.134,
+            "idle_minus_health": 160.04,
+            "driver_gap": 0.839,
+            "navigation_to_visible": 372.261,
+            "total": 1002.274
+          },
+          "health_range": [
+            188.332,
+            864.658
+          ]
+        }
+      },
+      "earlier_cold_engine": {
+        "True": {
+          "n": 10,
+          "misses": 7,
+          "means": {
+            "health": 599.604,
+            "idle_minus_health": 159.428,
+            "driver_gap": 0.547,
+            "navigation_to_visible": 338.358,
+            "total": 1097.936
+          },
+          "health_range": [
+            188.332,
+            861.805
+          ]
+        },
+        "False": {
+          "n": 10,
+          "misses": 3,
+          "means": {
+            "health": 390.195,
+            "idle_minus_health": 183.396,
+            "driver_gap": 1.533,
+            "navigation_to_visible": 397.189,
+            "total": 972.312
+          },
+          "health_range": [
+            212.395,
+            897.209
+          ]
+        }
+      },
+      "round_0_to_9": {
+        "True": {
+          "n": 10,
+          "misses": 7,
+          "means": {
+            "health": 626.571,
+            "idle_minus_health": 164.572,
+            "driver_gap": 0.984,
+            "navigation_to_visible": 371.947,
+            "total": 1164.074
+          },
+          "health_range": [
+            188.332,
+            897.209
+          ]
+        },
+        "False": {
+          "n": 10,
+          "misses": 3,
+          "means": {
+            "health": 363.228,
+            "idle_minus_health": 178.251,
+            "driver_gap": 1.096,
+            "navigation_to_visible": 363.599,
+            "total": 906.174
+          },
+          "health_range": [
+            212.395,
+            790.801
+          ]
+        }
+      },
+      "omit_driver_gap": {
+        "misses": 10,
+        "p95": 1416.711
+      },
+      "omit_health_to_visit": {
+        "misses": 9,
+        "p95": 1146.006
+      }
+    },
+    "rc3c": {
+      "n": 20,
+      "misses": 14,
+      "means": {
+        "health": 622.686,
+        "idle_minus_health": 134.393,
+        "driver_gap": 0.814,
+        "navigation_to_visible": 367.266,
+        "total": 1125.158
+      },
+      "health_range": [
+        191.048,
+        967.582
+      ],
+      "p50_p95_ms": {
+        "health": [
+          760.389,
+          949.492
+        ],
+        "idle_minus_health": [
+          121.893,
+          189.324
+        ],
+        "driver_gap": [
+          0.151,
+          3.118
+        ],
+        "navigation_to_visible": [
+          335.087,
+          556.814
+        ],
+        "total": [
+          1136.452,
+          1384.311
+        ],
+        "idle_at": [
+          885.984,
+          1050.875
+        ],
+        "visit_at": [
+          886.143,
+          1050.951
+        ]
+      },
+      "rank_n": {
+        "10": 260,
+        "19": 217,
+        "20": 204
+      },
+      "misses_n": [
+        17,
+        48,
+        61,
+        76,
+        89,
+        117,
+        145,
+        176,
+        204,
+        217,
+        260,
+        273,
+        304,
+        317
+      ],
+      "already_late": {
+        "health": [],
+        "idle_at": [
+          145,
+          204,
+          217,
+          317
+        ],
+        "visit_at": [
+          145,
+          204,
+          217,
+          317
+        ]
+      },
+      "deadline": {
+        "True": {
+          "n": 14,
+          "misses": 14,
+          "means": {
+            "health": 795.514,
+            "idle_minus_health": 131.077,
+            "driver_gap": 0.218,
+            "navigation_to_visible": 312.417,
+            "total": 1239.226
+          },
+          "health_range": [
+            522.634,
+            967.582
+          ]
+        },
+        "False": {
+          "n": 6,
+          "misses": 0,
+          "means": {
+            "health": 219.421,
+            "idle_minus_health": 142.13,
+            "driver_gap": 2.204,
+            "navigation_to_visible": 495.247,
+            "total": 859.001
+          },
+          "health_range": [
+            191.048,
+            248.228
+          ]
+        }
+      },
+      "runs_first_in_pair": {
+        "True": {
+          "n": 10,
+          "misses": 8,
+          "means": {
+            "health": 694.54,
+            "idle_minus_health": 144.915,
+            "driver_gap": 1.025,
+            "navigation_to_visible": 347.143,
+            "total": 1187.623
+          },
+          "health_range": [
+            191.048,
+            949.492
+          ]
+        },
+        "False": {
+          "n": 10,
+          "misses": 6,
+          "means": {
+            "health": 550.832,
+            "idle_minus_health": 123.871,
+            "driver_gap": 0.602,
+            "navigation_to_visible": 387.389,
+            "total": 1062.694
+          },
+          "health_range": [
+            203.249,
+            967.582
+          ]
+        }
+      },
+      "earlier_cold_engine": {
+        "True": {
+          "n": 10,
+          "misses": 5,
+          "means": {
+            "health": 490.739,
+            "idle_minus_health": 139.054,
+            "driver_gap": 0.928,
+            "navigation_to_visible": 395.664,
+            "total": 1026.385
+          },
+          "health_range": [
+            191.048,
+            829.869
+          ]
+        },
+        "False": {
+          "n": 10,
+          "misses": 9,
+          "means": {
+            "health": 754.633,
+            "idle_minus_health": 129.732,
+            "driver_gap": 0.7,
+            "navigation_to_visible": 338.867,
+            "total": 1223.931
+          },
+          "health_range": [
+            242.082,
+            967.582
+          ]
+        }
+      },
+      "round_0_to_9": {
+        "True": {
+          "n": 10,
+          "misses": 7,
+          "means": {
+            "health": 621.12,
+            "idle_minus_health": 151.953,
+            "driver_gap": 0.619,
+            "navigation_to_visible": 364.866,
+            "total": 1138.558
+          },
+          "health_range": [
+            208.581,
+            843.607
+          ]
+        },
+        "False": {
+          "n": 10,
+          "misses": 7,
+          "means": {
+            "health": 624.251,
+            "idle_minus_health": 116.833,
+            "driver_gap": 1.008,
+            "navigation_to_visible": 369.666,
+            "total": 1111.758
+          },
+          "health_range": [
+            191.048,
+            967.582
+          ]
+        }
+      },
+      "omit_driver_gap": {
+        "misses": 14,
+        "p95": 1384.235
+      },
+      "omit_health_to_visit": {
+        "misses": 13,
+        "p95": 1221.993
+      }
+    },
+    "pair_counts": {
+      "c_faster": 7,
+      "same_faster_version_health_total": 16
+    }
+  },
+  "webkit": {
+    "rc3b": {
+      "n": 20,
+      "misses": 3,
+      "means": {
+        "health": 354.633,
+        "idle_minus_health": 98.988,
+        "driver_gap": 0.228,
+        "navigation_to_visible": 394.485,
+        "total": 848.334
+      },
+      "health_range": [
+        172.311,
+        511.663
+      ],
+      "p50_p95_ms": {
+        "health": [
+          381.026,
+          510.867
+        ],
+        "idle_minus_health": [
+          100.567,
+          137.255
+        ],
+        "driver_gap": [
+          0.125,
+          0.59
+        ],
+        "navigation_to_visible": [
+          377.596,
+          529.718
+        ],
+        "total": [
+          850.001,
+          1062.046
+        ],
+        "idle_at": [
+          453.941,
+          611.998
+        ],
+        "visit_at": [
+          454.072,
+          612.119
+        ]
+      },
+      "rank_n": {
+        "10": 239,
+        "19": 154,
+        "20": 195
+      },
+      "misses_n": [
+        11,
+        154,
+        195
+      ],
+      "already_late": {
+        "health": [],
+        "idle_at": [],
+        "visit_at": []
+      },
+      "deadline": {
+        "True": {
+          "n": 3,
+          "misses": 3,
+          "means": {
+            "health": 447.024,
+            "idle_minus_health": 116.094,
+            "driver_gap": 0.316,
+            "navigation_to_visible": 494.597,
+            "total": 1058.031
+          },
+          "health_range": [
+            410.32,
+            482.263
+          ]
+        },
+        "False": {
+          "n": 17,
+          "misses": 0,
+          "means": {
+            "health": 338.329,
+            "idle_minus_health": 95.969,
+            "driver_gap": 0.213,
+            "navigation_to_visible": 376.819,
+            "total": 811.329
+          },
+          "health_range": [
+            172.311,
+            511.663
+          ]
+        }
+      },
+      "runs_first_in_pair": {
+        "True": {
+          "n": 10,
+          "misses": 2,
+          "means": {
+            "health": 332.579,
+            "idle_minus_health": 98.121,
+            "driver_gap": 0.222,
+            "navigation_to_visible": 395.525,
+            "total": 826.446
+          },
+          "health_range": [
+            172.937,
+            510.867
+          ]
+        },
+        "False": {
+          "n": 10,
+          "misses": 1,
+          "means": {
+            "health": 376.688,
+            "idle_minus_health": 99.855,
+            "driver_gap": 0.235,
+            "navigation_to_visible": 393.446,
+            "total": 870.223
+          },
+          "health_range": [
+            172.311,
+            511.663
+          ]
+        }
+      },
+      "earlier_cold_engine": {
+        "True": {
+          "n": 10,
+          "misses": 1,
+          "means": {
+            "health": 328.455,
+            "idle_minus_health": 98.137,
+            "driver_gap": 0.24,
+            "navigation_to_visible": 399.546,
+            "total": 826.378
+          },
+          "health_range": [
+            172.311,
+            510.867
+          ]
+        },
+        "False": {
+          "n": 10,
+          "misses": 2,
+          "means": {
+            "health": 380.812,
+            "idle_minus_health": 99.838,
+            "driver_gap": 0.216,
+            "navigation_to_visible": 389.424,
+            "total": 870.29
+          },
+          "health_range": [
+            207.8,
+            511.663
+          ]
+        }
+      },
+      "round_0_to_9": {
+        "True": {
+          "n": 10,
+          "misses": 2,
+          "means": {
+            "health": 353.383,
+            "idle_minus_health": 100.47,
+            "driver_gap": 0.211,
+            "navigation_to_visible": 388.62,
+            "total": 842.684
+          },
+          "health_range": [
+            172.937,
+            482.263
+          ]
+        },
+        "False": {
+          "n": 10,
+          "misses": 1,
+          "means": {
+            "health": 355.884,
+            "idle_minus_health": 97.505,
+            "driver_gap": 0.245,
+            "navigation_to_visible": 400.351,
+            "total": 853.985
+          },
+          "health_range": [
+            172.311,
+            511.663
+          ]
+        }
+      },
+      "omit_driver_gap": {
+        "misses": 3,
+        "p95": 1061.91
+      },
+      "omit_health_to_visit": {
+        "misses": 0,
+        "p95": 924.655
+      }
+    },
+    "rc3c": {
+      "n": 20,
+      "misses": 4,
+      "means": {
+        "health": 392.453,
+        "idle_minus_health": 97.992,
+        "driver_gap": 0.27,
+        "navigation_to_visible": 415.561,
+        "total": 906.276
+      },
+      "health_range": [
+        228.346,
+        580.674
+      ],
+      "p50_p95_ms": {
+        "health": [
+          393.953,
+          493.415
+        ],
+        "idle_minus_health": [
+          97.967,
+          116.049
+        ],
+        "driver_gap": [
+          0.123,
+          0.587
+        ],
+        "navigation_to_visible": [
+          405.249,
+          495.809
+        ],
+        "total": [
+          897.908,
+          1022.212
+        ],
+        "idle_at": [
+          495.649,
+          589.367
+        ],
+        "visit_at": [
+          495.764,
+          589.519
+        ]
+      },
+      "rank_n": {
+        "10": 53,
+        "19": 12,
+        "20": 112
+      },
+      "misses_n": [
+        12,
+        25,
+        40,
+        112
+      ],
+      "already_late": {
+        "health": [],
+        "idle_at": [],
+        "visit_at": []
+      },
+      "deadline": {
+        "True": {
+          "n": 4,
+          "misses": 4,
+          "means": {
+            "health": 479.577,
+            "idle_minus_health": 111.465,
+            "driver_gap": 0.324,
+            "navigation_to_visible": 463.499,
+            "total": 1054.864
+          },
+          "health_range": [
+            418.912,
+            580.674
+          ]
+        },
+        "False": {
+          "n": 16,
+          "misses": 0,
+          "means": {
+            "health": 370.672,
+            "idle_minus_health": 94.623,
+            "driver_gap": 0.257,
+            "navigation_to_visible": 403.576,
+            "total": 869.128
+          },
+          "health_range": [
+            228.346,
+            433.803
+          ]
+        }
+      },
+      "runs_first_in_pair": {
+        "True": {
+          "n": 10,
+          "misses": 1,
+          "means": {
+            "health": 366.989,
+            "idle_minus_health": 93.651,
+            "driver_gap": 0.114,
+            "navigation_to_visible": 418.944,
+            "total": 879.697
+          },
+          "health_range": [
+            228.346,
+            493.415
+          ]
+        },
+        "False": {
+          "n": 10,
+          "misses": 3,
+          "means": {
+            "health": 417.917,
+            "idle_minus_health": 102.332,
+            "driver_gap": 0.426,
+            "navigation_to_visible": 412.178,
+            "total": 932.854
+          },
+          "health_range": [
+            369.203,
+            580.674
+          ]
+        }
+      },
+      "earlier_cold_engine": {
+        "True": {
+          "n": 10,
+          "misses": 1,
+          "means": {
+            "health": 378.576,
+            "idle_minus_health": 93.396,
+            "driver_gap": 0.153,
+            "navigation_to_visible": 418.596,
+            "total": 890.721
+          },
+          "health_range": [
+            236.467,
+            433.803
+          ]
+        },
+        "False": {
+          "n": 10,
+          "misses": 3,
+          "means": {
+            "health": 406.33,
+            "idle_minus_health": 102.587,
+            "driver_gap": 0.387,
+            "navigation_to_visible": 412.526,
+            "total": 921.83
+          },
+          "health_range": [
+            228.346,
+            580.674
+          ]
+        }
+      },
+      "round_0_to_9": {
+        "True": {
+          "n": 10,
+          "misses": 4,
+          "means": {
+            "health": 407.159,
+            "idle_minus_health": 96.959,
+            "driver_gap": 0.411,
+            "navigation_to_visible": 430.843,
+            "total": 935.371
+          },
+          "health_range": [
+            228.346,
+            580.674
+          ]
+        },
+        "False": {
+          "n": 10,
+          "misses": 0,
+          "means": {
+            "health": 377.747,
+            "idle_minus_health": 99.024,
+            "driver_gap": 0.13,
+            "navigation_to_visible": 400.279,
+            "total": 877.18
+          },
+          "health_range": [
+            236.467,
+            433.803
+          ]
+        }
+      },
+      "omit_driver_gap": {
+        "misses": 4,
+        "p95": 1021.625
+      },
+      "omit_health_to_visit": {
+        "misses": 1,
+        "p95": 929.224
+      }
+    },
+    "pair_counts": {
+      "c_faster": 6,
+      "same_faster_version_health_total": 14
+    }
+  },
+  "diagnostic_only": {
+    "n": 16,
+    "throttles": 0,
+    "range": {
+      "leader_wait_at_health": [
+        0.447,
+        37.264
+      ],
+      "response_minus_request": [
+        4,
+        23.9
+      ],
+      "max_snapshot": [
+        0.272,
+        2.806
+      ]
+    },
+    "mean_health": {
+      "chromium": {
+        "CW": 549.175,
+        "WC": 863.495
+      },
+      "webkit": {
+        "CW": 332.608,
+        "WC": 410.234
+      }
+    }
+  }
+}

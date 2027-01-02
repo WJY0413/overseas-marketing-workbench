@@ -1,0 +1,16 @@
+{
+  "checkpoint": "fe080b2bf7ac4ba8a38e003b5b0664d0cf601215",
+  "formal_sha256": "33b571c863601ff4e1e0fb2dcdad403eff13d9f5396d0e204b74c87d97dd3d77",
+  "reason": "The existing cold series separates health time strongly in Chromium but not in WebKit. It cannot split startup work from scheduling or first navigation from layout verification. Both engines were launched in only one order.",
+  "scope": "One diagnostic invocation. Four consecutive blocks with both headless engines launched before timing. At most 16 serial trials. No pilot, replacements, acceptance statistics, tuning or retries. Stop on error. Each version occurs first and second under each launch order in each engine.",
+  "columns": ["launch order", "first pair", "second pair"],
+  "blocks": [
+    ["CW", "CBC", "WCB"],
+    ["WC", "CCB", "WBC"],
+    ["WC", "WCB", "CBC"],
+    ["CW", "WBC", "CCB"]
+  ],
+  "legend": "C/W in launch order or initial of a pair means Chromium/WebKit. BC and CB are the order of RC3b and RC3c. No other receive modes interleaved. Block, previous activities, filesystem caches and host time remain potential confounds.",
+  "endpoint": "Unchanged live_fixture.trial and receive50.run_page idle_start. Local fake IMAP, preexisting 50 headers. New service, context, blank page, profile and data each trial. Both gates then driven navigation and original two-frame visibility test.",
+  "extra": "Stopwatch marks only in disposable fixture launcher, driver samples after spawn, at HTTP success, before and after visit, and after visibility. Record service CPU, leader scheduling, VM steal ticks and cgroup throttle counters. Read browser navigation timing only after the original endpoint. Never pool with formal data or infer causal speedup."
+}

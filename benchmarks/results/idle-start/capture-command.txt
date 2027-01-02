@@ -1,0 +1,22 @@
+set -euC
+umask 077
+test "$(git rev-parse HEAD)" = fe080b2bf7ac4ba8a38e003b5b0664d0cf601215
+out=benchmarks/results/idle-start
+. /workspace/next/live/env
+lab=$(mktemp -d)
+mkdir -p "$lab/home/cache" "$lab/home/conf"
+export HOME="$lab/home" XDG_CACHE_HOME="$lab/home/cache" XDG_CONFIG_HOME="$lab/home/conf"
+export DRY_RUN_EMAIL=true WORKBENCH_DATA_DIR="$lab/data"
+python -B -c 'import ctypes; ctypes.CDLL("libGLESv2.so.2")'
+(
+date -u +%FT%TZ
+sha256sum benchmarks/idle_start_probe.py "$out/design.json" benchmarks/results/live/samples.jsonl
+ret=0
+python -B benchmarks/idle_start_probe.py >"$out/probe.jsonl" 2>"$out/driver.txt" || ret=$?
+echo exit_code=$ret
+date -u +%FT%TZ
+wc -l < "$out/probe.jsonl"
+sha256sum "$out/probe.jsonl" "$out/driver.txt"
+exit "$ret"
+) >"$out/run.txt"
+cat "$out/run.txt" "$out/driver.txt"
