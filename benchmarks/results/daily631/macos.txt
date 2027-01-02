@@ -1,0 +1,19 @@
+2027-01-02T16:24:01.0537830Z Image: macos-26-arm64
+2027-01-02T16:24:02.0265240Z ProductVersion:		26.7.3
+2027-01-02T16:24:07.9901610Z 4b80b750633bb49ebfa2a6fef641efe4f1e9d721
+2027-01-02T16:25:03.4167300Z {"archs": ["arm64"], "macOS": "26.7.3", "bundle_id": "local.workbench.mail.native", "build": "631.1", "binary_sha256": "245d4e03f8817a4bfda9a06da3003e9dd56e8cc5e6058623223eb1d1dc5398cd", "embedded": true, "readonly_discovery": 9, "window_tested": false}
+2027-01-02T16:25:05.0853080Z test_check_identity_cannot_authorize (scripts.test_release630.NativeRelease.test_check_identity_cannot_authorize) ... ok
+2027-01-02T16:25:06.1541670Z test_offline_backup_refuses_running_or_linked_profile (scripts.test_release630.NativeRelease.test_offline_backup_refuses_running_or_linked_profile) ... ok
+2027-01-02T16:25:07.3934900Z test_practice_queue_is_not_promoted (scripts.test_release630.NativeRelease.test_practice_queue_is_not_promoted) ... ok
+2027-01-02T16:25:09.5171180Z test_release_live_is_explicit_reversible_and_does_not_survive_restart (scripts.test_release630.NativeRelease.test_release_live_is_explicit_reversible_and_does_not_survive_restart) ... ok
+2027-01-02T16:25:11.3717190Z test_session_config_cannot_enable_live_or_agent_writes (scripts.test_release630.NativeRelease.test_session_config_cannot_enable_live_or_agent_writes) ... ok
+2027-01-02T16:25:13.0515220Z test_configure_four_restart_separate_mailboxes_disable_one (scripts.test_daily631.Daily.test_configure_four_restart_separate_mailboxes_disable_one) ... ok
+2027-01-02T16:25:24.3506200Z CRM 1000 / 20 template batches / 1000 approved
+2027-01-02T16:27:35.9053670Z SMTP sink 4 x 250 / 1000 distinct / personalized text + one PNG each
+2027-01-02T16:27:39.5251890Z IMAP 4 replies / wrong account rejected / 4 stopped / 996 pending / no new delivery
+2027-01-02T16:27:39.7819330Z test_daily_route (scripts.test_daily631.Daily.test_daily_route) ... ok
+2027-01-02T16:27:39.7824090Z Ran 7 tests in 156.083s
+2027-01-02T16:27:48.4412460Z {"archs": ["arm64"], "macOS": "26.7.3", "bundle_id": "local.workbench.mail.native", "build": "631.1", "binary_sha256": "245d4e03f8817a4bfda9a06da3003e9dd56e8cc5e6058623223eb1d1dc5398cd", "embedded": true, "readonly_discovery": 9, "window_tested": false}
+2027-01-02T16:27:48.7206480Z 771527764fd5558eb76ec62baa6c5b9486f3240cf5384b788fd5b4c9817e2c3d  /Users/runner/work/overseas-marketing-workbench/overseas-marketing-workbench/Workbench-6.3.1-macOS-arm64.zip
+2027-01-02T16:27:53.0209540Z SHA256 digest of uploaded artifact zip is 7e403a70f44c812dc30876365e1a27c75b8395eb0b7f0717e4a19b5ff0efcb4c
+2027-01-02T16:27:53.3526800Z Artifact download URL: https://github.com/WJY0413/overseas-marketing-workbench/actions/runs/53323609787/artifacts/18475969505

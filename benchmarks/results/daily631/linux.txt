@@ -1,0 +1,44 @@
+2027-01-02T16:02:33.0287594Z Image: ubuntu-24.04
+2027-01-02T16:03:16.4559692Z Chrome 158.0.8127.88 IDLE in-place, focus, form, account switch and body OK
+2027-01-02T16:03:31.6826848Z test_idle_visible_without_navigation (scripts.test_daily_browser631.Visible.test_idle_visible_without_navigation) ... ok
+2027-01-02T16:03:32.9787797Z test_configure_four_restart_separate_mailboxes_disable_one (scripts.test_daily631.Daily.test_configure_four_restart_separate_mailboxes_disable_one) ... ok
+2027-01-02T16:03:42.9996174Z CRM 1000 / 20 template batches / 1000 approved
+2027-01-02T16:05:27.6808822Z SMTP sink 4 x 250 / 1000 distinct / personalized text + one PNG each
+2027-01-02T16:05:33.0991084Z IMAP 4 replies / wrong account rejected / 4 stopped / 996 pending / no new delivery
+2027-01-02T16:05:33.3660478Z test_daily_route (scripts.test_daily631.Daily.test_daily_route) ... ok
+2027-01-02T16:05:34.3780650Z test_offline_upgrade (scripts.test_daily631.Daily.test_offline_upgrade) ... ok
+2027-01-02T16:05:34.3917076Z test_failed_replace_preserves_state_and_rejects_links (scripts.test_setup610.Setup.test_failed_replace_preserves_state_and_rejects_links) ... ok
+2027-01-02T16:05:35.4270132Z test_legacy_is_untouched_even_on_duplicate_or_removal (scripts.test_setup610.Setup.test_legacy_is_untouched_even_on_duplicate_or_removal) ... ok
+2027-01-02T16:05:36.1833355Z test_local_save_resume_manual_refresh_and_remove (scripts.test_setup610.Setup.test_local_save_resume_manual_refresh_and_remove) ... ok
+2027-01-02T16:05:37.5674759Z test_old_business_profile_skips_and_existing_sender_form_still_works (scripts.test_setup610.Setup.test_old_business_profile_skips_and_existing_sender_form_still_works) ... ok
+2027-01-02T16:05:37.9594185Z test_sender_after_commit_progress_failure_is_not_replayed (scripts.test_setup610.Setup.test_sender_after_commit_progress_failure_is_not_replayed) ... ok
+2027-01-02T16:05:40.4696476Z test_sender_insert_matches_full_writer_and_defers_custom_schema (scripts.test_setup610.Setup.test_sender_insert_matches_full_writer_and_defers_custom_schema) ... ok
+2027-01-02T16:05:42.6223284Z test_sender_validation_duplicate_and_real_scheduler_readback (scripts.test_setup610.Setup.test_sender_validation_duplicate_and_real_scheduler_readback) ... ok
+2027-01-02T16:05:43.2935201Z test_skip_reopen_and_private_entry (scripts.test_setup610.Setup.test_skip_reopen_and_private_entry) ... ok
+2027-01-02T16:05:43.3523606Z test_client_abort_releases_wait_without_update (scripts.test_inbox_live610.LiveInbox.test_client_abort_releases_wait_without_update) ... ok
+2027-01-02T16:05:43.3539446Z test_commit_before_registration_returns_immediately (scripts.test_inbox_live610.LiveInbox.test_commit_before_registration_returns_immediately) ... ok
+2027-01-02T16:05:43.3593361Z test_concurrent_views_get_one_revision_without_blocking_publisher (scripts.test_inbox_live610.LiveInbox.test_concurrent_views_get_one_revision_without_blocking_publisher) ... ok
+2027-01-02T16:05:43.3617909Z test_stop_returns_terminal_status_even_on_early_return (scripts.test_inbox_live610.LiveInbox.test_stop_returns_terminal_status_even_on_early_return) ... ok
+2027-01-02T16:05:43.3643566Z test_transition_wakes_visible_view_only_once_and_ends (scripts.test_inbox_live610.LiveInbox.test_transition_wakes_visible_view_only_once_and_ends) ... ok
+2027-01-02T16:05:48.7045107Z test_acknowledged_and_rejected_do_not_become_unknown_after_restart (scripts.test_protocol610.Protocol.test_acknowledged_and_rejected_do_not_become_unknown_after_restart) ... ok
+2027-01-02T16:05:51.3340435Z test_lost_final_reply (scripts.test_protocol610.Protocol.test_lost_final_reply) ... ok
+2027-01-02T16:05:52.4357119Z test_check_identity_cannot_authorize (scripts.test_release630.NativeRelease.test_check_identity_cannot_authorize) ... ok
+2027-01-02T16:05:53.5183763Z test_offline_backup_refuses_running_or_linked_profile (scripts.test_release630.NativeRelease.test_offline_backup_refuses_running_or_linked_profile) ... ok
+2027-01-02T16:05:54.6829159Z test_practice_queue_is_not_promoted (scripts.test_release630.NativeRelease.test_practice_queue_is_not_promoted) ... ok
+2027-01-02T16:05:56.7527012Z test_release_live_is_explicit_reversible_and_does_not_survive_restart (scripts.test_release630.NativeRelease.test_release_live_is_explicit_reversible_and_does_not_survive_restart) ... ok
+2027-01-02T16:05:58.7585637Z test_session_config_cannot_enable_live_or_agent_writes (scripts.test_release630.NativeRelease.test_session_config_cannot_enable_live_or_agent_writes) ... ok
+2027-01-02T16:05:58.7588807Z test_background_intake_survives_view_detach_and_explicit_exit (scripts.test_native610.Native.test_background_intake_survives_view_detach_and_explicit_exit)
+2027-01-02T16:06:01.0819414Z Model orderOut by retaining the private pipe with zero UI requests. ... ok
+2027-01-02T16:06:01.0848685Z test_catalog_rejects_foreign_schema_and_rolls_back_ddl (scripts.test_native610.Native.test_catalog_rejects_foreign_schema_and_rolls_back_ddl) ... ok
+2027-01-02T16:06:02.2553604Z test_contacts_stdio_and_hermes_read_only (scripts.test_native610.Native.test_contacts_stdio_and_hermes_read_only) ... ok
+2027-01-02T16:06:02.3988990Z test_foreign_profile_and_links_fail_closed (scripts.test_native610.Native.test_foreign_profile_and_links_fail_closed) ... ok
+2027-01-02T16:06:04.4921689Z test_fresh_catalog_is_canonical_under_racing_first_access (scripts.test_native610.Native.test_fresh_catalog_is_canonical_under_racing_first_access) ... ok
+2027-01-02T16:06:11.8784513Z test_no_ui_concurrent_calls_reuse_one_owner_and_lease (scripts.test_native610.Native.test_no_ui_concurrent_calls_reuse_one_owner_and_lease) ... ok
+2027-01-02T16:06:11.9662477Z test_no_ui_rejects_foreign_endpoint (scripts.test_native610.Native.test_no_ui_rejects_foreign_endpoint) ... ok
+2027-01-02T16:06:13.3805473Z test_one_use_grant_host_origin_and_late_core (scripts.test_native610.Native.test_one_use_grant_host_origin_and_late_core) ... ok
+2027-01-02T16:06:13.4062387Z test_package_layout_and_interpreter_isolation (scripts.test_native610.Native.test_package_layout_and_interpreter_isolation) ... ok
+2027-01-02T16:06:13.5207110Z test_precompiled_inbox_survives_relocation_and_checks_source (scripts.test_native610.Native.test_precompiled_inbox_survives_relocation_and_checks_source) ... ok
+2027-01-02T16:06:15.2666480Z test_profile_lock_graceful_eof_restart_and_new_session (scripts.test_native610.Native.test_profile_lock_graceful_eof_restart_and_new_session) ... ok
+2027-01-02T16:06:17.2559455Z test_rules_read_is_lazy_but_configuration_still_requires_dispatch (scripts.test_native610.Native.test_rules_read_is_lazy_but_configuration_still_requires_dispatch) ... ok
+2027-01-02T16:06:17.2561845Z Ran 36 tests in 193.035s
+2027-01-02T16:06:17.2562264Z OK
