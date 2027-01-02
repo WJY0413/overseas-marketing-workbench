@@ -605,7 +605,7 @@ if __name__ == "__main__":
         if sys.platform != "win32":
             raise
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, str(exc), "Workbench 6.3.0", 0x30)
+        ctypes.windll.user32.MessageBoxW(None, str(exc), "Workbench 6.3.1", 0x30)
         sys.exit(12)
     except ProgramChanged as exc:
         logging.error("%s", exc)
@@ -615,7 +615,7 @@ if __name__ == "__main__":
             raise
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, f"{exc}\n\n已停止启动。请恢复原文件或重新安装程序，保留业务数据目录。",
-                                        "Workbench 6.3.0 · 文件检查", 0x10)
+                                        "Workbench 6.3.1 · 文件检查", 0x10)
         sys.exit(12)
     except Exception:
         logging.exception("Desktop launch failed")

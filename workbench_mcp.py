@@ -63,7 +63,7 @@ def dispatch(message):
         result = {
             "protocolVersion": version if version in versions else versions[-1],
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "workbench-local", "version": "6.3.0"},
+            "serverInfo": {"name": "workbench-local", "version": "6.3.1"},
         }
     elif method == "ping":
         result = {}
