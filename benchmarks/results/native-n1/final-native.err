@@ -1,0 +1,11 @@
+test_contacts_stdio_and_hermes_read_only (scripts.test_native610.Native.test_contacts_stdio_and_hermes_read_only) ... ok
+test_foreign_profile_and_links_fail_closed (scripts.test_native610.Native.test_foreign_profile_and_links_fail_closed) ... ok
+test_one_use_grant_host_origin_and_late_core (scripts.test_native610.Native.test_one_use_grant_host_origin_and_late_core) ... ok
+test_package_layout_and_interpreter_isolation (scripts.test_native610.Native.test_package_layout_and_interpreter_isolation) ... ok
+test_precompiled_inbox_survives_relocation_and_checks_source (scripts.test_native610.Native.test_precompiled_inbox_survives_relocation_and_checks_source) ... ok
+test_profile_lock_graceful_eof_restart_and_new_session (scripts.test_native610.Native.test_profile_lock_graceful_eof_restart_and_new_session) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 6.238s
+
+OK

@@ -1,0 +1,18 @@
+test_contacts_stdio_and_hermes_read_only (scripts.test_native610.Native.test_contacts_stdio_and_hermes_read_only) ... ok
+test_foreign_profile_and_links_fail_closed (scripts.test_native610.Native.test_foreign_profile_and_links_fail_closed) ... ok
+test_one_use_grant_host_origin_and_late_core (scripts.test_native610.Native.test_one_use_grant_host_origin_and_late_core) ... FAIL
+test_package_layout_and_interpreter_isolation (scripts.test_native610.Native.test_package_layout_and_interpreter_isolation) ... ok
+test_profile_lock_graceful_eof_restart_and_new_session (scripts.test_native610.Native.test_profile_lock_graceful_eof_restart_and_new_session) ... ok
+
+======================================================================
+FAIL: test_one_use_grant_host_origin_and_late_core (scripts.test_native610.Native.test_one_use_grant_host_origin_and_late_core)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/cold/scripts/test_native610.py", line 146, in test_one_use_grant_host_origin_and_late_core
+    self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 5 tests in 4.523s
+
+FAILED (failures=1)

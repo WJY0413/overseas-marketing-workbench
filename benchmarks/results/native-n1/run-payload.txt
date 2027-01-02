@@ -1,0 +1,10 @@
+begin build 2027-01-02T02:15:10Z
+end build 2027-01-02T02:15:23Z exit_code=0
+begin relocated 2027-01-02T02:15:23Z
+end relocated 2027-01-02T02:15:23Z exit_code=0
+begin native 2027-01-02T02:15:23Z
+end native 2027-01-02T02:15:36Z exit_code=0
+begin shared 2027-01-02T02:15:36Z
+end shared 2027-01-02T02:16:11Z exit_code=0
+begin first-receipt 2027-01-02T02:16:11Z
+end first-receipt 2027-01-02T02:16:26Z exit_code=0

@@ -1,0 +1,26 @@
+{
+  "source": "1ca5e505113fab697f6d0141220462a7dd602cbf",
+  "sha256sums": "12e6bc84e9c1cabdb787a72fd2928b8e728d26e48bdd58d123563e6c393b3412",
+  "source_zip": "/workspace/Workbench-6.1.0-native-1ca5e50-source.zip",
+  "source_zip_sha256": "29e18d3fef3d28a583c6d130d83ee842ac257b6e23c5456653537d5a7a2a4e26",
+  "root": "/workspace/next/mac-native-Ahskhu",
+  "before_stdlib": {
+    "file_count": 4473,
+    "bytes": 125207463,
+    "manifest_sha256": "b89dfb16c538ea0489d929539f4c540004719a26f7568dd80524533c5dddea0b"
+  },
+  "final": {
+    "file_count": 4659,
+    "bytes": 129683345,
+    "manifest_sha256": "5ef97d35c2495112c3963f69580a1de13aeddb968ed624e16bf82a31056a020d"
+  },
+  "driver": "3.12.14",
+  "system": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "host": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "cpu_max": "400000 100000",
+  "memory_max": "17179869184",
+  "visible_cpus": 5,
+  "platform_tested": "Linux Python payload only",
+  "swiftc": false,
+  "macOS": false
+}

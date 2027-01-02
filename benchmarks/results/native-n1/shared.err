@@ -1,0 +1,29 @@
+test_priority_and_safe_booleans (scripts.test_mail610.Configuration.test_priority_and_safe_booleans) ... ok
+test_hermes_and_stdio_schema (scripts.test_mail610.Mail.test_hermes_and_stdio_schema) ... ok
+test_incremental_atomic_uid_rollover_and_lazy_parts (scripts.test_mail610.Mail.test_incremental_atomic_uid_rollover_and_lazy_parts) ... ok
+test_mail_ui_escapes_body_and_disables_cross_site (scripts.test_mail610.Mail.test_mail_ui_escapes_body_and_disables_cross_site) ... /workspace/rc/lib/python3.12/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+  _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+/workspace/rc/lib/python3.12/site-packages/starlette/applications.py:239: DeprecationWarning: The `middleware` decorator is deprecated, and will be removed in version 1.0.0. Refer to https://www.starlette.io/middleware/#using-middleware for recommended approach.
+  warnings.warn(
+ok
+test_separate_sources_and_paging (scripts.test_mail610.Mail.test_separate_sources_and_paging) ... ok
+test_client_abort_releases_wait_without_update (scripts.test_inbox_live610.LiveInbox.test_client_abort_releases_wait_without_update) ... ok
+test_commit_before_registration_returns_immediately (scripts.test_inbox_live610.LiveInbox.test_commit_before_registration_returns_immediately) ... ok
+test_concurrent_views_get_one_revision_without_blocking_publisher (scripts.test_inbox_live610.LiveInbox.test_concurrent_views_get_one_revision_without_blocking_publisher) ... ok
+test_manual_entry_lock_replay_and_orm_defaults (scripts.test_readpaths610.ReadViews.test_manual_entry_lock_replay_and_orm_defaults) ... ok
+test_new_profile_and_cross_site_guard (scripts.test_readpaths610.ReadViews.test_new_profile_and_cross_site_guard) ... ok
+test_readonly_equivalence_and_first_write (scripts.test_readpaths610.ReadViews.test_readonly_equivalence_and_first_write) ... ok
+test_source_mismatch_recompiles_without_writing (scripts.test_readpaths610.ReadViews.test_source_mismatch_recompiles_without_writing) ... ok
+test_actual_plan_matches_dispatch_without_sending_or_writing (scripts.test_catalog610.Catalog.test_actual_plan_matches_dispatch_without_sending_or_writing) ... ok
+test_both_paths_use_same_immutable_writer (scripts.test_catalog610.Catalog.test_both_paths_use_same_immutable_writer) ... ok
+test_cold_views_equal_full_without_side_effects (scripts.test_catalog610.Catalog.test_cold_views_equal_full_without_side_effects) ... ok
+test_error_after_commit_is_not_replayed (scripts.test_catalog610.Catalog.test_error_after_commit_is_not_replayed) ... ok
+test_stale_concurrent_edit_commits_once (scripts.test_catalog610.Catalog.test_stale_concurrent_edit_commits_once) ... ok
+test_trigger_and_invalid_form_fall_back (scripts.test_catalog610.Catalog.test_trigger_and_invalid_form_fall_back) ... ok
+test_approval_and_restart (scripts.test_agent610.Agent.test_approval_and_restart) ... ok
+test_lost_final_reply (scripts.test_protocol610.Protocol.test_lost_final_reply) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 35.019s
+
+OK

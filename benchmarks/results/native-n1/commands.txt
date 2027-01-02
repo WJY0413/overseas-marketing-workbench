@@ -1,0 +1,20 @@
+# Historical invocation from /workspace/cold. The evidence scripts use a private lab.
+# The host paths are specific to the Linux fixture. Use native_report.py for offline checks.
+lab=$(mktemp -d /workspace/next/mac-native-XXXXXX)
+export lab
+umask 077
+mkdir -p "$lab/home" "$lab/tmp" "$lab/data"
+cp benchmarks/results/native-n1/{run-final.sh,stdlib.py,check-move.py} "$lab/"
+env -i lab="$lab" PATH="$PATH" HOME="$lab/home" TMPDIR="$lab/tmp" LANG=C.UTF-8 DRY_RUN_EMAIL=true BOUNCE_SCAN_ENABLED=false PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 WORKBENCH_DATA_DIR="$lab/data" /bin/sh "$lab/run-final.sh" >"$lab/run-final.txt" 2>&1
+
+# Earlier combined run used the same environment and run-payload.sh at the
+# intermediate builder revision, before adding stdlib precompilation.
+# Its shared regression command still applies unchanged.
+# This test enumeration never launches macOS.
+env -i PATH="$PATH" HOME="$lab/home" TMPDIR="$lab/tmp" LANG=C.UTF-8 DRY_RUN_EMAIL=true BOUNCE_SCAN_ENABLED=false PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 WORKBENCH_DATA_DIR="$lab/data" /workspace/rc/bin/python -B -m unittest -v scripts.test_mail610 scripts.test_inbox_live610 scripts.test_readpaths610 scripts.test_catalog610 scripts.test_agent610 scripts.test_protocol610
+
+# The historical /workspace/next/live/env provided these existing browser settings.
+# PLAYWRIGHT_BROWSERS_PATH=/workspace/browsers
+# LD_LIBRARY_PATH=/workspace/kit
+# PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1
+# The capture immediately redirects HOME and the XDG paths back into the private lab.

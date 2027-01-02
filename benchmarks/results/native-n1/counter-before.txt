@@ -1,0 +1,4 @@
+Readiness
+cold import observed stdlib compiles 0 CPU ms 157.72 examples []
+Relocated payload
+cold import observed stdlib compiles 138 CPU ms 908.12 examples ['asyncio/__init__.py', 'asyncio/base_events.py', 'collections/__init__.py', 'keyword.py', 'operator.py', 'reprlib.py']

@@ -1,0 +1,6 @@
+Readiness inbox.html cache hit True
+Readiness _mail.html cache hit True
+Readiness _nav.html cache hit True
+Moved inbox.html cache hit False
+Moved _mail.html cache hit False
+Moved _nav.html cache hit False
