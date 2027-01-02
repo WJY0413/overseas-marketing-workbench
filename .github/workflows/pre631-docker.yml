@@ -1,0 +1,32 @@
+name: Check pinned 631.1 Docker paths
+on:
+  push:
+    branches: [codex/6.3.1-daily]
+    paths:
+      - .github/workflows/pre631-docker.yml
+      - benchmarks/pre631/docker.sh
+permissions: {}
+jobs:
+  install:
+    if: github.repository == 'WJY0413/overseas-marketing-workbench' && github.event.repository.private == false
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: amd64}
+          - {runner: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Validate stock Compose and restart an isolated profile
+        run: |
+          set -eu
+          git init -q
+          git fetch -q --depth=1 https://github.com/WJY0413/overseas-marketing-workbench.git "$GITHUB_SHA" 4b80b750633bb49ebfa2a6fef641efe4f1e9d721
+          git show "$GITHUB_SHA":benchmarks/pre631/docker.sh >"$RUNNER_TEMP/smoke.sh"
+          git checkout -q --detach 4b80b750633bb49ebfa2a6fef641efe4f1e9d721
+          git rev-parse HEAD
+          uname -m
+          docker compose version
+          sha256sum --check --quiet SHA256SUMS.txt
+          bash "$RUNNER_TEMP/smoke.sh" "${{ matrix.arch }}"
