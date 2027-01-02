@@ -347,41 +347,17 @@ def preview_plan(form, requires_recovery):
     if not path.is_file() or path != config.data_dir.resolve() / "workbench.db":
         return None
 
-    from sqlmodel import Session
-    from sqlalchemy.exc import OperationalError
-    from app.db import engine
     from app.services.batch_planner import preview
 
-    if (
-        engine.url.get_backend_name() != "sqlite"
-        or Path(engine.url.database).resolve() != path
-    ):
-        return None
     try:
-        with Session(engine, autoflush=False) as session:
-            connection = session.connection()
-            connection.exec_driver_sql("BEGIN")
-            db = connection.connection.driver_connection
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+            db.execute("PRAGMA query_only=ON")
+            db.execute("BEGIN")
             if requires_recovery(db) or not initialized(db):
                 return None
-            # Protect the shared pool from both writes and a leaked read-only flag.
-            old = db.execute("PRAGMA query_only").fetchone()[0]
-            db.execute("PRAGMA query_only=ON")
-            try:
-                return preview(
-                    session,
-                    form.get("customer_library", ""),
-                    int(limit),
-                    before_startup=True,
-                )
-            finally:
-                if not old:
-                    try:
-                        db.execute("PRAGMA query_only=OFF")
-                    except sqlite3.Error:
-                        connection.invalidate()
-                        raise
-    except (sqlite3.OperationalError, OperationalError) as exc:
+            db.row_factory = sqlite3.Row
+            return preview(db, form.get("customer_library", ""), int(limit), before_startup=True)
+    except sqlite3.OperationalError as exc:
         # Only a pre-migration SQLite schema is eligible for the normal fallback.
         error = getattr(exc, "orig", exc)
         if str(error).startswith(("no such column:", "no such table:")):

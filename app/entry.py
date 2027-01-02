@@ -231,23 +231,29 @@ class Core:
 core = Core()
 
 
-@asynccontextmanager
-async def lifespan(app):
-    to_thread.current_default_thread_limiter().total_tokens = 8
+async def start_interactive(app):
+    """Recovery and background inbox access require an interactive owner."""
     if needs_dispatch():
         await core.activate()
     account = get_settings().workbench_idle_account
-    watcher = None
     if account:
         from app.services.idle import Watcher
 
-        watcher = Watcher(account)
-        watcher.start()
+        app.state.watcher = Watcher(account)
+        app.state.watcher.start()
+
+
+@asynccontextmanager
+async def lifespan(app):
+    to_thread.current_default_thread_limiter().total_tokens = 8
+    app.state.watcher = None
     try:
+        if not getattr(app.state, "agent_only", False):
+            await start_interactive(app)
         yield
     finally:
-        if watcher:
-            await run_in_threadpool(watcher.close)
+        if app.state.watcher:
+            await run_in_threadpool(app.state.watcher.close)
         if core.app:
             from app.main import shutdown
 

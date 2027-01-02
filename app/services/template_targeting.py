@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import re
 
-from app.models import Company, EmailTemplate
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.models import Company, EmailTemplate
 
 GENERAL_TAGS = {"", "通用", "general", "all", "*"}
 TYPE_AGENT = "代理"

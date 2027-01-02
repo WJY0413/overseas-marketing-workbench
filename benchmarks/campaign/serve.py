@@ -15,7 +15,8 @@ import fixture as f
 
 sys.path[:0] = [str(f.PROGRAM), str(f.PAY / "packages")]
 home = Path.cwd()
-probe = sys.argv[1:] == ["--profile20"]
+submit = sys.argv[1:] in (["--prepare-submit"], ["--submit-only"])
+probe = submit or sys.argv[1:] == ["--profile20"]
 port, imap = (0, 0) if probe else map(int, sys.argv[1:])
 assert (home / "data/workbench.db").is_file() and home.parent == f.DIR and not (home / ".env").exists()
 assert os.environ["WORKBENCH_DATA_DIR"] == str(home / "data") and os.environ["HOME"] == str(home)
@@ -125,11 +126,21 @@ inbox.connect = connect
 import uvicorn
 
 from app import scheduler
+if sys.platform == "darwin":
+    # Simulated time needs no system power assertion. Leave the subprocess ban on.
+    from app.services import power_awake
+    power_awake._is_supported = lambda: False
+
 from app.entry import app
 from app.services import queue
 
 # Only interval draws use a local seeded PRNG. Production distribution/guards run unchanged.
 queue.random = random.Random(f.SEED)
+if submit:
+    from submit_probe import probe as submit_probe
+    print(json.dumps(submit_probe(sys.argv[1] == "--prepare-submit")))
+    raise SystemExit(0)
+
 if probe:
     # No HTTP or scheduled background work during the separate call-count probe.
     from profile20 import measure_calls

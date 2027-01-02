@@ -2,12 +2,14 @@
 
 import sqlite3
 from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from threading import BoundedSemaphore
 
 from app.config import get_settings
 
 _slots = BoundedSemaphore(3)
+agent_read = ContextVar("agent_read", default=False)
 
 
 def database():
@@ -28,7 +30,14 @@ def database():
 
 @contextmanager
 def transaction():
-    with _slots, closing(sqlite3.connect(database(), timeout=4)) as db, db:
+    path = database()
+    readonly = agent_read.get()
+    if readonly:
+        # Even first use must not create a database or initialize an index.
+        path = path.as_uri() + "?mode=ro" if path.exists() else ":memory:"
+    with _slots, closing(sqlite3.connect(path, timeout=4, uri=readonly)) as db, db:
+        if readonly:
+            db.execute("PRAGMA query_only=ON")
         db.row_factory = sqlite3.Row
         yield db
 

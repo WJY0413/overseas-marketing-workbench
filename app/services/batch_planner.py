@@ -13,12 +13,15 @@ from collections.abc import Iterator
 from datetime import datetime, timedelta
 from heapq import merge
 
-from sqlalchemy import func
-from sqlalchemy.orm import load_only
-from sqlmodel import Session, select
+import sqlite3
+from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
-from app.models import Company, Contact, EmailDraft, EmailTemplate, SendRecord, Suppression, TemplateRotationPolicy
-from app.services.no_go_companies import is_no_go_company
+if TYPE_CHECKING:
+    from sqlmodel import Session
+    from app.models import Company, Contact, Suppression, TemplateRotationPolicy
+
+from app.services.crm_rules import is_no_go_company
 from app.services.email_quality import validate_contact_email
 from app.services.crm_rules import email_match_key, primary_contact_rank
 from app.services.rotation import (
@@ -60,7 +63,7 @@ def _company_is_no_go(company: Company) -> bool:
     return is_no_go_company(company)
 
 
-_SuppressionIndex = dict[str, list[tuple[int, Suppression]]]
+_SuppressionIndex = dict[str, list[tuple[int, "Suppression"]]]
 
 
 def _is_suppressed(contact: Contact, suppressions: _SuppressionIndex) -> bool:
@@ -94,9 +97,26 @@ def _eligible_primary_contact(
     return contact, None
 
 
+def _rows(db, sql, params=(), *, dates=()):
+    """Stream projections from the cold SQLite snapshot with ORM-equivalent dates."""
+    for row in db.execute(sql, params):
+        item = SimpleNamespace(**row)
+        for name in dates:
+            if row[name] is not None:
+                setattr(item, name, datetime.fromisoformat(row[name]))
+        yield item
+
+
 def _latest_successes(session: Session, *, company_since: datetime | None = None,
                       recipient_since: datetime | None = None) -> tuple[dict[str, datetime], dict[str, datetime], dict[str, set[int]]]:
     """Limit cooldown maps to their windows. Template exclusions cover all history."""
+    if isinstance(session, sqlite3.Connection):
+        records = _rows(session, """SELECT company_id,recipient_email,template_id,smtp_status,
+                           sent_at,activity_date FROM activity_records""", dates=("sent_at", "activity_date"))
+        return _history_maps(records, company_since, recipient_since)
+    from sqlmodel import select
+    from app.models import SendRecord
+
     history = select(
         SendRecord.company_id, SendRecord.recipient_email, SendRecord.template_id,
         SendRecord.smtp_status, SendRecord.sent_at, SendRecord.activity_date,
@@ -131,12 +151,21 @@ def _primary_contacts(session: Session, company_ids: list[str]) -> dict[str, Con
     best: dict[str, Contact] = {}
     if not company_ids:
         return best
-    contacts = session.exec(
-        select(Contact.id, Contact.company_id, Contact.email, Contact.is_primary,
-               Contact.priority_contact_rank, Contact.email_send_status, Contact.priority_roll_status)
-        .where(Contact.company_id.in_(company_ids), Contact.status == "active")
-        .execution_options(yield_per=PLANNER_BATCH_SIZE)
-    )
+    if isinstance(session, sqlite3.Connection):
+        marks = ",".join("?" for _ in company_ids)
+        contacts = _rows(session, f"""SELECT contact_id id,company_id,primary_email email,
+                is_primary,priority_contact_rank,email_send_status,priority_roll_status
+                FROM contacts WHERE company_id IN ({marks}) AND contact_status='active'""", company_ids)
+    else:
+        from sqlmodel import select
+        from app.models import Contact
+
+        contacts = session.exec(
+            select(Contact.id, Contact.company_id, Contact.email, Contact.is_primary,
+                   Contact.priority_contact_rank, Contact.email_send_status, Contact.priority_roll_status)
+            .where(Contact.company_id.in_(company_ids), Contact.status == "active")
+            .execution_options(yield_per=PLANNER_BATCH_SIZE)
+        )
     for contact in contacts:
         previous = best.get(contact.company_id)
         if previous is None or primary_contact_rank(contact) < primary_contact_rank(previous):
@@ -148,18 +177,32 @@ def _planner_candidates(
     session: Session, customer_library: str, active_company_ids: set[str],
     latest_company_success: dict[str, datetime], company_cooldown_cutoff: datetime,
 ) -> Iterator[tuple[Company, Contact | None, str | None]]:
-    companies = session.exec(
-        select(Company.id, Company.name, Company.country, Company.company_type, Company.source,
-               Company.notes, Company.company_intro, Company.status, Company.is_blacklisted)
-        .where(
-            (func.lower(func.trim(func.coalesce(Company.customer_library, ""))) == "terminal")
-            if customer_library == "terminal" else
-            (func.lower(func.trim(func.coalesce(Company.customer_library, ""))) != "terminal")
+    if isinstance(session, sqlite3.Connection):
+        op = "=" if customer_library == "terminal" else "!="
+        cursor = session.execute(f"""SELECT company_id id,standard_company_name name,country,
+                   company_type,source,company_remark notes,company_intro,status,is_blacklisted
+                   FROM companies WHERE lower(trim(coalesce(customer_library,''))) {op} 'terminal'
+                   ORDER BY rating,standard_company_name""")
+        batches = ([SimpleNamespace(**row) for row in rows]
+                   for rows in iter(lambda: cursor.fetchmany(PLANNER_BATCH_SIZE), []))
+    else:
+        from sqlalchemy import func
+        from sqlmodel import select
+        from app.models import Company
+
+        companies = session.exec(
+            select(Company.id, Company.name, Company.country, Company.company_type, Company.source,
+                   Company.notes, Company.company_intro, Company.status, Company.is_blacklisted)
+            .where(
+                (func.lower(func.trim(func.coalesce(Company.customer_library, ""))) == "terminal")
+                if customer_library == "terminal" else
+                (func.lower(func.trim(func.coalesce(Company.customer_library, ""))) != "terminal")
+            )
+            .order_by(Company.priority, Company.name)
+            .execution_options(yield_per=PLANNER_BATCH_SIZE)
         )
-        .order_by(Company.priority, Company.name)
-        .execution_options(yield_per=PLANNER_BATCH_SIZE)
-    )
-    for batch in companies.partitions(PLANNER_BATCH_SIZE):
+        batches = companies.partitions(PLANNER_BATCH_SIZE)
+    for batch in batches:
         reasons = {}
         for company in batch:
             if company.id in active_company_ids:
@@ -186,31 +229,43 @@ def build_batch_plan(
     if customer_library not in EMAIL_PLANNER_LIBRARIES:
         raise ValueError("Email planning requires the terminal or dealer customer library.")
     started_at = utc_now()
-    policies = {
-        policy.template_id: policy
-        for policy in session.exec(select(TemplateRotationPolicy)).all()
-    }
-    template_query = select(EmailTemplate).where(
-        EmailTemplate.is_active == True, EmailTemplate.template_type == "first_touch",
-    )
-    # Backfill checks region variables in the actual source. A warm preview
-    # needs only the rotation metadata, even for multi-megabyte templates.
-    if not preview_backfill:
-        template_query = template_query.options(load_only(
-            EmailTemplate.id, EmailTemplate.name, EmailTemplate.target_countries,
-            EmailTemplate.target_types, EmailTemplate.product_tags,
-        ))
-    templates = session.exec(template_query).all()
-    if preview_backfill:
-        # Project the same startup rules without modifying a persisted policy,
-        # even when the profile still needs its first policy backfill.
-        from types import SimpleNamespace
-        from app.services.rotation import policy_values
+    if isinstance(session, sqlite3.Connection):
+        from app.catalog import _planner
+
+        if not preview_backfill:
+            raise ValueError("SQLite snapshot requires startup policy projection")
+        items = _planner(session)["template_rows"]
+        templates = [SimpleNamespace(**item["template"]) for item in items]
+        policies = {item["template"]["id"]: SimpleNamespace(**item["policy"]) for item in items}
+    else:
+        from sqlalchemy.orm import load_only
+        from sqlmodel import select
+        from app.models import EmailDraft, EmailTemplate, Suppression, TemplateRotationPolicy
 
         policies = {
-            t.id: SimpleNamespace(**policy_values(t, policies.get(t.id)))
-            for t in templates
+            policy.template_id: policy
+            for policy in session.exec(select(TemplateRotationPolicy)).all()
         }
+        template_query = select(EmailTemplate).where(
+            EmailTemplate.is_active == True, EmailTemplate.template_type == "first_touch",
+        )
+        # Backfill checks region variables in the actual source. A warm preview
+        # needs only the rotation metadata, even for multi-megabyte templates.
+        if not preview_backfill:
+            template_query = template_query.options(load_only(
+                EmailTemplate.id, EmailTemplate.name, EmailTemplate.target_countries,
+                EmailTemplate.target_types, EmailTemplate.product_tags,
+            ))
+        templates = session.exec(template_query).all()
+        if preview_backfill:
+            # Project the same startup rules without modifying a persisted policy,
+            # even when the profile still needs its first policy backfill.
+            from app.services.rotation import policy_values
+
+            policies = {
+                t.id: SimpleNamespace(**policy_values(t, policies.get(t.id)))
+                for t in templates
+            }
     enabled_templates = [
         template for template in templates
         if (policy := policies.get(template.id)) and _matches_policy_placeholder(policy)
@@ -218,14 +273,22 @@ def build_batch_plan(
     enabled_templates.sort(key=lambda item: (policies[item.id].priority, item.id or 0))
     # Preserve rule order and duplicates. The matcher still checks each expiry.
     suppressions: _SuppressionIndex = defaultdict(list)
-    rules = select(Suppression.email, Suppression.expires_at).execution_options(yield_per=PLANNER_BATCH_SIZE)
-    for index, item in enumerate(session.exec(rules)):
+    if isinstance(session, sqlite3.Connection):
+        rules = _rows(session, "SELECT email,expires_at FROM suppressions", dates=("expires_at",))
+        marks = ",".join("?" for _ in ACTIVE_DRAFT_STATUSES)
+        active_company_ids = {r[0] for r in session.execute(
+            f"SELECT company_id FROM email_drafts WHERE status IN ({marks})", tuple(ACTIVE_DRAFT_STATUSES)
+        )}
+    else:
+        rules = session.exec(select(Suppression.email, Suppression.expires_at)
+                             .execution_options(yield_per=PLANNER_BATCH_SIZE))
+        active_company_ids = set(session.exec(
+            select(EmailDraft.company_id).where(EmailDraft.status.in_(ACTIVE_DRAFT_STATUSES))
+        ).all())
+    for index, item in enumerate(rules):
         key = (item.email or "").strip().casefold()
         if key:
             suppressions[key].append((index, item))
-    active_company_ids = set(session.exec(
-        select(EmailDraft.company_id).where(EmailDraft.status.in_(ACTIVE_DRAFT_STATUSES))
-    ).all())
     company_cooldown_cutoff = started_at - timedelta(hours=COMPANY_SUCCESS_COOLDOWN_HOURS)
     recipient_cooldown_cutoff = started_at - timedelta(days=RECIPIENT_SUCCESS_COOLDOWN_DAYS)
 
@@ -318,6 +381,8 @@ def update_rotation_policy(
     priority: int,
     is_enabled: bool,
 ) -> TemplateRotationPolicy:
+    from app.models import EmailTemplate
+
     if scope not in VALID_SCOPES:
         raise ValueError("Unknown template rotation scope.")
     template = session.get(EmailTemplate, template_id, populate_existing=True)

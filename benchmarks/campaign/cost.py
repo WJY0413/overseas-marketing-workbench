@@ -29,8 +29,10 @@ def summarize(path):
 
     assert by_name["finished"]["states"] == [["sent", 1000]]
     assert by_name["verified"]["by_sender"] == {str(i): 250 for i in range(1, 5)}
-    assert by_name["received"]["visible"] == 50
-    assert by_name["browser"]["errors"] == by_name["browser"]["blocked"] == []
+    headless = "headless_core" in by_name
+    if not headless:
+        assert by_name["received"]["visible"] == 50
+        assert by_name["browser"]["errors"] == by_name["browser"]["blocked"] == []
     after = by_name["after"]["samples"]
     assert len(after) == 20
     # VmHWM and smaps (psutil) use different kernel counters. Never report a
@@ -39,6 +41,7 @@ def summarize(path):
     host = by_name.get("host", {}).get("summary", {})
     observed = max(v["service"]["rss"] for v in samples.values())
     return {
+        "planner_ms": by_name["planner"]["ms"],
         "handoff_ms": by_name["handoff"]["ms"],
         "including_plan": interval("inbox", "finished"),
         "plan_and_prep": interval("inbox", "prepared"),
@@ -50,13 +53,15 @@ def summarize(path):
         "peak_rss_mib": round(max(hwm, observed, host.get("sampled_service_peak_bytes", 0)) / 2**20, 2),
         "vmhwm_mib": round(hwm / 2**20, 2) if hwm else None,
         "host": host or None,
+        "machine": {e["stage"]: e["sample"] for e in events if e["event"] == "machine"} or None,
+        "idle_cpu_s": interval("finished", "settled")["cpu_s"],
         "generated_to_queued_ms": by_name["queued"]["from_generation_ms"],
         "queued_db_mib": round(samples["queued"]["sqlite_bytes"] / 2**20, 2),
         "service_rss_pss_mib": {k: v["mib"][:2] for k, v in samples.items()},
-        "browser_rss_pss_mib": {k: v["mib"][2:] for k, v in samples.items()},
+        "browser_rss_pss_mib": None if headless else {k: v["mib"][2:] for k, v in samples.items()},
         "first_status_after_ms": after[0],
         "after_ms": percentiles(after),
-        "web_kit_ms": {k: by_name[k]["ms"] for k in
+        "web_kit_ms": None if headless else {k: by_name[k]["ms"] for k in
                        ("inbox", "planner_visible", "revisit", "received", "open_body")},
     }
 

@@ -13,7 +13,8 @@ settings.data_dir.mkdir(parents=True, exist_ok=True)
 settings.reports_dir.mkdir(parents=True, exist_ok=True)
 
 connect_args = {"check_same_thread": False, "timeout": 30} if settings.resolved_database_url.startswith("sqlite") else {}
-pool_options = {"pool_size": 3, "max_overflow": 2} if connect_args and settings.resolved_database_url not in ("sqlite://", "sqlite:///:memory:") else {}
+# Return to the last hot SQLite page cache before warming another handle.
+pool_options = {"pool_size": 3, "max_overflow": 2, "pool_use_lifo": True} if connect_args and settings.resolved_database_url not in ("sqlite://", "sqlite:///:memory:") else {}
 engine = create_engine(settings.resolved_database_url, connect_args=connect_args,
                        pool_pre_ping=not connect_args, **pool_options)
 

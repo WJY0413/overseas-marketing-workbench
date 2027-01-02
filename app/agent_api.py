@@ -13,7 +13,7 @@ from starlette.responses import JSONResponse, RedirectResponse
 
 from app.agent_client import BY_NAME, validate
 from app.config import get_settings
-from app.mail_store import has_table, transaction
+from app.mail_store import agent_read, has_table, transaction
 from app.version import APP_VERSION
 
 _SIGNING_KEY = secrets.token_bytes(32)
@@ -356,7 +356,11 @@ def install(app, templates, core):
                 await core.activate()
                 result = await run_in_threadpool(change, op, args)
             else:
-                result = await run_in_threadpool(inspect_local, op, args)
+                token = agent_read.set(BY_NAME[name]["annotations"]["readOnlyHint"])
+                try:
+                    result = await run_in_threadpool(inspect_local, op, args)
+                finally:
+                    agent_read.reset(token)
             return JSONResponse(result, headers={"Cache-Control": "no-store"})
         except (KeyError, TypeError, ValueError, RuntimeError):
             return JSONResponse(

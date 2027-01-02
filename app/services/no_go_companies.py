@@ -8,7 +8,7 @@ from zipfile import BadZipFile
 from sqlmodel import Session, select
 
 from app.models import Company
-from app.services.crm_rules import NO_GO_STATUSES
+from app.services.crm_rules import NO_GO_STATUSES, is_no_go_company
 from app.time_utils import utc_now
 
 COMPANY_HEADER_ALIASES = {
@@ -29,9 +29,6 @@ def normalize_company_name(value: object) -> str:
 def company_match_key(value: object) -> str:
     return normalize_company_name(value).casefold()
 
-
-def is_no_go_company(company: Company) -> bool:
-    return company.is_blacklisted or (company.status or "").strip().lower() in NO_GO_STATUSES
 
 
 def _decode_text(payload: bytes) -> str:

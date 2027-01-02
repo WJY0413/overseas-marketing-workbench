@@ -1,6 +1,11 @@
+from __future__ import annotations
+
 from datetime import datetime
 
-from app.models import Suppression
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.models import Suppression
 from app.time_utils import as_utc, persisted_utc, utc_now
 
 

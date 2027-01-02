@@ -157,3 +157,7 @@ def _crm_company_rows(
             }
         )
     return rows
+
+
+def is_no_go_company(company: Company) -> bool:
+    return company.is_blacklisted or (company.status or "").strip().lower() in NO_GO_STATUSES

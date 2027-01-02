@@ -29,14 +29,20 @@ def snapshot(requires_recovery):
         if requires_recovery(db):
             return None
         # Never materialize approval snapshots or potentially large serialized ID lists.
-        row = db.execute("""SELECT handoff_id id,status,total_count,cursor,queued_count,
-                            excluded_count,batch_size,last_error,updated_at
-                         FROM queue_handoff_runs ORDER BY created_at DESC,handoff_id DESC LIMIT 1""").fetchone()
-        if row is None:
-            return progress(None)
-        item = SimpleNamespace(**row)
-        try:
-            item.updated_at = datetime.fromisoformat(item.updated_at)
-        except (ValueError, TypeError):
-            return None
-        return progress(item)
+        return latest(db)
+
+
+def latest(db):
+    """Fresh committed row only. Called with a private reader or a checked-out handle."""
+    cursor = db.execute("""SELECT handoff_id id,status,total_count,cursor,queued_count,
+                        excluded_count,batch_size,last_error,updated_at
+                     FROM queue_handoff_runs ORDER BY created_at DESC,handoff_id DESC LIMIT 1""")
+    row = cursor.fetchone()
+    if row is None:
+        return progress(None)
+    item = SimpleNamespace(**dict(zip((col[0] for col in cursor.description), row)))
+    try:
+        item.updated_at = datetime.fromisoformat(item.updated_at)
+    except (ValueError, TypeError):
+        return None
+    return progress(item)

@@ -6,7 +6,7 @@ from pathlib import Path
 from time import monotonic
 
 from app.config import get_settings
-from app.mail_store import database, has_table, transaction
+from app.mail_store import agent_read, database, has_table, transaction
 
 SIZE = 25
 
@@ -87,7 +87,8 @@ def search(source="local", query="", page=1, category="", sender_id=0):
         except (sqlite3.Error, KeyError, TypeError, OSError) as exc:
             raise ValueError("客户库不可用或查询超时，请检查只读映射。") from exc
     if source == "local":
-        setup()
+        if not agent_read.get():
+            setup()
         sql = """SELECT c.id,c.name,c.email,c.category,s.email AS sender FROM address_cards c
             LEFT JOIN sender_accounts s ON s.sender_account_id=c.sender_id
             WHERE instr(lower(c.name||' '||c.email),lower(?))"""
@@ -104,6 +105,8 @@ def search(source="local", query="", page=1, category="", sender_id=0):
             WHERE instr(lower(contact_name||' '||primary_email),lower(?)) ORDER BY contact_id DESC"""
         values = [query]
     with transaction() as db:
+        if source == "local" and agent_read.get() and not has_table(db, "address_cards"):
+            return []
         if source == "local" and not has_table(db, "sender_accounts"):
             sql = sql.replace("s.email AS sender", "NULL AS sender").replace(
                 "LEFT JOIN sender_accounts s ON s.sender_account_id=c.sender_id", ""

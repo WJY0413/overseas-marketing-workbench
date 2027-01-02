@@ -151,6 +151,60 @@ def native_connection(profile):
     return NativeConnection("127.0.0.1", timeout=45)
 
 
+def _connect(profile):
+    connection = native_connection(profile)
+    try:
+        connection.connect()
+    except BaseException:
+        connection.close()
+        raise
+    return connection
+
+
+def _native_ready(profile):
+    """Only bundled clients can cold-start. Never retry a transmitted request."""
+    from pathlib import Path
+    import plistlib
+    import subprocess
+    import threading
+    import time
+
+    try:
+        return _connect(profile)
+    except (ConnectionRefusedError, FileNotFoundError):
+        pass
+    resources = Path(__file__).resolve().parents[2]
+    host = resources / "program/native_host.py"
+    if resources.name != "Resources" or not host.is_file():
+        raise ValueError("Launch requires the installed Workbench integration")
+    info = plistlib.loads((resources.parent / "Info.plist").read_bytes())
+    if info["CFBundleIdentifier"] not in (
+        "local.workbench.mail.native.rc", "local.workbench.mail.native.rc.n620check"
+    ) or info["CFBundleVersion"] != "620.2":
+        raise ValueError("Invalid Workbench installation")
+    runtime = info["WorkbenchInterpreter"]
+    python = resources / "runtime/bin/python3.12" if runtime == "embedded" else Path(runtime)
+    if not python.is_absolute():
+        raise ValueError("Expected bundled interpreter")
+    # The host validates the profile and owns the nonblocking desktop lock.
+    # Concurrent contenders exit before opening SQLite or starting a scheduler.
+    child = subprocess.Popen(
+        [python, "-I", "-S", "-B", host, "--agent-host", profile], cwd=host.parent,
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True, close_fds=True, env={"PATH": "/usr/bin:/bin", "HOME": str(profile)},
+    )
+    threading.Thread(target=child.wait, daemon=True).start()
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        try:
+            return _connect(profile)
+        except (ConnectionRefusedError, FileNotFoundError):
+            if child.returncode not in (None, 75):
+                break
+            time.sleep(.025)
+    raise ConnectionError("Native Workbench unavailable")
+
+
 def call(name, args):
     from http.client import HTTPConnection
 
@@ -160,7 +214,7 @@ def call(name, args):
     if profile:
         if not BY_NAME[name]["annotations"]["readOnlyHint"]:
             raise ValueError("Native candidate is read only for agents")
-        connection = native_connection(profile)
+        connection = _native_ready(profile)
     else:
         token = os.environ.get("WORKBENCH_AGENT_TOKEN", "")
         if not token:

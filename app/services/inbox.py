@@ -8,7 +8,7 @@ from threading import BoundedSemaphore
 from time import monotonic
 
 from app.config import get_settings
-from app.mail_store import transaction
+from app.mail_store import agent_read, has_table, transaction
 
 PAGE = 50
 MAX_FILE = 12 * 1024 * 1024
@@ -99,6 +99,8 @@ def mailbox(account):
 
 
 def setup():
+    if agent_read.get():
+        return
     with transaction() as db:
         db.execute("""CREATE TABLE IF NOT EXISTS inbox_state(
             account TEXT PRIMARY KEY, generation INTEGER NOT NULL, high INTEGER NOT NULL)""")
@@ -272,6 +274,8 @@ def search(account, query="", before=0, unread=False):
     if unread:
         sql += " AND coalesce(h.local_unread,h.unread)=1"
     with transaction() as db:
+        if agent_read.get() and not has_table(db, "inbox_headers"):
+            return []
         return [
             dict(r)
             for r in db.execute(sql + " ORDER BY uid DESC LIMIT 50", tuple(values))
@@ -281,6 +285,8 @@ def search(account, query="", before=0, unread=False):
 def message(account, item):
     setup()
     with transaction() as db:
+        if agent_read.get() and not has_table(db, "inbox_headers"):
+            raise MailError("此邮件不在当前索引，请刷新收件箱。")
         row = db.execute(
             "SELECT h.*" + CURRENT + " AND h.id=?", (identity(account), item)
         ).fetchone()

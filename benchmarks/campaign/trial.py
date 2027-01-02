@@ -18,9 +18,13 @@ import psutil
 sys.path.insert(0, str(f.BENCHMARKS))
 
 import mail_flow
-from live_fixture import engine
 from measure import measure
-from playwright.sync_api import sync_playwright
+from contextlib import nullcontext
+
+headless = "--headless-core" in sys.argv
+if not headless:
+    from live_fixture import engine
+    from playwright.sync_api import sync_playwright
 
 # Same synthetic IMAP protocol as the existing project test. One simulated reply subject in the fictitious mailbox.
 class Inbox(mail_flow.FakeServer):
@@ -128,19 +132,20 @@ def observe(stop, samples):
 
 
 def run(browser):
-    page = browser.new_page(viewport=dict(width=1280, height=860))
-    page.set_default_timeout(30000)
-    errors = []
-    refused = []
-    page.on("pageerror", lambda e: errors.append(str(e)[:200]))
+    if browser:
+        page = browser.new_page(viewport=dict(width=1280, height=860))
+        page.set_default_timeout(30000)
+        errors = []
+        refused = []
+        page.on("pageerror", lambda e: errors.append(str(e)[:200]))
 
-    def local(route):
-        if not route.request.url.startswith(origin + "/"):
-            refused.append(urlsplit(route.request.url).scheme)
-            return route.abort()
-        route.continue_()
+        def local(route):
+            if not route.request.url.startswith(origin + "/"):
+                refused.append(urlsplit(route.request.url).scheme)
+                return route.abort()
+            route.continue_()
 
-    page.route("**/*", local)
+        page.route("**/*", local)
     start = now()
     for _ in range(500):
         if child.poll() is not None:
@@ -150,35 +155,44 @@ def run(browser):
             break
         except OSError:
             time.sleep(0.04)
-    emit("ready", ms=elapsed(start), webkit=browser.version)
+    emit("ready", ms=elapsed(start), webkit=browser.version if browser else None)
     assert scalar("select value from app_settings where key='queue_paused'") == "true"
-    start = now()
-    assert page.goto(origin + "/inbox").status == 200
-    page.locator(".mail-list").wait_for()
-    assert Inbox.listening.wait(10)
-    emit("inbox", ms=elapsed(start))
+    if browser:
+        start = now()
+        assert page.goto(origin + "/inbox").status == 200
+        page.locator(".mail-list").wait_for()
+        assert Inbox.listening.wait(10)
+        emit("inbox", ms=elapsed(start))
+    else:
+        assert Inbox.listening.wait(10)
+        emit("headless_core")
     host = None
     if sys.platform == "darwin" and "--cost" in sys.argv:
         from host_cost import HostProbe
         host = HostProbe(proc)
     snap("inbox")
-    start = now()
-    assert page.goto(origin + "/planner").status == 200
-    page.select_option("#planner-library", "dealer")
-    emit("planner_open", ms=elapsed(start))
-    t = now()
-    with page.expect_response("**/api/planner/run") as reply:
-        page.click("#run-planner")
-    plan = reply.value.json()
+    if browser:
+        start = now()
+        assert page.goto(origin + "/planner").status == 200
+        page.select_option("#planner-library", "dealer")
+        emit("planner_open", ms=elapsed(start))
+        t = now()
+        with page.expect_response("**/api/planner/run") as reply:
+            page.click("#run-planner")
+        plan = reply.value.json()
+    else:
+        t = now()
+        plan = request("/api/planner/run", dict(customer_library="dealer", limit=5000))
     emit(
         "planner",
         summary=plan.get("summary"),
         reasons=Counter(x["reason"] for x in plan.get("excluded", [])),
         ms=elapsed(t),
     )
-    page.locator("#planner-preview tbody tr").first.wait_for()
-    emit("planner_visible", visible=page.locator("#planner-preview tbody tr").count(), ms=elapsed(t))
-    page.screenshot(path=str(home / "planner.png"))
+    if browser:
+        page.locator("#planner-preview tbody tr").first.wait_for()
+        emit("planner_visible", visible=page.locator("#planner-preview tbody tr").count(), ms=elapsed(t))
+        page.screenshot(path=str(home / "planner.png"))
     approved = plan["planned"]
     assert len(approved) == 1000 and {x["contact_id"] for x in approved} == set(range(1, 1001))
     assert all(x["template_id"] == 1 and x["recipient_email"] == f.email(x["contact_id"]) for x in approved)
@@ -277,7 +291,13 @@ def run(browser):
         stop.set()
         sampler.join()
         emit("reads", samples=samples)
-        time.sleep(3)
+        end = now()
+        if headless:
+            for seconds in (3, 10, 30, 60):
+                time.sleep(max(0, end + seconds - now()))
+                snap(f"idle{seconds}")
+        else:
+            time.sleep(3)
         snap("settled")
         emit("after", samples=[timed_read() for _ in range(20)])
         snap("reused")
@@ -285,6 +305,8 @@ def run(browser):
             emit("host", summary=host.finish(), samples=host.samples)
         assert samples and all(isinstance(ms, float) for _, ms in samples)
     assert scalar("select count(*) from activity_records where activity_id>13689") == 1000
+    if not browser:
+        return
     revisit = now()
     assert page.goto(origin + "/inbox").status == 200
     page.locator(".mail-list").wait_for()
@@ -319,11 +341,11 @@ def run(browser):
     page.close()
 
 
-with sync_playwright() as pw, socketserver.ThreadingTCPServer(("127.0.0.1", 0), Inbox) as mock:
+with (nullcontext() if headless else sync_playwright()) as pw, socketserver.ThreadingTCPServer(("127.0.0.1", 0), Inbox) as mock:
     mock.daemon_threads = True
     threading.Thread(target=mock.serve_forever, args=(0.03,), daemon=True).start()
     baseline = set(psutil.Process().children(recursive=True))
-    browser = engine(pw, "webkit")
+    browser = None if headless else engine(pw, "webkit")
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -337,6 +359,10 @@ with sync_playwright() as pw, socketserver.ThreadingTCPServer(("127.0.0.1", 0), 
         PUBLIC_BASE_URL=origin,
         LANG="C.UTF-8",
     )
+    record_machine = headless and "--cost" in sys.argv and sys.platform == "darwin"
+    if record_machine:
+        from host_cost import snapshot
+        emit("machine", stage="before_service", sample=snapshot())
     with (home / "service.log").open("xb") as log:
         child = subprocess.Popen(
             [
@@ -357,9 +383,13 @@ with sync_playwright() as pw, socketserver.ThreadingTCPServer(("127.0.0.1", 0), 
         try:
             run(browser)
         finally:
-            browser.close()
+            if browser:
+                browser.close()
             if child.poll() is None:
                 child.terminate()
             child.wait(timeout=24)
             mock.shutdown()
             emit("exit", code=child.returncode)
+            if record_machine:
+                time.sleep(3)
+                emit("machine", stage="after_exit_3s", sample=snapshot())

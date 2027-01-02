@@ -6,12 +6,12 @@ import time
 import psutil
 
 
-def snapshot(proc):
+def snapshot(proc=None):
     memory = psutil.virtual_memory()
     cpu = psutil.cpu_times()
     return {
         "t": time.monotonic(),
-        "service_rss": proc.memory_info().rss,
+        "service_rss": proc.memory_info().rss if proc is not None else None,
         "memory": {key: getattr(memory, key) for key in
                    ("total", "available", "used", "active", "inactive", "wired", "free")
                    if hasattr(memory, key)},

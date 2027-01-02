@@ -51,7 +51,7 @@ class Payload:
                 raise RuntimeError("Missing native handshake")
             hello = json.loads(line)
             if (set(hello) != {"port", "grant", "version", "welcome"}
-                    or not isinstance(hello["welcome"], bool) or hello["version"] != "6.1.0"):
+                    or not isinstance(hello["welcome"], bool) or hello["version"] != self.info["CFBundleShortVersionString"]):
                 raise RuntimeError("Unexpected native handshake")
             yield hello
         finally:
@@ -120,7 +120,7 @@ class Native(unittest.TestCase):
         from scripts.build_native import stage
         p = self.payload
         self.assertEqual(p.info["CFBundleExecutable"], "Workbench")
-        self.assertEqual(p.info["CFBundleShortVersionString"], "6.1.0")
+        self.assertEqual(p.info["CFBundleShortVersionString"], "6.20")
         self.assertNotIn("NSAllowsArbitraryLoads", p.info["NSAppTransportSecurity"])
         self.assertFalse(any(f.name in {".env", "profile", "workbench.db", ".agent-token",
                                        "Workbench.command", "pip", "playwright"} for f in p.resources.rglob("*")))
@@ -234,6 +234,66 @@ for name in ('inbox.html', '_mail.html', '_nav.html', '_inbox_live.html'):
             db.execute("CREATE TABLE app_settings (key TEXT)")
             self.assertFalse(_mail_only(db))
 
+    def test_no_ui_concurrent_calls_reuse_one_owner_and_lease(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from contextlib import closing
+        from time import sleep, monotonic
+
+        p, root = self.payload, self.profile
+        path = root / "agent.sock"
+        def read(_):
+            reply = p.mcp(root, "tools/call", name="workbench_status")["result"]
+            self.assertNotIn("isError", reply)
+            self.assertTrue(json.loads(reply["content"][0]["text"])["dry_run"])
+            return path.stat().st_ino
+
+        self.assertIn("error", p.mcp(root, "tools/call", name="workbench_queue_approved"))
+        self.assertFalse(root.exists())
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            ids = set(pool.map(read, range(4)))
+        self.assertEqual(len(ids), 1)
+        self.assertEqual(path.stat().st_mode & 0o077, 0)
+        self.assertEqual((root/"ui.sock").stat().st_mode & 0o077, 0)
+        reply = p.mcp(root, "tools/call", name="workbench_contacts")["result"]
+        self.assertEqual(json.loads(reply["content"][0]["text"]), [])
+        self.assertFalse((root/"data/workbench.db").exists())
+        with p.session(root) as hello:
+            self.assertTrue(hello["welcome"])
+            self.assertIn(read(0), ids)
+            self.assertFalse(json.loads(request(hello, "/health", login(hello))[2])["core"])
+            second = p.launch(root)
+            self.assertFalse(second.communicate(input=b"", timeout=10)[0])
+            self.assertNotEqual(second.returncode, 0)
+        self.assertFalse(path.exists())
+        # A stale, private socket can be recovered only by a new lock owner.
+        with closing(socket.socket(socket.AF_UNIX)) as stale:
+            stale.bind(str(path))
+            path.chmod(0o600)
+        # The simulated stale profile requires recovery on an interactive
+        # launch. A status read must not start recovery or create tables.
+        dbfile = root/"data/workbench.db"
+        with closing(sqlite3.connect(dbfile)) as db, db:
+            db.execute("CREATE TABLE email_drafts(status TEXT)")
+            db.execute("INSERT INTO email_drafts VALUES ('sending')")
+        before = dbfile.read_bytes()
+        read(0)
+        result = p.mcp(root, "tools/call", name="workbench_queue")["result"]
+        self.assertEqual(json.loads(result["content"][0]["text"]), {"sending": 1})
+        self.assertEqual(before, dbfile.read_bytes())
+        deadline = monotonic() + 10
+        while path.exists() and monotonic() < deadline:
+            sleep(.05)
+        self.assertFalse(path.exists())
+        self.assertFalse((root/"ui.sock").exists())
+
+    def test_no_ui_rejects_foreign_endpoint(self):
+        p, root = self.payload, self.profile
+        root.mkdir(mode=0o700)
+        (root/"agent.sock").symlink_to(root/"foreign")
+        reply = p.mcp(root, "tools/call", name="workbench_status")["result"]
+        self.assertTrue(reply["isError"])
+        self.assertFalse((root/"data").exists())
+
     def test_profile_lock_graceful_eof_restart_and_new_session(self):
         with self.payload.session(self.profile) as h:
             old = login(h)
@@ -311,8 +371,12 @@ for name in ('inbox.html', '_mail.html', '_nav.html', '_inbox_live.html'):
                 self.assertEqual(set(ctx.entries), names)
                 self.assertIn("reader@example.test", ctx.entries["workbench_contacts"]({"query":"reader"}))
             self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
-        self.assertTrue(p.mcp(self.profile, "tools/call", name="workbench_status")["result"]["isError"])
+        with patch.dict(os.environ, WORKBENCH_NATIVE_PROFILE=str(self.profile)):
+            self.assertIn("reader@example.test", ctx.entries["workbench_contacts"]({"query": "reader"}))
+        inode = (self.profile/"agent.sock").stat().st_ino
+        self.assertNotIn("isError", p.mcp(self.profile, "tools/call", name="workbench_status")["result"])
         with p.session(self.profile) as h:
+            self.assertEqual((self.profile/"agent.sock").stat().st_ino, inode)
             self.assertIn(b"reader@example.test", request(h, "/address-book", login(h))[2])
 
 

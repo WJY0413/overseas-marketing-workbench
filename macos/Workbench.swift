@@ -25,7 +25,7 @@ struct Installation {
         let directory: String
         switch identity {
         case "local.workbench.mail.native.rc": directory = "Workbench-6.1.0-Native-RC"
-        case "local.workbench.mail.native.rc.n6check": directory = "Workbench-6.1.0-Native-N6-Check"
+        case "local.workbench.mail.native.rc.n620check": directory = "Workbench-6.20-Native-Check"
         default: return nil
         }
         profile = FileManager.default.homeDirectoryForCurrentUser
@@ -95,7 +95,6 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         message.autoresizingMask = [.width, .minYMargin, .maxYMargin]
         window.contentView?.addSubview(message)
         window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
 
         guard let install = Installation() else {
             fail("找不到应用内程序或 Python 运行时。请核对安装包。")
@@ -372,10 +371,13 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
 @main
 struct Launch {
     @MainActor static func main() {
-        if CommandLine.arguments.dropFirst().first == "--mcp" {
+        let args = Array(CommandLine.arguments.dropFirst())
+        if args == ["--mcp"] {
             guard let install = Installation() else { exit(1) }
             install.runMCP()
         }
+        // Never fall through to a GUI on a malformed automation invocation.
+        guard args.isEmpty || (args.count == 1 && args[0].hasPrefix("-psn_")) else { exit(64) }
         let application = NSApplication.shared
         let delegate = Workbench()
         application.setActivationPolicy(.regular)

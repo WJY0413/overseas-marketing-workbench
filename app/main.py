@@ -580,25 +580,33 @@ def _generate_drafts_for_contacts_locked(session: Session, template: EmailTempla
         "consumed_prep": 0,
     }
 
-    selected_contacts_by_company: dict[int, list[Contact]] = {}
-    seen_contact_ids: set[int] = set()
+    selected_contacts_by_company: dict[str, list[Contact]] = {}
     generated_contact_ids: set[int] = set()
-    for contact_id in contact_ids:
-        if contact_id in seen_contact_ids:
-            continue
-        seen_contact_ids.add(contact_id)
-        contact = session.get(Contact, contact_id)
+    # Preserve original selection order, including the first occurrence of a
+    # repeated ID. Limit the SQL parameter count for non-HTTP callers too.
+    def lookup(model, keys):
+        return {row.id: row for i in range(0, len(keys), DRAFT_GENERATE_BATCH_SIZE)
+                for row in session.exec(select(model).where(
+                    model.id.in_(keys[i:i + DRAFT_GENERATE_BATCH_SIZE])
+                ))}
+
+    ordered = list(dict.fromkeys(contact_ids))
+    contacts = lookup(Contact, ordered)
+    for contact_id in ordered:
+        contact = contacts.get(contact_id)
         if contact is None or contact.status != "active":
             stats["skipped"] += 1
             continue
         selected_contacts_by_company.setdefault(contact.company_id, []).append(contact)
 
+    del contacts
+    companies = lookup(Company, list(selected_contacts_by_company))
     protected_cc = PrepCC.load(session) if template.cc_enabled else None
     recipients: list[tuple[Company, Contact, list[str]]] = []
     for company_id, company_contacts in selected_contacts_by_company.items():
         contact = _preferred_contact_for_company(company_contacts)
         stats["processed"] += 1
-        company = session.get(Company, company_id)
+        company = companies.get(company_id)
         if company is None or company.status in {"replied", "unsubscribed", "paused", "blacklisted"}:
             stats["skipped"] += 1
             continue
@@ -2550,7 +2558,13 @@ def process_queue_now(session: Session = Depends(get_session)):
 @app.get("/queue/handoff/status")
 def queue_handoff_status():
     """Fresh committed progress. Open, project and close in one worker turn."""
-    from app.handoff_view import progress
+    from app.handoff_view import latest, progress
+
+    if engine.dialect.name == "sqlite":
+        with engine.connect() as connection:
+            state = latest(connection.connection.driver_connection)
+        if state is not None:
+            return JSONResponse(state, headers={"Cache-Control": "no-store"})
 
     run = QueueHandoffRun
     with Session(engine) as session:

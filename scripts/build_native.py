@@ -32,8 +32,8 @@ def sources():
             raise ValueError("Source checksum mismatch " + name)
         files[name] = p
     if (not (PROGRAM | NATIVE) <= files.keys() or "app/entry.py" not in files
-            or files["VERSION"].read_text().strip() != "6.1.0"):
-        raise ValueError("Expected complete 6.1.0 sources")
+            or files["VERSION"].read_text().strip() != "6.20"):
+        raise ValueError("Expected complete 6.20 sources")
     return files
 
 
@@ -152,7 +152,7 @@ sys.path[:0] = [str(base/'program'), str(base/'packages')]
 import native_host, desktop, uvicorn, app.entry, app.services.idle, imapclient, sqlalchemy, sqlmodel, fastapi, cryptography, lxml.etree, docx
 from cryptography.fernet import Fernet
 from app.version import APP_VERSION
-if APP_VERSION != '6.1.0':
+if APP_VERSION != '6.20':
     raise SystemExit('Wrong version')
 if sys.argv[2] == 'embedded':
     # The signed app runs with -B. Build bytecode only for standard library
@@ -179,13 +179,13 @@ if sys.argv[2] == 'embedded':
         cwd=resources)
     meta = dict(CFBundleExecutable="Workbench", CFBundleName="Workbench", CFBundleDisplayName="Workbench",
                 CFBundlePackageType="APPL", CFBundleIdentifier="local.workbench.mail.native.rc",
-                CFBundleShortVersionString="6.1.0", CFBundleVersion="610.9",
+                CFBundleShortVersionString="6.20", CFBundleVersion="620.2",
                 CFBundleDevelopmentRegion="zh_CN", LSMinimumSystemVersion="13.0",
                 NSHighResolutionCapable=True, NSPrincipalClass="NSApplication",
                 CFBundleIconFile="Workbench.icns", NSAppTransportSecurity={"NSAllowsLocalNetworking": True},
                 WorkbenchInterpreter="embedded" if runtime else str(python))
     if isolated_check:
-        meta["CFBundleIdentifier"] = "local.workbench.mail.native.rc.n6check"
+        meta["CFBundleIdentifier"] = "local.workbench.mail.native.rc.n620check"
     (contents / "Info.plist").write_bytes(plistlib.dumps(meta))
     if not resources_only:
         binary = contents / "MacOS/Workbench"
@@ -213,6 +213,6 @@ if __name__ == "__main__":
     group.add_argument("--runtime", type=Path, help="Existing relocatable CPython 3.12 install root")
     group.add_argument("--host-python", action="store_true", help="Local-only build, retain base Python path")
     parser.add_argument("--resources-only", action="store_true", help="No Swift, signing, install or launch")
-    parser.add_argument("--isolated-check", action="store_true", help="Build with a separate N6 test identity and profile")
+    parser.add_argument("--isolated-check", action="store_true", help="Build with a separate 6.20 test identity and profile")
     args = parser.parse_args()
     print(json.dumps(stage(args.output, args.runtime, args.resources_only, args.isolated_check), sort_keys=True))

@@ -248,6 +248,7 @@ def check(mode):
             assert not active()
             assert list(db.iterdump()) == before
             assert not set(sys.modules) & {
+                "sqlalchemy", "sqlmodel", "app.models",
                 "fastapi",
                 "app.main",
                 "app.scheduler",
