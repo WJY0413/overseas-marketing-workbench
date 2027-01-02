@@ -1,0 +1,11 @@
+{"stage": "interpreter", "modules": 81, "cpu_s": 0.036299648, "blocks": 28173, "KiB": {"Rss": 10108, "Pss": 6490, "Shared_Clean": 4360, "Private_Dirty": 5736, "Anonymous": 5736}}
+{"stage": "entry_catalog", "modules": 325, "cpu_s": 0.176287422, "blocks": 132526, "KiB": {"Rss": 24704, "Pss": 20618, "Shared_Clean": 4976, "Private_Dirty": 19700, "Anonymous": 19700}}
+{"stage": "fastapi", "modules": 452, "cpu_s": 0.390992323, "blocks": 194904, "KiB": {"Rss": 37464, "Pss": 31811, "Shared_Clean": 5268, "Private_Dirty": 29460, "Anonymous": 29252}}
+{"stage": "sqlalchemy", "modules": 536, "cpu_s": 0.558899113, "blocks": 260437, "KiB": {"Rss": 49164, "Pss": 42605, "Shared_Clean": 6112, "Private_Dirty": 39632, "Anonymous": 39424}}
+{"stage": "sqlmodel", "modules": 588, "cpu_s": 0.647293175, "blocks": 300156, "KiB": {"Rss": 54768, "Pss": 48207, "Shared_Clean": 6116, "Private_Dirty": 45232, "Anonymous": 45024}}
+{"stage": "models", "modules": 600, "cpu_s": 0.795676324, "blocks": 324989, "KiB": {"Rss": 58252, "Pss": 51660, "Shared_Clean": 6160, "Private_Dirty": 48672, "Anonymous": 48464}}
+{"stage": "main", "modules": 643, "cpu_s": 0.967527261, "blocks": 354068, "KiB": {"Rss": 62916, "Pss": 56276, "Shared_Clean": 6228, "Private_Dirty": 53268, "Anonymous": 53060}}
+{"stage": "started", "modules": 643, "cpu_s": 1.116705244, "blocks": 372174, "KiB": {"Rss": 66836, "Pss": 59557, "Shared_Clean": 7068, "Private_Dirty": 56344, "Anonymous": 56104}}
+{"stage": "shutdown_without_process_exit", "modules": 643, "cpu_s": 1.121644324, "blocks": 372142, "KiB": {"Rss": 66848, "Pss": 59556, "Shared_Clean": 7084, "Private_Dirty": 56336, "Anonymous": 56096}}
+{"schemas": "14c62d86449171f8f14b8b6045cc816309b3aaabddc4f81b1d7a220b146d173a", "ddl": "fb752e2135f800cc770997b48d00616b1afb5cdb64a4df4fb0fc666ec1f79e5d", "complete_before": 0, "complete_after": 19}
+{"stage": "explicit_validation", "modules": 644, "cpu_s": 1.154812018, "blocks": 376669, "KiB": {"Rss": 67644, "Pss": 60265, "Shared_Clean": 7116, "Private_Dirty": 56964, "Anonymous": 56724}}

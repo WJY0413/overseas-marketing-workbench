@@ -1,0 +1,11 @@
+{"initial_sessions": 1, "initial_fetches": ["flags"]}
+{"stage": "reopened", "elapsed": 0.6620715030003339, "rss": 32497664, "pss": 26901504, "cpu_s": 0.5900000000000001}
+{"stage": "/rules", "elapsed": 0.6876942550006788, "rss": 33087488, "pss": 27457536, "cpu_s": 0.62}
+{"stage": "/compliance", "elapsed": 0.7064780249929754, "rss": 33415168, "pss": 27724800, "cpu_s": 0.64}
+{"stage": "/api/sync/bd-database/status", "elapsed": 2.8856362179940334, "rss": 74657792, "pss": 65883136, "cpu_s": 2.8}
+{"stage": "idle10", "elapsed": 12.886812120996183, "rss": 74604544, "pss": 65752064, "cpu_s": 2.81}
+{"stage": "idle60", "elapsed": 62.88716425199527, "rss": 74604544, "pss": 65837056, "cpu_s": 2.81}
+{"stage": "idle300", "elapsed": 302.8872932539962, "rss": 74596352, "pss": 69017600, "cpu_s": 2.81}
+{"receipt_ms": 209.9951200070791, "headers": 51, "sessions": 1, "fetches": ["flags", "headers", "flags"]}
+{"stage": "received", "elapsed": 303.1253676329943, "rss": 75063296, "pss": 69483520, "cpu_s": 2.88}
+{"exit": 0, "attempts": 1000}

@@ -41,7 +41,7 @@ native_host.run(native_host.Path(sys.argv[3]))
 
 
 def main(path):
-    if not __debug__ or path.name not in ("run01","run02") or path.parent.name not in ("A","B"):
+    if not __debug__ or path.name not in ("run01","run02","run03","run04") or path.parent.name not in ("A","B"):
         raise ValueError("Expected a synthetic audit directory")
     assert (path/"roster_verified").is_file() and (path/"wire/1000.eml").is_file()
     assert json.loads((path/"audit.json").read_text())["total"]==1000
@@ -73,6 +73,7 @@ WORKBENCH_INBOXES='{"sample":{"host":"fixture.invalid","username":"fixture"}}'
                 return json.loads(request(h,"/health",auth)[2])["core"]
             def mark(stage):
                 print(json.dumps(dict(stage=stage,elapsed=monotonic()-start,**p.snap())),flush=True)
+            print(json.dumps(dict(initial_sessions=FakeServer.sessions,initial_fetches=list(commands))),flush=True)
             assert not core()
             mark("reopened")
             for route in ("/rules","/compliance","/api/sync/bd-database/status"):
@@ -90,8 +91,11 @@ WORKBENCH_INBOXES='{"sample":{"host":"fixture.invalid","username":"fixture"}}'
             while count("inbox_headers")!=51:
                 assert monotonic()-tick<10
                 sleep(.01)
-            assert FakeServer.sessions==1 and commands==["headers"]
-            print(json.dumps(dict(receipt_ms=(monotonic()-tick)*1000,headers=51,sessions=1)),flush=True)
+            print(json.dumps(dict(receipt_ms=(monotonic()-tick)*1000,headers=51,
+                                  sessions=FakeServer.sessions,fetches=list(commands))),flush=True)
+            # The campaign already received 50 messages. Both the initial sync
+            # and the incremental sync refresh flags for the previous page.
+            assert FakeServer.sessions==1 and commands==["flags","headers","flags"]
             assert count(attempts)==1000 and core()
             mark("received")
         assert not p.proc.is_running()

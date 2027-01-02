@@ -1,0 +1,11 @@
+{"stage": "interpreter", "modules": 81, "cpu_s": 0.038033856, "blocks": 28177, "KiB": {"Rss": 10116, "Pss": 6492, "Shared_Clean": 4368, "Private_Dirty": 5740, "Anonymous": 5740}}
+{"stage": "entry_catalog", "modules": 325, "cpu_s": 0.338087055, "blocks": 132516, "KiB": {"Rss": 24704, "Pss": 20618, "Shared_Clean": 4988, "Private_Dirty": 19704, "Anonymous": 19704}}
+{"stage": "fastapi", "modules": 452, "cpu_s": 0.599725716, "blocks": 194925, "KiB": {"Rss": 37764, "Pss": 31997, "Shared_Clean": 8212, "Private_Dirty": 29260, "Anonymous": 29260}}
+{"stage": "sqlalchemy", "modules": 536, "cpu_s": 0.796705072, "blocks": 260434, "KiB": {"Rss": 49420, "Pss": 42773, "Shared_Clean": 9688, "Private_Dirty": 39424, "Anonymous": 39424}}
+{"stage": "sqlmodel", "modules": 588, "cpu_s": 0.898547651, "blocks": 300155, "KiB": {"Rss": 55016, "Pss": 48367, "Shared_Clean": 9692, "Private_Dirty": 45016, "Anonymous": 45016}}
+{"stage": "models", "modules": 600, "cpu_s": 1.010232075, "blocks": 326725, "KiB": {"Rss": 58900, "Pss": 52177, "Shared_Clean": 9820, "Private_Dirty": 48756, "Anonymous": 48756}}
+{"stage": "main", "modules": 643, "cpu_s": 1.1424896, "blocks": 355934, "KiB": {"Rss": 63584, "Pss": 56811, "Shared_Clean": 9892, "Private_Dirty": 53368, "Anonymous": 53368}}
+{"stage": "started", "modules": 643, "cpu_s": 1.313190604, "blocks": 374192, "KiB": {"Rss": 67616, "Pss": 60204, "Shared_Clean": 10732, "Private_Dirty": 56556, "Anonymous": 56524}}
+{"stage": "shutdown_without_process_exit", "modules": 643, "cpu_s": 1.315045725, "blocks": 374155, "KiB": {"Rss": 67628, "Pss": 60203, "Shared_Clean": 10748, "Private_Dirty": 56548, "Anonymous": 56516}}
+{"schemas": "14c62d86449171f8f14b8b6045cc816309b3aaabddc4f81b1d7a220b146d173a", "ddl": "fb752e2135f800cc770997b48d00616b1afb5cdb64a4df4fb0fc666ec1f79e5d", "complete_before": 19, "complete_after": 19}
+{"stage": "explicit_validation", "modules": 644, "cpu_s": 1.339065897, "blocks": 376849, "KiB": {"Rss": 67872, "Pss": 60427, "Shared_Clean": 10776, "Private_Dirty": 56756, "Anonymous": 56724}}

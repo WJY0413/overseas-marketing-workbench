@@ -1,0 +1,26 @@
+{
+  "generate": {
+    "parse": 6,
+    "compile": 3,
+    "execute": 226
+  },
+  "submit": {
+    "parse": 0,
+    "compile": 0,
+    "execute": 11
+  },
+  "intake": {
+    "parse": 3,
+    "compile": 3,
+    "execute": 645
+  },
+  "dispatch": {
+    "parse": 0,
+    "compile": 0,
+    "execute": 845
+  }
+}
+{"stage": "drained", "pool": "Pool size: 3  Connections in pool: 2 Current Overflow: -1 Current Checked out connections: 0", "blocks": 401880, "sql_count": 46, "modules": 658, "Rss": 77044, "Pss": 70377, "Anonymous": 64440}
+{"stage": "original", "pool": "Pool size: 3  Connections in pool: 0 Current Overflow: -3 Current Checked out connections: 0", "blocks": 392690, "sql_count": 46, "modules": 659, "Rss": 73348, "Pss": 66674, "Anonymous": 60696}
+{"stage": "trim_again", "pool": "Pool size: 3  Connections in pool: 0 Current Overflow: -3 Current Checked out connections: 0", "blocks": 392693, "sql_count": 46, "modules": 659, "Rss": 73364, "Pss": 66688, "Anonymous": 60696}
+{"stage": "without_compiled_sql", "pool": "Pool size: 3  Connections in pool: 0 Current Overflow: -3 Current Checked out connections: 0", "blocks": 380785, "sql_count": 0, "modules": 659, "Rss": 73192, "Pss": 66516, "Anonymous": 60524}

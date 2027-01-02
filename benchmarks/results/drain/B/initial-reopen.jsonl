@@ -1,0 +1,7 @@
+{"stage": "reopened", "elapsed": 0.8511499540036311, "rss": 32497664, "pss": 26829824, "cpu_s": 0.79}
+{"stage": "/rules", "elapsed": 0.8778172320016893, "rss": 33087488, "pss": 27383808, "cpu_s": 0.8}
+{"stage": "/compliance", "elapsed": 0.8952323580015218, "rss": 33411072, "pss": 27637760, "cpu_s": 0.8200000000000001}
+{"stage": "/api/sync/bd-database/status", "elapsed": 2.588140616004239, "rss": 74698752, "pss": 66180096, "cpu_s": 2.51}
+{"stage": "idle10", "elapsed": 12.590306427999167, "rss": 74645504, "pss": 66113536, "cpu_s": 2.51}
+{"stage": "idle60", "elapsed": 62.59034722899378, "rss": 74645504, "pss": 65886208, "cpu_s": 2.51}
+{"stage": "idle300", "elapsed": 302.5906904339936, "rss": 74645504, "pss": 65748992, "cpu_s": 2.51}

@@ -1,0 +1,157 @@
+{
+  "planner_ms": 1333.59,
+  "handoff_ms": 1356.36,
+  "including_plan": {
+    "cpu_s": 84.68,
+    "elapsed_s": 141.166,
+    "one_core_pct": 59.99,
+    "status_ms": {
+      "n": 268,
+      "p50": 7.38,
+      "p95": 21.23,
+      "maximum": 40.39
+    }
+  },
+  "plan_and_prep": {
+    "cpu_s": 4.12,
+    "elapsed_s": 4.214,
+    "one_core_pct": 97.77,
+    "status_ms": null
+  },
+  "generate": {
+    "cpu_s": 12.53,
+    "elapsed_s": 12.803,
+    "one_core_pct": 97.87,
+    "status_ms": {
+      "n": 24,
+      "p50": 14.51,
+      "p95": 24.99,
+      "maximum": 25.79
+    }
+  },
+  "enqueue": {
+    "cpu_s": 25.67,
+    "elapsed_s": 27.224,
+    "one_core_pct": 94.29,
+    "status_ms": {
+      "n": 53,
+      "p50": 12.38,
+      "p95": 32.44,
+      "maximum": 40.39
+    }
+  },
+  "dispatch": {
+    "cpu_s": 42.36,
+    "elapsed_s": 96.925,
+    "one_core_pct": 43.7,
+    "status_ms": {
+      "n": 191,
+      "p50": 5.15,
+      "p95": 15.68,
+      "maximum": 35.97
+    }
+  },
+  "settle": {
+    "cpu_s": 0.85,
+    "elapsed_s": 300.151,
+    "one_core_pct": 0.28,
+    "status_ms": null
+  },
+  "including_release": {
+    "cpu_s": 85.53,
+    "elapsed_s": 441.317,
+    "one_core_pct": 19.38,
+    "status_ms": {
+      "n": 268,
+      "p50": 7.38,
+      "p95": 21.23,
+      "maximum": 40.39
+    }
+  },
+  "peak_rss_mib": 89.74,
+  "vmhwm_mib": 89.74,
+  "host": null,
+  "machine": null,
+  "idle_cpu_s": 0.85,
+  "generated_to_queued_ms": 39965.24,
+  "queued_db_mib": 40.8,
+  "service_rss_pss_mib": {
+    "pre_idle": [
+      72.97,
+      65.33
+    ],
+    "inbox": [
+      72.97,
+      65.33
+    ],
+    "prepared": [
+      79.61,
+      71.84
+    ],
+    "generated": [
+      81.47,
+      73.65
+    ],
+    "queued": [
+      84.34,
+      76.43
+    ],
+    "sent101": [
+      86.06,
+      77.39
+    ],
+    "sent501": [
+      87.79,
+      79.12
+    ],
+    "sent901": [
+      89.74,
+      81.97
+    ],
+    "finished": [
+      78.79,
+      70.99
+    ],
+    "idle3": [
+      78.79,
+      70.99
+    ],
+    "idle10": [
+      78.77,
+      70.97
+    ],
+    "idle30": [
+      78.77,
+      70.27
+    ],
+    "idle60": [
+      78.77,
+      69.9
+    ],
+    "idle300": [
+      78.77,
+      69.91
+    ],
+    "settled": [
+      78.77,
+      69.91
+    ],
+    "reused": [
+      79.02,
+      70.15
+    ],
+    "received_idle": [
+      79.33,
+      70.42
+    ]
+  },
+  "browser_rss_pss_mib": null,
+  "first_status_after_ms": 7.18,
+  "after_ms": {
+    "n": 20,
+    "p50": 2.41,
+    "p95": 4.19,
+    "maximum": 7.18
+  },
+  "web_kit_ms": null
+}
