@@ -1,0 +1,38 @@
+{
+  "application": "40cebcbca55ecbacaf13510b78b788b422afa405",
+  "prd": "073f4e22dde28b1eee97446309252f47a38f2bc7",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu_max": "400000 100000",
+  "lab": "/workspace/next/setup-lbIxzK",
+  "archive": "/workspace/Workbench-6.1.0-native-40cebcb-source.zip",
+  "resources_only": true,
+  "build_exit_code": 0,
+  "browser_exit_code": 0,
+  "archive_check_exit_code": 0,
+  "suites": {
+    "native": {
+      "tests": 12,
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "exit_code": 0
+    },
+    "shared": {
+      "tests": 20,
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0,
+      "exit_code": 0
+    },
+    "queue": {
+      "tests": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "exit_code": 0
+    }
+  },
+  "tests": 37,
+  "browser_flows": 2,
+  "macOS_tested": false
+}

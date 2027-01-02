@@ -1,0 +1,10 @@
+test_dst_windows_use_the_first_real_opening_without_moving_backwards (scripts.test_queue_safety.QueueSafetyTests.test_dst_windows_use_the_first_real_opening_without_moving_backwards) ... ok
+test_dst_daily_window_respects_a_missing_opening_after_quota_reset (scripts.test_queue_safety.QueueSafetyTests.test_dst_daily_window_respects_a_missing_opening_after_quota_reset) ... ok
+test_repeated_midnight_keeps_first_hour_sends_and_unresolved_attempts_in_quota (scripts.test_queue_safety.QueueSafetyTests.test_repeated_midnight_keeps_first_hour_sends_and_unresolved_attempts_in_quota) ... ok
+test_window_closing_during_login_defers_until_next_window (scripts.test_queue_safety.QueueSafetyTests.test_window_closing_during_login_defers_until_next_window) ... ok
+test_daily_limit_deferral_never_advances_future_schedules (scripts.test_queue_safety.QueueSafetyTests.test_daily_limit_deferral_never_advances_future_schedules) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 3.398s
+
+OK

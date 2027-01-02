@@ -1,0 +1,17 @@
+test_contacts_stdio_and_hermes_read_only (scripts.test_native610.Native.test_contacts_stdio_and_hermes_read_only) ... ok
+test_foreign_profile_and_links_fail_closed (scripts.test_native610.Native.test_foreign_profile_and_links_fail_closed) ... ok
+test_one_use_grant_host_origin_and_late_core (scripts.test_native610.Native.test_one_use_grant_host_origin_and_late_core) ... ok
+test_package_layout_and_interpreter_isolation (scripts.test_native610.Native.test_package_layout_and_interpreter_isolation) ... ok
+test_precompiled_inbox_survives_relocation_and_checks_source (scripts.test_native610.Native.test_precompiled_inbox_survives_relocation_and_checks_source) ... ok
+test_profile_lock_graceful_eof_restart_and_new_session (scripts.test_native610.Native.test_profile_lock_graceful_eof_restart_and_new_session) ... ok
+test_failed_replace_preserves_state_and_rejects_links (scripts.test_setup610.Setup.test_failed_replace_preserves_state_and_rejects_links) ... ok
+test_legacy_is_untouched_even_on_duplicate_or_removal (scripts.test_setup610.Setup.test_legacy_is_untouched_even_on_duplicate_or_removal) ... ok
+test_local_save_resume_manual_refresh_and_remove (scripts.test_setup610.Setup.test_local_save_resume_manual_refresh_and_remove) ... ok
+test_old_business_profile_skips_and_existing_sender_form_still_works (scripts.test_setup610.Setup.test_old_business_profile_skips_and_existing_sender_form_still_works) ... ok
+test_sender_validation_duplicate_and_real_scheduler_readback (scripts.test_setup610.Setup.test_sender_validation_duplicate_and_real_scheduler_readback) ... ok
+test_skip_reopen_and_private_entry (scripts.test_setup610.Setup.test_skip_reopen_and_private_entry) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 32.370s
+
+OK
