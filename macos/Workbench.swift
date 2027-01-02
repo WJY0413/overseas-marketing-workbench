@@ -57,6 +57,7 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable],
                                   backing: .buffered, defer: false)
     private var browser: WKWebView?
+    private var titleObservation: NSKeyValueObservation?
     private var child: Process?
     private var control: FileHandle?
     private var port: Int?
@@ -75,7 +76,7 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         window.isReleasedWhenClosed = false
         window.isRestorable = false
         window.center()
-        let message = NSTextField(labelWithString: "正在打开本地收件箱…")
+        let message = NSTextField(labelWithString: "正在打开 Workbench…")
         message.textColor = .secondaryLabelColor
         message.alignment = .center
         message.frame = window.contentView!.bounds
@@ -101,6 +102,17 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = true
         browser = web
+        // WebKit can publish a page's title after didFinish. Read the current
+        // view on the main queue so an older notification cannot restore a stale title.
+        titleObservation = web.observe(\.title, options: [.new]) { [weak self] _, _ in
+            DispatchQueue.main.async { self?.updateWindowTitle() }
+        }
+    }
+
+    private func updateWindowTitle() {
+        guard ready, !quitting, !failed, let web = browser, local(web.url) else { return }
+        let title = web.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        window.title = title.isEmpty ? "Workbench" : title
     }
 
     private func start(_ installation: Installation) {
@@ -199,7 +211,7 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
             window.makeFirstResponder(webView)
             ready = true
         }
-        window.title = webView.title ?? "Workbench"
+        updateWindowTitle()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
@@ -332,6 +344,7 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         if child == nil { return .terminateNow }
         quitting = true
         browser?.stopLoading()
+        titleObservation = nil
         window.contentView = nil
         browser = nil
         try? control?.close()

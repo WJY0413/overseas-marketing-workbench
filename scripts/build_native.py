@@ -176,7 +176,7 @@ if sys.argv[2] == 'embedded':
         cwd=resources)
     meta = dict(CFBundleExecutable="Workbench", CFBundleName="Workbench", CFBundleDisplayName="Workbench",
                 CFBundlePackageType="APPL", CFBundleIdentifier="local.workbench.mail.native.rc",
-                CFBundleShortVersionString="6.1.0", CFBundleVersion="610.4",
+                CFBundleShortVersionString="6.1.0", CFBundleVersion="610.5",
                 CFBundleDevelopmentRegion="zh_CN", LSMinimumSystemVersion="13.0",
                 NSHighResolutionCapable=True, NSPrincipalClass="NSApplication",
                 CFBundleIconFile="Workbench.icns", NSAppTransportSecurity={"NSAllowsLocalNetworking": True},
