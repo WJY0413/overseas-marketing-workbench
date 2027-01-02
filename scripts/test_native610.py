@@ -50,7 +50,7 @@ class Payload:
             if not line or len(line) > 512:
                 raise RuntimeError("Missing native handshake")
             hello = json.loads(line)
-            if (set(hello) != {"port", "grant", "version", "welcome"}
+            if (set(hello) - {"control"} != {"port", "grant", "version", "welcome"}
                     or not isinstance(hello["welcome"], bool) or hello["version"] != self.info["CFBundleShortVersionString"]):
                 raise RuntimeError("Unexpected native handshake")
             yield hello
@@ -108,7 +108,7 @@ class Native(unittest.TestCase):
             temp = TemporaryDirectory()
             cls.addClassCleanup(temp.cleanup)
             cls.bundle = Path(temp.name) / "Staged core"
-            stage(cls.bundle, resources_only=True)
+            stage(cls.bundle, resources_only=True, isolated_check=True)
         cls.payload = Payload(cls.bundle)
 
     def setUp(self):
@@ -212,7 +212,7 @@ native_host.run(root)
         from scripts.build_native import stage
         p = self.payload
         self.assertEqual(p.info["CFBundleExecutable"], "Workbench")
-        self.assertEqual(p.info["CFBundleShortVersionString"], "6.20")
+        self.assertEqual(p.info["CFBundleShortVersionString"], "6.3.0")
         self.assertNotIn("NSAllowsArbitraryLoads", p.info["NSAppTransportSecurity"])
         self.assertFalse(any(f.name in {".env", "profile", "workbench.db", ".agent-token",
                                        "Workbench.command", "pip", "playwright"} for f in p.resources.rglob("*")))
@@ -271,7 +271,7 @@ for name in ('inbox.html', '_mail.html', '_nav.html', '_inbox_live.html'):
 
             self.assertEqual(request(h, "/rules", cookie)[0], 200)
             self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
-            self.assertEqual(request(h, "/compliance", cookie)[0], 200)
+            self.assertEqual(request(h, "/api/sync/bd-database/status", cookie)[0], 200)
             self.assertTrue(json.loads(request(h, "/health", cookie)[2])["core"])
 
     def test_rules_read_is_lazy_but_configuration_still_requires_dispatch(self):
@@ -315,13 +315,13 @@ for name in ('inbox.html', '_mail.html', '_nav.html', '_inbox_live.html'):
             self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
             seeded = snapshot(self.profile)
             self.assertEqual(len(seeded[1]["email_templates"]), 2)
-            self.assertEqual(request(h, "/compliance", cookie)[0], 200)
+            self.assertEqual(request(h, "/api/sync/bd-database/status", cookie)[0], 200)
             self.assertTrue(json.loads(request(h, "/health", cookie)[2])["core"])
             self.assertEqual(snapshot(self.profile), seeded)
         other = self.profile.parent / "orm"
         with self.payload.session(other) as h:
             cookie = login(h)
-            self.assertEqual(request(h, "/compliance", cookie)[0], 200)
+            self.assertEqual(request(h, "/api/sync/bd-database/status", cookie)[0], 200)
             self.assertEqual(snapshot(other), seeded)
 
     def test_catalog_rejects_foreign_schema_and_rolls_back_ddl(self):

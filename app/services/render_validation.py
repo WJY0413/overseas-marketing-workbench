@@ -13,7 +13,8 @@ from jinja2 import Environment, StrictUndefined, TemplateError, meta
 
 
 UNRESOLVED_VARIABLE_RE = re.compile(r"{{\s*[^{}]+\s*}}")
-INVALID_RENDER_VALUE_RE = re.compile(r"(?<![\w])(?:None|null|NULL|undefined|Undefined|NaN)(?![\w])")
+INVALID_TOKENS = ("None", "null", "NULL", "undefined", "Undefined", "NaN")
+INVALID_RENDER_VALUE_RE = re.compile(r"\b(?:" + "|".join(INVALID_TOKENS) + r")\b")
 CJK_CHARACTER_RE = re.compile(r"[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]")
 EMPTY_FIELD_VALUES = {"", "none", "null", "undefined", "nan"}
 INVALID_REGION_FIELD_VALUES = EMPTY_FIELD_VALUES | {
@@ -243,11 +244,15 @@ def rendered_message_field_issues(
             issues.append(f"{field_name} contains a forbidden line break")
         if field_name in {"subject", "body_html", "body_text"} and ("{" in value or "}" in value):
             issues.append(f"{field_name} contains brace character(s) after rendering")
-        unresolved = sorted(set(UNRESOLVED_VARIABLE_RE.findall(value)))
+        unresolved = sorted(set(UNRESOLVED_VARIABLE_RE.findall(value))) if "{{" in value else []
         if unresolved:
             issues.append(
                 f"{field_name} contains unresolved template variable(s): {', '.join(unresolved)}"
             )
+        # Fast negative scan for large embedded images. Always run the
+        # Unicode word-boundary check on any possible match.
+        if not any(token in value for token in INVALID_TOKENS):
+            continue
         invalid_values = sorted(set(INVALID_RENDER_VALUE_RE.findall(value)))
         if invalid_values:
             issues.append(

@@ -179,8 +179,8 @@ def _native_ready(profile):
         raise ValueError("Launch requires the installed Workbench integration")
     info = plistlib.loads((resources.parent / "Info.plist").read_bytes())
     if info["CFBundleIdentifier"] not in (
-        "local.workbench.mail.native.rc", "local.workbench.mail.native.rc.n6203check"
-    ) or info["CFBundleVersion"] != "620.3":
+        "local.workbench.mail.native", "local.workbench.mail.native.n630check"
+    ) or info["CFBundleVersion"] != "630.1":
         raise ValueError("Invalid Workbench installation")
     runtime = info["WorkbenchInterpreter"]
     python = resources / "runtime/bin/python3.12" if runtime == "embedded" else Path(runtime)

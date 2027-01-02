@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 from functools import lru_cache
 
-from email_validator import EmailNotValidError, caching_resolver, validate_email
 
 
 COMMON_DOMAIN_TYPOS = {
@@ -68,6 +67,7 @@ class EmailQualityResult:
 
 @lru_cache(maxsize=1)
 def _dns_resolver():
+    from email_validator import caching_resolver
     return caching_resolver(timeout=3)
 
 
@@ -123,6 +123,7 @@ def _domain_accepts_mail(domain: str) -> tuple[str, str]:
 
 
 def validate_contact_email(email: str, check_deliverability: bool = True) -> EmailQualityResult:
+    from email_validator import EmailNotValidError, validate_email
     raw_email = email.strip()
     if not raw_email:
         return EmailQualityResult("invalid", None, "Email address is empty.")

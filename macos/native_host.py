@@ -79,6 +79,49 @@ def sockets():
                 path.unlink()
 
 
+def release_bundle():
+    """The test identity and loose source checkouts never authorize transport."""
+    import plistlib
+
+    path = ROOT.parents[1] / "Info.plist"
+    if not path.is_file():
+        return False
+    info = plistlib.loads(path.read_bytes())
+    return (info.get("CFBundleIdentifier") == "local.workbench.mail.native"
+            and info.get("CFBundleVersion") == "630.1")
+
+
+def set_delivery_mode(live):
+    """Called only by the interactive owner's private AppKit control request."""
+    from app.config import get_settings
+    from app.db import engine
+    from app.scheduler import scheduler
+    from app.services.app_settings import set_app_setting
+    from app.services.queue import QUEUE_PROCESSING_LOCK
+    from app.services.queue_state import reconcile_queue_state
+    from sqlmodel import Session
+
+    with QUEUE_PROCESSING_LOCK:
+        if not scheduler.running and live:
+            return False
+        with Session(engine) as db:
+            if reconcile_queue_state(db)["has_queue"]:
+                # A mode change is never a resume instruction. An incompatible
+                # approval remains unusable even after a later manual resume.
+                set_app_setting(db, "queue_paused", "true")
+        os.environ["DRY_RUN_EMAIL"] = "false" if live else "true"
+        get_settings.cache_clear()
+        try:
+            if get_settings().dry_run_email == live:
+                raise ValueError("Inconsistent native delivery mode")
+        except Exception:
+            os.environ["DRY_RUN_EMAIL"] = "true"
+            get_settings.cache_clear()
+            raise
+        scheduler.changed.set()
+        return True
+
+
 class Gate:
     """Only the one-use AppKit launch grant may create a UI session."""
 
@@ -89,6 +132,10 @@ class Gate:
         self.grant = grant
         self.session = secrets.token_hex(32)
         self.agent_key = agent_key
+        self.writers = 0
+        self.switching = False
+        # Never sent to the WebView. The private pipe gives this only to AppKit.
+        self.control = secrets.token_hex(32) if release_bundle() else None
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -116,6 +163,33 @@ class Gate:
                 or headers.get("sec-fetch-site") in {"cross-site", "same-site"}
                 or (("origin" in headers or req.method not in ("GET", "HEAD"))
                     and headers.getlist("origin") != ["http://" + self.host])):
+            return await deny(scope, receive, send)
+
+        if path.startswith("/native/mode/"):
+            if (not self.control or self.grant is not None or req.method != "POST"
+                    or scope["raw_path"] not in (b"/native/mode/live", b"/native/mode/practice")
+                    or scope.get("query_string") or "cookie" in headers
+                    or len(headers.getlist("x-workbench-control")) != 1
+                    or not hmac.compare_digest(headers["x-workbench-control"].encode(), self.control.encode())):
+                return await deny(scope, receive, send)
+            from app.entry import core
+            from starlette.concurrency import run_in_threadpool
+
+            # One ASGI loop owns the admission counter. Never change mode
+            # underneath an already submitted form, feedback or approval.
+            if self.writers or self.switching:
+                return await PlainTextResponse("Busy", 409)(scope, receive, send)
+            self.switching = True
+            try:
+                await core.activate()
+                live = path == "/native/mode/live"
+                changed = await run_in_threadpool(set_delivery_mode, live)
+            finally:
+                self.switching = False
+            response = PlainTextResponse("live" if live else "practice", status_code=200 if changed else 409,
+                                         headers={"Cache-Control": "no-store"})
+            return await response(scope, receive, send)
+        if "x-workbench-control" in headers:
             return await deny(scope, receive, send)
 
         first = (self.grant is not None and req.method == "GET" and path in ("/inbox", "/welcome")
@@ -148,7 +222,18 @@ class Gate:
             await send(message)
 
         clean = [(k, v) for k, v in scope["headers"] if k not in (b"x-workbench-launch", b"cookie")]
-        await self.app(dict(scope, headers=clean, wb_native=True), receive, protect)
+        from app.config import get_settings
+        writing = req.method not in ("GET", "HEAD")
+        if path.rstrip("/") == "/settings/send-mode" or (writing and self.switching):
+            return await deny(scope, receive, send)
+        if writing:
+            self.writers += 1
+        try:
+            await self.app(dict(scope, headers=clean, wb_native=True, wb_live=not get_settings().dry_run_email,
+                                wb_release=bool(self.control)), receive, protect)
+        finally:
+            if writing:
+                self.writers -= 1
 
 
 UI_SOCKET = "ui.sock"
@@ -170,7 +255,7 @@ def attach():
                 time.sleep(.025)
         else:
             raise RuntimeError("No available headless owner")
-        lease.sendall(b"Workbench/620.3\n")
+        lease.sendall(b"Workbench/630.1\n")
         lease.settimeout(12)
         with lease.makefile("rb") as stream:
             line = stream.readline(513)
@@ -218,8 +303,18 @@ def run(profile, agent_only=False):
     os.environ.clear()
     os.environ.update(HOME=str(profile), PATH="/usr/bin:/bin:/usr/sbin:/sbin",
                       WORKBENCH_DATA_DIR=str(data), DRY_RUN_EMAIL="true", DATABASE_URL="",
-                      WORKBENCH_NATIVE_SETUP="1", WORKBENCH_AGENT_WRITE="false", BOUNCE_SCAN_ENABLED="false",
-                      BD_DATABASE_SQLITE_PATH="", BD_DATABASE_JSON_PATH="", LINKEDIN_MASTER_SQLITE_PATH="")
+                      WORKBENCH_NATIVE_SETUP="1", WORKBENCH_AGENT_WRITE="false")
+    if not release_bundle():
+        os.environ.update(BOUNCE_SCAN_ENABLED="false", BD_DATABASE_SQLITE_PATH="",
+                          BD_DATABASE_JSON_PATH="", LINKEDIN_MASTER_SQLITE_PATH="")
+    else:
+        # Only the operator's private, explicitly selected profile can opt into
+        # legacy integrations. Never inherit credentials or mode from the shell.
+        from dotenv import dotenv_values
+        config = dotenv_values(profile / ".env", interpolate=False)
+        for name in ("WORKBENCH_NOGO_FEEDBACK_TO", "LARK_CLI_HOME"):
+            if config.get(name):
+                os.environ[name] = config[name]
     from desktop import single_instance, DuplicateInstance
 
     try:
@@ -248,7 +343,10 @@ def serve(ui, agent, listener):
         app.state.welcome = show_on_launch()
 
     def greeting():
-        return json.dumps(dict(port=port, grant=grant, version=APP_VERSION, welcome=app.state.welcome))
+        hello = dict(port=port, grant=grant, version=APP_VERSION, welcome=app.state.welcome)
+        if gate.control:
+            hello["control"] = gate.control
+        return json.dumps(hello)
 
     class Child(LocalServer):
         timer = None
@@ -264,7 +362,7 @@ def serve(ui, agent, listener):
         async def handle(self, reader, writer):
             accepted = False
             try:
-                if (await asyncio.wait_for(reader.readline(), 2) != b"Workbench/620.3\n"
+                if (await asyncio.wait_for(reader.readline(), 2) != b"Workbench/630.1\n"
                         or self.attached or self.should_exit):
                     return
                 self.attached = accepted = True
@@ -333,12 +431,64 @@ def serve(ui, agent, listener):
         raise RuntimeError("Startup failed")
 
 
+
+def backup_profile(profile):
+    """Explicit, offline pre-upgrade backup. No implicit restore or external libraries."""
+    from desktop import single_instance
+    import shutil
+    import sqlite3
+    from contextlib import closing
+    from tempfile import mkdtemp
+
+    os.umask(0o077)
+    private(profile, stat.S_ISDIR)
+    private(profile / "data", stat.S_ISDIR)
+    data = profile_at(profile)
+    with single_instance(data):
+        dest = Path(mkdtemp(prefix=profile.name + "-backup-", dir=profile.parent))
+        try:
+            for base, dirs, files in os.walk(profile, onerror=fail_walk):
+                folder = Path(base)
+                out = dest / folder.relative_to(profile)
+                out.mkdir(exist_ok=True)
+                for name in dirs:
+                    if (folder / name).is_symlink():
+                        raise ValueError("Refusing linked directory")
+                for name in files:
+                    path = folder / name
+                    if path in (profile / SOCKET, profile / UI_SOCKET, data / "desktop.lock"):
+                        continue
+                    if not stat.S_ISREG(path.lstat().st_mode):
+                        raise ValueError("Refusing special file")
+                    if name.endswith(("-wal", "-shm", "-journal")):
+                        if (folder / name.rsplit("-", 1)[0]).suffix in (".db", ".sqlite", ".sqlite3"):
+                            continue
+                    if path.suffix in (".db", ".sqlite", ".sqlite3"):
+                        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as src, \
+                             closing(sqlite3.connect(out / name)) as target:
+                            src.backup(target)
+                            if target.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+                                raise ValueError("Invalid SQLite backup")
+                    else:
+                        shutil.copyfile(path, out / name)
+            return dest
+        except BaseException:
+            shutil.rmtree(dest)
+            raise
+
+
+def fail_walk(error):
+    raise error
+
+
 if __name__ == "__main__":
     sys.path[:0] = [str(ROOT), str(ROOT.parent / "packages")]
-    if len(sys.argv) != 3 or sys.argv[1] not in ("--serve", "--mcp", "--agent-host"):
+    if len(sys.argv) != 3 or sys.argv[1] not in ("--serve", "--mcp", "--agent-host", "--backup"):
         raise SystemExit("Expected native role and absolute profile path")
     profile = Path(sys.argv[2])
-    if sys.argv[1] == "--mcp":
+    if sys.argv[1] == "--backup":
+        print(backup_profile(profile))
+    elif sys.argv[1] == "--mcp":
         import runpy
 
         os.environ.clear()

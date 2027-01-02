@@ -55,7 +55,7 @@ def open_page(stack, browser, root, profile, version, errors, planner):
     page.set_extra_http_headers({"X-Workbench-Launch": hello["grant"]})
     assert page.goto(origin + "/inbox").status == 200
     page.set_extra_http_headers({})
-    assert page.goto(origin + "/compliance").status == 200
+    assert page.request.get(origin + "/api/sync/bd-database/status").status == 200
     assert page.goto(origin + "/inbox").status == 200
     return page
 

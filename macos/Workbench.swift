@@ -24,8 +24,8 @@ struct Installation {
         // Both GUI and stdio clients use this fixed mapping, never a CLI path.
         let directory: String
         switch identity {
-        case "local.workbench.mail.native.rc": directory = "Workbench-6.1.0-Native-RC"
-        case "local.workbench.mail.native.rc.n6203check": directory = "Workbench-6.20-620.3-Check"
+        case "local.workbench.mail.native": directory = "Workbench-6.3"
+        case "local.workbench.mail.native.n630check": directory = "Workbench-6.3.0-Check"
         default: return nil
         }
         profile = FileManager.default.homeDirectoryForCurrentUser
@@ -39,9 +39,9 @@ struct Installation {
         ["-I", "-S", "-B", host.path, role, profile.path]
     }
 
-    func runMCP() -> Never {
+    func runTool(_ role: String) -> Never {
         // No NSApplication, browser or second Workbench server for stdio clients.
-        let strings = [python.path] + arguments("--mcp")
+        let strings = [python.path] + arguments(role)
         let argv: [UnsafeMutablePointer<CChar>?] = strings.map { strdup($0) } + [nil]
         _ = execv(python.path, argv)
         exit(1)
@@ -53,6 +53,7 @@ struct Greeting: Decodable {
     let version: String
     let grant: String
     let welcome: Bool
+    let control: String?
     var initialPath: String { welcome ? "/welcome" : "/inbox" }
 
     func valid(for build: String) -> Bool {
@@ -71,6 +72,9 @@ final class Workbench: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
     private var child: Process?
     private var control: FileHandle?
     private var port: Int?
+    private var modeKey: String?
+    private var live = false
+    private var switching = false
     private var quitting = false
     private var ready = false
     private var failed = false
@@ -95,7 +99,11 @@ final class Workbench: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
         message.frame.origin.y = window.contentView!.bounds.midY
         message.autoresizingMask = [.width, .minYMargin, .maxYMargin]
         window.contentView?.addSubview(message)
-        window.makeKeyAndOrderFront(nil)
+        if CommandLine.arguments.dropFirst().elementsEqual(["--background"]) {
+            NSApp.dockTile.badgeLabel = "后台"
+        } else {
+            window.makeKeyAndOrderFront(nil)
+        }
 
         guard let install = Installation() else {
             fail("找不到应用内程序或 Python 运行时。请核对安装包。")
@@ -160,7 +168,7 @@ final class Workbench: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
             guard let self = self, !self.ready else { return }
-            self.fail("本地服务启动超时。请检查是否已有实例占用本次演练目录。")
+            self.fail("本地服务启动超时。请检查是否已有实例占用本次资料目录。")
         }
     }
 
@@ -171,6 +179,7 @@ final class Workbench: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
             fail("本地服务未就绪。请核对构建版本及独立数据目录。")
             return
         }
+        modeKey = greeting.control
         port = greeting.port
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue(greeting.grant, forHTTPHeaderField: "X-Workbench-Launch")
@@ -185,6 +194,17 @@ final class Workbench: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if !quitting, !failed, action.navigationType == .linkActivated,
+           action.sourceFrame.isMainFrame, local(action.sourceFrame.request.url),
+           let source = action.sourceFrame.request.url?.path,
+           ["/linkedin-connections", "/linkedin-library"].contains(source),
+           let dest = action.request.url, dest.scheme == "https",
+           let host = dest.host?.lowercased(), host == "linkedin.com" || host.hasSuffix(".linkedin.com"),
+           dest.user == nil, dest.password == nil, dest.port == nil {
+            decisionHandler(.cancel)
+            NSWorkspace.shared.open(dest)
+            return
+        }
         guard !quitting, !failed, let frame = action.targetFrame else {
             decisionHandler(.cancel)
             return
@@ -297,6 +317,10 @@ final class Workbench: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
         let app = menu("Workbench")
         app.addItem(withTitle: "关于 Workbench", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         app.addItem(.separator())
+        app.addItem(withTitle: "发送模式…", action: #selector(changeMode), keyEquivalent: "").target = self
+        app.addItem(withTitle: "打开资料目录", action: #selector(showProfile), keyEquivalent: "").target = self
+        app.addItem(withTitle: "检查更新…", action: #selector(updates), keyEquivalent: "").target = self
+        app.addItem(.separator())
         app.addItem(withTitle: "隐藏 Workbench", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(withTitle: "退出 Workbench", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let file = menu("文件")
@@ -325,10 +349,79 @@ final class Workbench: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
         NSApp.mainMenu = bar
     }
 
+    @objc private func showProfile() {
+        guard ready, let install = Installation() else { return }
+        NSWorkspace.shared.open(install.profile)
+    }
+
+    @objc private func updates() {
+        guard let url = URL(string: "https://github.com/WJY0413/overseas-marketing-workbench/releases/latest") else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    @objc private func changeMode() {
+        guard ready, !failed, !switching, !quitting, window.attachedSheet == nil,
+              let port = port else { return }
+        restoreWindow()
+        let alert = NSAlert()
+        guard let key = modeKey, key.utf8.count == 64 else {
+            alert.messageText = "隔离验收版只允许演练"
+            alert.beginSheetModal(for: window, completionHandler: nil)
+            return
+        }
+        let enable = !live
+        alert.messageText = enable ? "开启本次会话的真实发送？" : "切回演练模式？"
+        alert.informativeText = enable
+            ? "确认后，正式模式下新审批并排队的邮件将实际发给收件人。已有队列会暂停。请核对发件人、收件人和发信时段。退出应用后恢复演练。"
+            : "正在提交的邮件会先完成。其余队列将暂停，真实审批不能作为演练审批使用。"
+        alert.addButton(withTitle: "取消")
+        alert.addButton(withTitle: enable ? "开启真实发送" : "切回演练")
+        alert.beginSheetModal(for: window) { [weak self] choice in
+            guard let self = self, !self.quitting, choice == .alertSecondButtonReturn else { return }
+            self.browser?.isHidden = true
+            let target = enable ? "live" : "practice"
+            let origin = "http://127.0.0.1:\(port)"
+            guard let url = URL(string: origin + "/native/mode/" + target) else { return }
+            var request = URLRequest(url: url, timeoutInterval: 90)
+            request.httpMethod = "POST"
+            request.setValue(origin, forHTTPHeaderField: "Origin")
+            request.setValue(key, forHTTPHeaderField: "X-Workbench-Control")
+            self.switching = true
+            self.window.subtitle = "正在确认发送模式…"
+            let config = URLSessionConfiguration.ephemeral
+            config.httpCookieStorage = nil
+            config.connectionProxyDictionary = [:]
+            let session = URLSession(configuration: config)
+            session.dataTask(with: request) { [weak self] data, response, _ in
+                let ok = (response as? HTTPURLResponse)?.statusCode == 200
+                    && data == Data(target.utf8) && response?.url == url
+                DispatchQueue.main.async {
+                    guard let self = self, !self.quitting else { return }
+                    self.switching = false
+                    guard ok else {
+                        self.fail("发送模式未确认。应用将退出，请检查同步状态和队列后重开。")
+                        return
+                    }
+                    self.browser?.isHidden = false
+                    self.live = enable
+                    self.window.subtitle = enable ? "真实发送 · 已开启" : "本机演练 · 对外发送已关闭"
+                    self.browser?.load(URLRequest(url: URL(string: origin + "/settings")!))
+                }
+            }.resume()
+            session.finishTasksAndInvalidate()
+        }
+    }
+
     @objc private func showPage(_ item: NSMenuItem) {
-        guard ready, let port = port, routes.indices.contains(item.tag),
+        guard ready, !switching, let port = port, routes.indices.contains(item.tag),
               let url = URL(string: "http://127.0.0.1:\(port)" + routes[item.tag].1) else { return }
         restoreWindow()
+        if live && url.path == "/welcome" {
+            let alert = NSAlert()
+            alert.messageText = "使用引导前，请先切回演练模式"
+            alert.beginSheetModal(for: window, completionHandler: nil)
+            return
+        }
         browser?.load(URLRequest(url: url))
     }
     @objc private func zoomPage(_ item: NSMenuItem) {
@@ -358,10 +451,10 @@ final class Workbench: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
             NSApp.terminate(nil)
             return false
         }
-        guard sender.attachedSheet == nil else { return false }
+        guard !switching, sender.attachedSheet == nil else { return false }
         let alert = NSAlert()
         alert.messageText = "关闭工作台后，是否继续运行任务？"
-        alert.informativeText = "在后台继续会保留当前窗口内容、演练队列和已开启的收件同步。点击 Dock 图标可返回。退出会停止调度和同步，待处理任务保留到下次启动。真实发送仍关闭。"
+        alert.informativeText = "在后台继续会保留当前窗口内容、队列和已开启的收件同步。点击 Dock 图标可返回。退出会停止调度和同步，待处理任务保留到下次启动。" + (live ? "当前是真实发送模式。" : "当前是演练模式。")
         alert.addButton(withTitle: "取消")
         alert.addButton(withTitle: "在后台继续")
         alert.addButton(withTitle: "退出 Workbench")
@@ -407,7 +500,7 @@ final class Workbench: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
     private func stopped() {
         child = nil
         if quitting { NSApp.reply(toApplicationShouldTerminate: true) }
-        else { fail("本地服务已停止。请确认演练目录可用且未被其他实例占用。") }
+        else { fail("本地服务已停止。请确认资料目录可用且未被其他实例占用。") }
     }
 }
 
@@ -415,12 +508,12 @@ final class Workbench: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
 struct Launch {
     @MainActor static func main() {
         let args = Array(CommandLine.arguments.dropFirst())
-        if args == ["--mcp"] {
+        if args == ["--mcp"] || args == ["--backup"] {
             guard let install = Installation() else { exit(1) }
-            install.runMCP()
+            install.runTool(args[0])
         }
         // Never fall through to a GUI on a malformed automation invocation.
-        guard args.isEmpty || (args.count == 1 && args[0].hasPrefix("-psn_")) else { exit(64) }
+        guard args.isEmpty || args == ["--background"] || (args.count == 1 && args[0].hasPrefix("-psn_")) else { exit(64) }
         let application = NSApplication.shared
         let delegate = Workbench()
         application.setActivationPolicy(.regular)

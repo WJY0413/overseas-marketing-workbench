@@ -192,6 +192,19 @@ def _templates(db):
     )
 
 
+def _compliance(db):
+    from app.time_utils import display_dt
+
+    suppressions = [
+        SimpleNamespace(email=email, reason=reason,
+                        created_at=datetime.fromisoformat(created) if created else None)
+        for email, reason, created in db.execute(
+            "SELECT email,reason,created_at FROM suppressions ORDER BY created_at DESC LIMIT 200"
+        )
+    ]
+    return dict(suppressions=suppressions, display_dt=display_dt)
+
+
 def _rules(db):
     # Any configured cadence must pass through normal startup and scheduling.
     # This view is only valid inside read()'s recovery-checked snapshot.
@@ -233,7 +246,7 @@ def read(request, views, requires_recovery):
                 status_code=200 if row else 404,
                 headers={"Cache-Control": "no-store"},
             )
-        data = {"/rules": _rules, "/templates": _templates, "/planner": _planner, "/settings": _settings, "/senders": _senders}[
+        data = {"/compliance": _compliance, "/rules": _rules, "/templates": _templates, "/planner": _planner, "/settings": _settings, "/senders": _senders}[
             route
         ](db)
     data.update(

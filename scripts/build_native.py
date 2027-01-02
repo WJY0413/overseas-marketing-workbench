@@ -24,7 +24,7 @@ def sources():
     files = {}
     for line in (ROOT / "SHA256SUMS.txt").read_text().splitlines():
         sha, name = line.split("  ", 1)
-        if name not in PROGRAM | NATIVE and not name.startswith("app/"):
+        if name not in PROGRAM | NATIVE and not name.startswith(("app/", "skills/")):
             continue
         p = ROOT / name
         if (".." in Path(name).parts or p.resolve() != p
@@ -32,8 +32,8 @@ def sources():
             raise ValueError("Source checksum mismatch " + name)
         files[name] = p
     if (not (PROGRAM | NATIVE) <= files.keys() or "app/entry.py" not in files
-            or files["VERSION"].read_text().strip() != "6.20"):
-        raise ValueError("Expected complete 6.20 sources")
+            or files["VERSION"].read_text().strip() != "6.3.0"):
+        raise ValueError("Expected complete 6.3.0 sources")
     return files
 
 
@@ -125,7 +125,11 @@ def stage(target, runtime=None, resources_only=False, isolated_check=False):
     vendor = resources / "packages"
     program.mkdir(parents=True)
     for name, src in files.items():
-        if name in PROGRAM or name.startswith("app/"):
+        if name.startswith("skills/"):
+            dest = resources / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest)
+        elif name in PROGRAM or name.startswith("app/"):
             dest = program / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dest)
@@ -152,7 +156,7 @@ sys.path[:0] = [str(base/'program'), str(base/'packages')]
 import native_host, desktop, uvicorn, app.entry, app.services.idle, imapclient, sqlalchemy, sqlmodel, fastapi, cryptography, lxml.etree, docx
 from cryptography.fernet import Fernet
 from app.version import APP_VERSION
-if APP_VERSION != '6.20':
+if APP_VERSION != '6.3.0':
     raise SystemExit('Wrong version')
 if sys.argv[2] == 'embedded':
     # The signed app runs with -B. Build bytecode only for standard library
@@ -178,14 +182,14 @@ if sys.argv[2] == 'embedded':
          "from app.first_catalog import compile_defaults; compile_defaults()", program, vendor],
         cwd=resources)
     meta = dict(CFBundleExecutable="Workbench", CFBundleName="Workbench", CFBundleDisplayName="Workbench",
-                CFBundlePackageType="APPL", CFBundleIdentifier="local.workbench.mail.native.rc",
-                CFBundleShortVersionString="6.20", CFBundleVersion="620.3",
+                CFBundlePackageType="APPL", CFBundleIdentifier="local.workbench.mail.native",
+                CFBundleShortVersionString="6.3.0", CFBundleVersion="630.1",
                 CFBundleDevelopmentRegion="zh_CN", LSMinimumSystemVersion="13.0",
                 NSHighResolutionCapable=True, NSPrincipalClass="NSApplication",
                 CFBundleIconFile="Workbench.icns", NSAppTransportSecurity={"NSAllowsLocalNetworking": True},
                 WorkbenchInterpreter="embedded" if runtime else str(python))
     if isolated_check:
-        meta["CFBundleIdentifier"] = "local.workbench.mail.native.rc.n6203check"
+        meta["CFBundleIdentifier"] = "local.workbench.mail.native.n630check"
     (contents / "Info.plist").write_bytes(plistlib.dumps(meta))
     if not resources_only:
         binary = contents / "MacOS/Workbench"
@@ -213,6 +217,6 @@ if __name__ == "__main__":
     group.add_argument("--runtime", type=Path, help="Existing relocatable CPython 3.12 install root")
     group.add_argument("--host-python", action="store_true", help="Local-only build, retain base Python path")
     parser.add_argument("--resources-only", action="store_true", help="No Swift, signing, install or launch")
-    parser.add_argument("--isolated-check", action="store_true", help="Build with a separate 6.20 test identity and profile")
+    parser.add_argument("--isolated-check", action="store_true", help="Build with a separate 6.3.0 test identity and profile")
     args = parser.parse_args()
     print(json.dumps(stage(args.output, args.runtime, args.resources_only, args.isolated_check), sort_keys=True))

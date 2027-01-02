@@ -51,7 +51,7 @@ def sample(bundle, seed):
             for stage in ("cold", "second", "activated"):
                 if stage == "activated":
                     # /rules is now an ordinary read on unconfigured profiles.
-                    result["activation_route"] = "/compliance"
+                    result["activation_route"] = "/api/sync/bd-database/status"
                     t = monotonic()
                     assert request(hello, result["activation_route"], cookie)[0] == 200
                     result["activate_ms"] = (monotonic() - t) * 1000

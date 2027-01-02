@@ -32,9 +32,16 @@
           <div class="panel-head">
             <div>
               <h2>运行模式</h2>
-              <p>测试时使用演练模式；确认无误后再切换真实发送。</p>
+              {% if request is defined and request.scope is defined and request.scope.get('wb_native') %}
+              {% if request.scope.get('wb_release') %}
+              <p>使用 Mac 菜单「Workbench → 发送模式…」确认切换。每次启动从演练开始。切换时已有队列会暂停，原审批仅对原模式有效。</p>
+              {% else %}<p>隔离验收版仅允许演练。正式发送需要正式应用和本人确认。</p>{% endif %}
+              {% else %}<p>测试时使用演练模式；确认无误后再切换真实发送。</p>{% endif %}
             </div>
           </div>
+          {% if request is defined and request.scope is defined and request.scope.get('wb_native') %}
+          <a class="button secondary" href="/reports/sending.xlsx">导出发送报告</a>
+          {% else %}
           <form action="/settings/send-mode" method="post" class="form-grid">
             <label>发送模式
               <select name="dry_run_email">
@@ -45,6 +52,7 @@
             <button class="{{ 'danger' if settings.dry_run_email else 'secondary' }}" type="submit">保存模式</button>
             <a class="button secondary" href="/reports/sending.xlsx">导出发送报告</a>
           </form>
+          {% endif %}
           <div class="settings-note">
             <strong>数据目录</strong>
             <span>{{ settings.data_dir }}</span>

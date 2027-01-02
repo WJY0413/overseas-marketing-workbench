@@ -132,7 +132,7 @@ def run(payload, home, seed, row):
         call("rules", "/rules")
         check("after_rules")
         if not states["after_rules"]:
-            call("compliance", "/compliance")
+            call("sync_status", "/api/sync/bd-database/status")
         check("activated")
         assert states["activated"]
         call("rules_repeat", "/rules")

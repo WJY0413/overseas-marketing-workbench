@@ -142,7 +142,7 @@ with Session(engine) as db:
             with sync_playwright() as pw:
                 for active in (False, True):
                     if active:
-                        assert request(h, "/compliance", cookie)[0] == 200
+                        assert request(h, "/api/sync/bd-database/status", cookie)[0] == 200
                     url = "/drafts/1/preview"
                     assert request(h, url)[0] == 403
                     assert (

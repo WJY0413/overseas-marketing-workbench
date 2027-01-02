@@ -291,6 +291,8 @@ def run(browser):
         stop.set()
         sampler.join()
         emit("reads", samples=samples)
+        if headless and "--exit-probe" in sys.argv:
+            return  # trial finally stops only its own synthetic worker
         end = now()
         if headless:
             for seconds in (3, 10, 30, 60):

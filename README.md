@@ -1,6 +1,17 @@
-# Workbench 6.20 · 本地邮箱与业务工作台候选版
+# Workbench 6.3.0 · macOS 本地邮箱与业务工作台
 
-**Mac 主产品入口**　[620.3 原生构建与隔离验收](macos/README.md) · [草稿预览、规则页与关窗回归](benchmarks/620.3.md) · [620.2 无窗口操作和资源对照](benchmarks/620.md) · [610.9 诊断与待验项](benchmarks/N6.md) · [610.8 千封轮发 CPU、响应和内存回收](benchmarks/BATCH-CPU.md) · [610.7 轮发与大图验证](benchmarks/CAMPAIGN.md) · [610.6 负载与功能实测](benchmarks/RESIDENT.md) · [首次使用与时段设置](docs/PRD-first-run.md) · [610.5 既有实装记录](benchmarks/ONBOARDING.md)。610.7 使用 AppKit 和系统 WKWebView，支持内嵌 Python 运行时。新候选的 Apple Silicon 构建、窗口和资源实测待验。Linux Docker 沿用共享核心。历史 Windows 安装测试不阻塞 Mac 验收。
+[安装、备份和使用](macos/README.md) · [首次配置和发信时段](docs/PRD-first-run.md) · [核对 GitHub 发布状态](https://github.com/WJY0413/overseas-marketing-workbench/releases)
+
+本仓库提供 AppKit 和系统 WebKit 的原生应用源码。版本 6.3.0，构建 630.1。保留原 W 图标。使用独立目录，不会自动导入旧库、邮箱或密钥。源码压缩包需在 Mac 构建。Linux Docker 复用业务核心，桌面菜单仅适用于 Mac。6.20 是早期预览编号，不要将它作为原地升级来源。
+
+- 新用户先添加 IMAP 收件账号和 SMTP 发件账号，选择目标时区、发信时段和限额。可先跳过，稍后在演练模式按 ⌘7 设置。
+- 每次启动默认演练。常规版在 Mac 菜单 **Workbench → 发送模式…** 人工确认本次会话的正式发送。核对窗口状态，重新检查草稿、收件人、发件账号、合规和队列后再执行。自动审批规则同样受当前模式约束。测试版不能开启。退出再启动会恢复演练。
+- 关闭窗口时可选择后台继续，⌘Q 才退出。开启正式模式后，后台任务也可以实际发信。接受状态未知的邮件必须先核实，避免重复投递。
+- 改用新版本前请备份。遇到问题保留新旧数据各自独立，不要并发启动同一批任务。旧 Windows 安装包、自动更新通道和本版的资料目录不同。
+
+## 早期验证记录
+
+**Mac 主产品入口**　[草稿预览、规则页与关窗回归](benchmarks/620.3.md) · [620.2 无窗口操作和资源对照](benchmarks/620.md) · [610.9 诊断与待验项](benchmarks/N6.md) · [610.8 千封轮发 CPU、响应和内存回收](benchmarks/BATCH-CPU.md) · [610.7 轮发与大图验证](benchmarks/CAMPAIGN.md) · [610.6 负载与功能实测](benchmarks/RESIDENT.md) · [首次使用与时段设置](docs/PRD-first-run.md) · [610.5 既有实装记录](benchmarks/ONBOARDING.md)。610.7 使用 AppKit 和系统 WKWebView，支持内嵌 Python 运行时。新候选的 Apple Silicon 构建、窗口和资源实测待验。Linux Docker 沿用共享核心。历史 Windows 安装测试不阻塞 Mac 验收。
 
 [6.1.0 RC3b 验收](benchmarks/PLAN.md) · [模板与业务核心拆分](benchmarks/CATALOG.md)。模板和计划预览可独立使用，首次进入完整业务核心仍有额外等待，万封争用目标未过。
 

@@ -69,7 +69,7 @@ class Setup(unittest.TestCase):
             temporary = TemporaryDirectory()
             cls.addClassCleanup(temporary.cleanup)
             path = Path(temporary.name) / "Staged setup"
-            stage(path, resources_only=True)
+            stage(path, resources_only=True, isolated_check=True)
             cls.payload = Payload(path)
 
     def setUp(self):
@@ -193,7 +193,7 @@ class Setup(unittest.TestCase):
             self.post(OUT | dict(daily=72), 422)
             self.assertIn("09:30-11:30, 14:00-16:30", request(h, "/senders", self.cookie)[2].decode())
             self.assertFalse(json.loads(request(h, "/health", self.cookie)[2])["core"])
-            self.assertEqual(request(h, "/compliance", self.cookie)[0], 200)
+            self.assertEqual(request(h, "/api/sync/bd-database/status", self.cookie)[0], 200)
             self.assertTrue(json.loads(request(h, "/health", self.cookie)[2])["core"])
             self.assertIn("09:30-11:30, 14:00-16:30", request(h, "/senders", self.cookie)[2].decode())
             with closing(sqlite3.connect(self.data / "workbench.db")) as db:
@@ -236,7 +236,7 @@ class Setup(unittest.TestCase):
                 self.open(h)
                 db_path = profile / "data/workbench.db"
                 if mode == "active":
-                    self.assertEqual(request(h, "/compliance", self.cookie)[0], 200)
+                    self.assertEqual(request(h, "/api/sync/bd-database/status", self.cookie)[0], 200)
                 if mode == "trigger":
                     self.assertEqual(request(h, "/templates", self.cookie)[0], 200)
                     with closing(sqlite3.connect(db_path)) as db:

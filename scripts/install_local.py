@@ -61,7 +61,7 @@ def install(dest, wheelhouse=None):
             target = program / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
-    if (program / "VERSION").read_text().strip() != "6.20":
+    if (program / "VERSION").read_text().strip() != "6.3.0":
         raise SystemExit("Unexpected release")
     venv.create(dest / "runtime", with_pip=True)
     python = dest / "runtime" / "bin" / "python"
