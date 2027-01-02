@@ -1,0 +1,21 @@
+test_foreign_scratch_is_untouched (__main__.Upgrade.test_foreign_scratch_is_untouched) ... closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmpqowkz6es/.Workbench-6.3.importing/.workbench-import'
+ok
+test_interrupted_retry (__main__.Upgrade.test_interrupted_retry) ... closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+hard stop: profile visible False marker False
+ok
+test_preserve_reopen_repeat (__main__.Upgrade.test_preserve_reopen_repeat) ... closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+FileExistsError: /tmp/tmpd38oeyqp/Workbench-6.3
+ok
+test_publishing_cannot_replace_even_an_empty_directory (__main__.Upgrade.test_publishing_cannot_replace_even_an_empty_directory) ... closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+ok
+test_unresolved (__main__.Upgrade.test_unresolved) ... closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+ValueError: Resolve pending or uncertain deliveries first
+ValueError: Resolve pending or uncertain deliveries first
+ValueError: Resolve pending or uncertain deliveries first
+ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 17.971s
+
+OK

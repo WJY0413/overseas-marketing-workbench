@@ -1,0 +1,38 @@
+2027-01-02T16:37:32.2213860Z Image: macos-26-arm64
+2027-01-02T16:37:32.9948310Z arm64
+2027-01-02T16:37:33.0039260Z ProductVersion:		26.7.3
+2027-01-02T16:37:34.5152620Z 7ac9104cdd29c3036efedfcd65dca1266b068036
+2027-01-02T16:38:25.6606520Z {"archs": ["arm64"], "macOS": "26.7.3", "bundle_id": "local.workbench.mail.native", "build": "631.2", "binary_sha256": "cd453882f6803a0879bcb7babbdc2129c222703cbc3f6f1dfda8d7f8101be428", "embedded": true, "readonly_discovery": 9, "window_tested": false}
+2027-01-02T16:38:26.7518550Z test_check_identity_cannot_authorize (scripts.test_release630.NativeRelease.test_check_identity_cannot_authorize) ... ok
+2027-01-02T16:38:27.7720710Z test_offline_backup_refuses_running_or_linked_profile (scripts.test_release630.NativeRelease.test_offline_backup_refuses_running_or_linked_profile) ... ok
+2027-01-02T16:38:28.6789320Z test_practice_queue_is_not_promoted (scripts.test_release630.NativeRelease.test_practice_queue_is_not_promoted) ... ok
+2027-01-02T16:38:30.5879090Z test_release_live_is_explicit_reversible_and_does_not_survive_restart (scripts.test_release630.NativeRelease.test_release_live_is_explicit_reversible_and_does_not_survive_restart) ... ok
+2027-01-02T16:38:32.0262460Z test_session_config_cannot_enable_live_or_agent_writes (scripts.test_release630.NativeRelease.test_session_config_cannot_enable_live_or_agent_writes) ... ok
+2027-01-02T16:38:33.3077940Z test_configure_four_restart_separate_mailboxes_disable_one (scripts.test_daily631.Daily.test_configure_four_restart_separate_mailboxes_disable_one) ... ok
+2027-01-02T16:38:41.4146950Z test_no_ui_concurrent_calls_reuse_one_owner_and_lease (scripts.test_native610.Native.test_no_ui_concurrent_calls_reuse_one_owner_and_lease) ... ok
+2027-01-02T16:38:43.2141540Z test_contacts_stdio_and_hermes_read_only (scripts.test_native610.Native.test_contacts_stdio_and_hermes_read_only) ... ok
+2027-01-02T16:38:43.2449880Z Ran 8 tests in 17.376s
+2027-01-02T16:38:43.2651840Z OK
+2027-01-02T16:38:51.2285290Z test_offline_upgrade (scripts.test_daily631.Daily.test_offline_upgrade) ... ok
+2027-01-02T16:38:52.2837600Z closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+2027-01-02T16:38:52.4081780Z FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmpyw9i7edw/.Workbench-6.3.importing/.workbench-import'
+2027-01-02T16:38:52.4098600Z test_foreign_scratch_is_untouched (benchmarks.pre631.upgrade.Upgrade.test_foreign_scratch_is_untouched) ... ok
+2027-01-02T16:38:53.5430570Z closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+2027-01-02T16:38:53.6314160Z hard stop: profile visible False marker False
+2027-01-02T16:38:53.7824390Z test_interrupted_retry (benchmarks.pre631.upgrade.Upgrade.test_interrupted_retry) ... ok
+2027-01-02T16:38:54.7524120Z closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+2027-01-02T16:38:54.9445640Z FileExistsError: /tmp/tmpkmqiib27/Workbench-6.3
+2027-01-02T16:38:55.8902660Z test_preserve_reopen_repeat (benchmarks.pre631.upgrade.Upgrade.test_preserve_reopen_repeat) ... ok
+2027-01-02T16:38:57.6049130Z closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+2027-01-02T16:38:57.9035290Z test_publishing_cannot_replace_even_an_empty_directory (benchmarks.pre631.upgrade.Upgrade.test_publishing_cannot_replace_even_an_empty_directory) ... ok
+2027-01-02T16:39:00.0478830Z closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+2027-01-02T16:39:00.2801220Z ValueError: Resolve pending or uncertain deliveries first
+2027-01-02T16:39:00.4622900Z ValueError: Resolve pending or uncertain deliveries first
+2027-01-02T16:39:00.5828960Z test_unresolved (benchmarks.pre631.upgrade.Upgrade.test_unresolved) ... ok
+2027-01-02T16:39:00.5829560Z ValueError: Resolve pending or uncertain deliveries first
+2027-01-02T16:39:00.6109690Z Ran 6 tests in 10.616s
+2027-01-02T16:39:00.6111020Z OK
+2027-01-02T16:39:10.5933970Z {"archs": ["arm64"], "macOS": "26.7.3", "bundle_id": "local.workbench.mail.native", "build": "631.2", "binary_sha256": "cd453882f6803a0879bcb7babbdc2129c222703cbc3f6f1dfda8d7f8101be428", "embedded": true, "readonly_discovery": 9, "window_tested": false}
+2027-01-02T16:39:10.9317000Z 1257ae761c59c01b67a0e2180b1500d852d9132f0e3cf4cd3de115cb469cd161  /Users/runner/work/overseas-marketing-workbench/overseas-marketing-workbench/Workbench-6.3.1-631.2-macOS-arm64.zip
+2027-01-02T16:39:15.5421330Z SHA256 digest of uploaded artifact zip is dd37f3aa91cdd27fefe9e6cd2c7d77f27cdb41cfb89c6ffb0d4c4af189186909
+2027-01-02T16:39:15.8745190Z Artifact download URL: https://github.com/WJY0413/overseas-marketing-workbench/actions/runs/53325879638/artifacts/18476773766

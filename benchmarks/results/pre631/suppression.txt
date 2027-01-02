@@ -1,0 +1,7 @@
+test_import_preserves_do_not_contact (__main__.SuppressionImport.test_import_preserves_do_not_contact) ... closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+ok
+
+----------------------------------------------------------------------
+Ran 1 test in 6.322s
+
+OK

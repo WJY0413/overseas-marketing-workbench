@@ -1,0 +1,17 @@
+test_interrupted_retry (__main__.Upgrade.test_interrupted_retry) ... closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+hard stop: profile visible True marker False
+FileExistsError: [Errno 17] File exists: '/tmp/tmp2wfwady1/Workbench-6.3'
+FAIL
+
+======================================================================
+FAIL: test_interrupted_retry (__main__.Upgrade.test_interrupted_retry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/pre631/evidence/benchmarks/pre631/upgrade.py", line 123, in test_interrupted_retry
+    self.assertEqual(retry,0,"interrupted migration cannot be retried")
+AssertionError: 1 != 0 : interrupted migration cannot be retried
+
+----------------------------------------------------------------------
+Ran 1 test in 3.867s
+
+FAILED (failures=1)

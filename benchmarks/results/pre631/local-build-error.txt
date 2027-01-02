@@ -1,0 +1,4 @@
+#8 7.808 WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain (_ssl.c:1011)'))': /simple/annotated-types/
+#8 [stage-0 4/8] RUN --mount=type=secret,id=proxy_ca,required=true PIP_CERT=/run/secrets/proxy_ca pip install --no-cache-dir --disable-pip-version-check -r requirements-py312.lock && pip check
+#8 CACHED
+#13 writing image sha256:423fd224a78d26fb2215656bfff92b90ac9c2c29e9cf8c18acb6c0261540a30d done

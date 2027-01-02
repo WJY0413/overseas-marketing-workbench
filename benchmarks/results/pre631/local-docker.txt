@@ -1,0 +1,32 @@
+linux amd64 sha256:423fd224a78d26fb2215656bfff92b90ac9c2c29e9cf8c18acb6c0261540a30d 212839690
+fresh 3.12.16 x86_64 uid 10001 dry_run true
+/health 200 46
+/inbox 200 7391
+/address-book 200 8267
+/crm?library=dealer 200 8267
+/send-records 200 5383
+/templates 200 28333
+/settings 200 11742
+/queue/handoff/status 200 80
+profile intact, 0 deliveries
+reopen 3.12.16 x86_64 uid 10001 dry_run true
+/health 200 46
+/inbox 200 7391
+/address-book 200 8267
+/crm?library=dealer 200 8267
+/send-records 200 5383
+/templates 200 28333
+/settings 200 11742
+/queue/handoff/status 200 80
+profile intact, 0 deliveries
+WARNING: The directory '/.cache/pip' or its parent directory is not owned or is not writable by the current user. The cache has been disabled. Check the permissions and owner of that directory. If executing pip with sudo, you should use sudo's -H flag.
+No broken requirements found.
+test_normal_frozen_queue_sends_once (__main__.QueueSafetyTests.test_normal_frozen_queue_sends_once) ... ok
+test_valid_attachment_reaches_fake_smtp (__main__.QueueSafetyTests.test_valid_attachment_reaches_fake_smtp) ... ok
+test_unknown_delivery_is_not_automatically_retried (__main__.QueueSafetyTests.test_unknown_delivery_is_not_automatically_retried) ... ok
+test_dry_run_manual_processing_never_calls_transport (__main__.QueueSafetyTests.test_dry_run_manual_processing_never_calls_transport) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.659s
+
+OK

@@ -1,0 +1,32 @@
+2027-01-02T16:33:07.2579520Z Image: ubuntu-24.04-arm
+2027-01-02T16:33:08.3087654Z 4b80b750633bb49ebfa2a6fef641efe4f1e9d721
+2027-01-02T16:33:08.3088454Z aarch64
+2027-01-02T16:33:08.4482812Z Docker Compose version v2.38.2
+2027-01-02T16:33:20.6170405Z linux arm64 sha256:211d6657a4a4b2f23ff4ce32eb5e2180a400c51952e94442f60456bfa856d5ca 237608117
+2027-01-02T16:33:21.2842450Z fresh 3.12.16 aarch64 uid 10001 dry_run true
+2027-01-02T16:33:21.2843367Z /health 200 46
+2027-01-02T16:33:21.2843855Z /inbox 200 7391
+2027-01-02T16:33:21.2844054Z /address-book 200 8267
+2027-01-02T16:33:21.2844275Z /crm?library=dealer 200 8267
+2027-01-02T16:33:21.2844539Z /send-records 200 5383
+2027-01-02T16:33:21.2844737Z /templates 200 28333
+2027-01-02T16:33:21.2844999Z /settings 200 11742
+2027-01-02T16:33:21.2845193Z /queue/handoff/status 200 80
+2027-01-02T16:33:21.2845402Z profile intact, 0 deliveries
+2027-01-02T16:33:21.8057435Z reopen 3.12.16 aarch64 uid 10001 dry_run true
+2027-01-02T16:33:21.8057904Z /health 200 46
+2027-01-02T16:33:21.8058096Z /inbox 200 7391
+2027-01-02T16:33:21.8058279Z /address-book 200 8267
+2027-01-02T16:33:21.8058919Z /crm?library=dealer 200 8267
+2027-01-02T16:33:21.8059133Z /send-records 200 5383
+2027-01-02T16:33:21.8059364Z /templates 200 28333
+2027-01-02T16:33:21.8059599Z /settings 200 11742
+2027-01-02T16:33:21.8059794Z /queue/handoff/status 200 80
+2027-01-02T16:33:21.8060067Z profile intact, 0 deliveries
+2027-01-02T16:33:21.9791222Z No broken requirements found.
+2027-01-02T16:33:22.5891054Z test_normal_frozen_queue_sends_once (__main__.QueueSafetyTests.test_normal_frozen_queue_sends_once) ... ok
+2027-01-02T16:33:22.6522398Z test_valid_attachment_reaches_fake_smtp (__main__.QueueSafetyTests.test_valid_attachment_reaches_fake_smtp) ... ok
+2027-01-02T16:33:22.7335850Z test_unknown_delivery_is_not_automatically_retried (__main__.QueueSafetyTests.test_unknown_delivery_is_not_automatically_retried) ... ok
+2027-01-02T16:33:22.7707230Z test_dry_run_manual_processing_never_calls_transport (__main__.QueueSafetyTests.test_dry_run_manual_processing_never_calls_transport) ... ok
+2027-01-02T16:33:22.7708259Z Ran 4 tests in 0.278s
+2027-01-02T16:33:22.7708512Z OK

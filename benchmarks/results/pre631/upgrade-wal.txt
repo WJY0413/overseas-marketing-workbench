@@ -1,0 +1,32 @@
+test_interrupted_retry (__main__.Upgrade.test_interrupted_retry) ... closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+ValueError: Close and checkpoint preview first
+FAIL
+test_preserve_reopen_repeat (__main__.Upgrade.test_preserve_reopen_repeat) ... closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+ValueError: Close and checkpoint preview first
+FAIL
+test_unresolved (__main__.Upgrade.test_unresolved) ... closed source [('workbench.db', 4096), ('workbench.db-shm', 32768), ('workbench.db-wal', 1792232), ('workbench.db.dispatch.lock', 0)]
+ValueError: Resolve pending or uncertain deliveries first
+ValueError: Resolve pending or uncertain deliveries first
+ValueError: Resolve pending or uncertain deliveries first
+ok
+
+======================================================================
+FAIL: test_interrupted_retry (__main__.Upgrade.test_interrupted_retry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/pre631/evidence/benchmarks/pre631/upgrade.py", line 115, in test_interrupted_retry
+    self.assertEqual(self.run_import(fault=True),77)
+AssertionError: 1 != 77
+
+======================================================================
+FAIL: test_preserve_reopen_repeat (__main__.Upgrade.test_preserve_reopen_repeat)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/pre631/evidence/benchmarks/pre631/upgrade.py", line 96, in test_preserve_reopen_repeat
+    self.assertEqual(self.run_import(),0)
+AssertionError: 1 != 0
+
+----------------------------------------------------------------------
+Ran 3 tests in 12.798s
+
+FAILED (failures=2)
