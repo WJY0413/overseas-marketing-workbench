@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, update
@@ -12,6 +12,10 @@ from sqlmodel import Session, select
 
 from app.models import Company, Contact, EmailDraft, EmailEvent, EmailTemplate, SendRecord, Suppression
 from app.services.app_settings import get_app_setting, set_app_setting
+from app.services.cadence_defaults import (
+    CADENCE_SETTING_KEY, COMPANY_SWITCH_MIN_HOURS, CONTACT_STEP_HOURS,
+    DEFAULT_PRIORITIES, FollowUpCadence,
+)
 from app.services.no_go_companies import is_no_go_company
 from app.services.render_validation import rendered_message_field_issues
 from app.services.signatures import is_signature_template, signature_source
@@ -20,23 +24,7 @@ from app.services.templates import render_template
 from app.time_utils import utc_now
 
 
-CADENCE_SETTING_KEY = "followup_dual_counter_v1"
-CONTACT_STEP_HOURS = 24
-COMPANY_SWITCH_MIN_HOURS = 48
-DEFAULT_PRIORITIES = ("A", "B", "C")
 OPEN_DRAFT_STATUSES = ("draft", "pending_review", "approved", "queued", "sending", "send_unknown")
-
-
-@dataclass(frozen=True)
-class FollowUpCadence:
-    enabled: bool = False
-    contact_step_hours: int = CONTACT_STEP_HOURS
-    company_switch_min_hours: int = COMPANY_SWITCH_MIN_HOURS
-    template_id: int | None = None
-    priorities: tuple[str, ...] = DEFAULT_PRIORITIES
-
-    def as_dict(self) -> dict:
-        return asdict(self)
 
 
 @dataclass(frozen=True)

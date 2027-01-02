@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import socket
 import stat
@@ -19,6 +20,15 @@ POLICY = (
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; "
     "form-action 'self'; frame-ancestors 'none'; worker-src 'none'"
+)
+
+
+# Only an authenticated, successful saved-draft document may be embedded.
+# Keep both sandbox layers. Untrusted email HTML cannot load remote resources,
+# submit forms, run script, change its base URL or embed another document.
+PREVIEW_POLICY = (
+    "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; "
+    "form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
 )
 
 
@@ -120,8 +130,15 @@ class Gate:
         async def protect(message):
             if message["type"] == "http.response.start":
                 pairs = [(k, v) for k, v in message["headers"] if k.lower() != b"referrer-policy"]
-                pairs.extend([(b"content-security-policy", POLICY.encode()),
-                              (b"referrer-policy", b"same-origin"),
+                preview = (
+                    req.method == "GET" and message["status"] == 200
+                    and re.fullmatch(r"/drafts/[0-9]{1,18}/preview", path)
+                    and any(k.lower() == b"content-type" and v.split(b";")[0] == b"text/html"
+                            for k, v in pairs)
+                )
+                policy = PREVIEW_POLICY if preview else POLICY
+                pairs.extend([(b"content-security-policy", policy.encode()),
+                              (b"referrer-policy", b"no-referrer" if preview else b"same-origin"),
                               (b"x-content-type-options", b"nosniff"),
                               (b"x-dns-prefetch-control", b"off")])
                 if first and message["status"] == 200:
@@ -153,7 +170,7 @@ def attach():
                 time.sleep(.025)
         else:
             raise RuntimeError("No available headless owner")
-        lease.sendall(b"Workbench/620.2\n")
+        lease.sendall(b"Workbench/620.3\n")
         lease.settimeout(12)
         with lease.makefile("rb") as stream:
             line = stream.readline(513)
@@ -247,7 +264,7 @@ def serve(ui, agent, listener):
         async def handle(self, reader, writer):
             accepted = False
             try:
-                if (await asyncio.wait_for(reader.readline(), 2) != b"Workbench/620.2\n"
+                if (await asyncio.wait_for(reader.readline(), 2) != b"Workbench/620.3\n"
                         or self.attached or self.should_exit):
                     return
                 self.attached = accepted = True

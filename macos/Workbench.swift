@@ -25,7 +25,7 @@ struct Installation {
         let directory: String
         switch identity {
         case "local.workbench.mail.native.rc": directory = "Workbench-6.1.0-Native-RC"
-        case "local.workbench.mail.native.rc.n620check": directory = "Workbench-6.20-Native-Check"
+        case "local.workbench.mail.native.rc.n6203check": directory = "Workbench-6.20-620.3-Check"
         default: return nil
         }
         profile = FileManager.default.homeDirectoryForCurrentUser
@@ -62,7 +62,7 @@ struct Greeting: Decodable {
 }
 
 @MainActor
-final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+final class Workbench: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 760),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable],
                                   backing: .buffered, defer: false)
@@ -85,6 +85,7 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         window.minSize = NSSize(width: 680, height: 480)
         window.isReleasedWhenClosed = false
         window.isRestorable = false
+        window.delegate = self
         window.center()
         let message = NSTextField(labelWithString: "正在打开 Workbench…")
         message.textColor = .secondaryLabelColor
@@ -299,7 +300,8 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         app.addItem(withTitle: "隐藏 Workbench", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(withTitle: "退出 Workbench", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let file = menu("文件")
-        file.addItem(withTitle: "关闭窗口并退出", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        file.addItem(withTitle: "显示工作台", action: #selector(restoreWindow), keyEquivalent: "0").target = self
+        file.addItem(withTitle: "关闭窗口…", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         let edit = menu("编辑")
         for (name, action, key) in [("撤销","undo:","z"), ("重做","redo:","Z"), ("剪切","cut:","x"),
                                     ("拷贝","copy:","c"), ("粘贴","paste:","v"), ("全选","selectAll:","a")] {
@@ -326,6 +328,7 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
     @objc private func showPage(_ item: NSMenuItem) {
         guard ready, let port = port, routes.indices.contains(item.tag),
               let url = URL(string: "http://127.0.0.1:\(port)" + routes[item.tag].1) else { return }
+        restoreWindow()
         browser?.load(URLRequest(url: url))
     }
     @objc private func zoomPage(_ item: NSMenuItem) {
@@ -347,11 +350,51 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         NSApp.terminate(nil)
     }
 
+    // Only an explicit choice keeps this interactive owner alive. No helper,
+    // login item, second scheduler, polling or persistent preference.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard !quitting, !failed else { return true }
+        guard ready else {
+            NSApp.terminate(nil)
+            return false
+        }
+        guard sender.attachedSheet == nil else { return false }
+        let alert = NSAlert()
+        alert.messageText = "关闭工作台后，是否继续运行任务？"
+        alert.informativeText = "在后台继续会保留当前窗口内容、演练队列和已开启的收件同步。点击 Dock 图标可返回。退出会停止调度和同步，待处理任务保留到下次启动。真实发送仍关闭。"
+        alert.addButton(withTitle: "取消")
+        alert.addButton(withTitle: "在后台继续")
+        alert.addButton(withTitle: "退出 Workbench")
+        alert.beginSheetModal(for: sender) { [weak self] response in
+            guard let self = self, !self.quitting, !self.failed else { return }
+            if response == .alertSecondButtonReturn {
+                self.window.orderOut(nil)
+                NSApp.dockTile.badgeLabel = "后台"
+            } else if response == .alertThirdButtonReturn {
+                NSApp.terminate(nil)
+            }
+        }
+        return false
+    }
+
+    @objc private func restoreWindow() {
+        guard !quitting, !failed else { return }
+        NSApp.dockTile.badgeLabel = nil
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        restoreWindow()
+        return false
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if child == nil { return .terminateNow }
         quitting = true
+        NSApp.dockTile.badgeLabel = nil
         browser?.stopLoading()
         titleObservation = nil
         window.contentView = nil

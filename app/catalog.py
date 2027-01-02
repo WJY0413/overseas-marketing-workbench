@@ -192,6 +192,21 @@ def _templates(db):
     )
 
 
+def _rules(db):
+    # Any configured cadence must pass through normal startup and scheduling.
+    # This view is only valid inside read()'s recovery-checked snapshot.
+    from app.services.cadence_defaults import FollowUpCadence
+
+    rules = db.execute(
+        "SELECT name,delay_days,template_id,priorities FROM follow_up_rules ORDER BY delay_days"
+    ).fetchall()
+    templates = db.execute(
+        """SELECT template_id id,name,template_type,is_active FROM email_templates
+           WHERE template_type='follow_up' AND is_active=1 ORDER BY created_at DESC"""
+    ).fetchall()
+    return dict(rules=rules, cadence=FollowUpCadence(), templates=templates)
+
+
 def read(request, views, requires_recovery):
     path = database()
     if not path.is_file():
@@ -218,7 +233,7 @@ def read(request, views, requires_recovery):
                 status_code=200 if row else 404,
                 headers={"Cache-Control": "no-store"},
             )
-        data = {"/templates": _templates, "/planner": _planner, "/settings": _settings, "/senders": _senders}[
+        data = {"/rules": _rules, "/templates": _templates, "/planner": _planner, "/settings": _settings, "/senders": _senders}[
             route
         ](db)
     data.update(

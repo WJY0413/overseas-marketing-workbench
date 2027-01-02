@@ -78,6 +78,8 @@ for i in range(6):
                 after = mem(child)
                 assert active == (label == "n2")
                 rules = get("/rules")[1]
+                after_rules = json.loads(get("/health")[0])["core"]
+                compliance = None if after_rules else get("/compliance")[1]
                 assert json.loads(get("/health")[0])["core"]
                 get("/inbox")
                 back = mem(child)
@@ -86,7 +88,7 @@ for i in range(6):
                 rc = child.wait(timeout=15)
             assert rc in (0,-15)
             print(json.dumps(dict(pair=i+1, build=label, first_ms=first, repeat_ms=repeat,
-                        first_rules_ms=rules, core_after_status=active, before_KiB=before, after_KiB=after,
+                        first_rules_ms=rules, compliance_ms=compliance, core_after_rules=after_rules, core_after_status=active, before_KiB=before, after_KiB=after,
                         back_KiB=back, sigterm_return=rc)), flush=True)
 """
 

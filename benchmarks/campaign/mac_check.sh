@@ -1,5 +1,5 @@
 #!/bin/sh
-# Isolated 620.2. No GUI. Optional separate copy, never overwrite.
+# Isolated 620.3. No GUI. Optional separate copy, never overwrite.
 set -eu
 umask 077
 test "$(uname -s)" = Darwin && test "$(uname -m)" = arm64 || exit 1
@@ -13,7 +13,7 @@ cd "$root"
 case "${1-}" in
     "") ;;
     --install-check)
-        target="$HOME/Applications/Workbench 6.20 620.2 Check.app"
+        target="$HOME/Applications/Workbench 6.20 620.3 Check.app"
         test -d "$HOME/Applications"
         if test -e "$target" || test -L "$target"; then
             echo "Refusing an existing application path" >&2

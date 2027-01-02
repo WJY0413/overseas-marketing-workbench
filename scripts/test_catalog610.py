@@ -263,7 +263,7 @@ def check(mode):
             paths = ["/templates?message=%3Cunsafe%3E", "/settings", "/planner"] + [
                 f"/templates/{k}/preview" for k in (1, 3, 4, 999)
             ]
-            paths.extend(("/senders?message=%3Cunsafe%3E", "/queue/handoff/status", "/drafts/0/preview"))
+            paths.extend(("/rules?message=%3Cunsafe%3E", "/senders?message=%3Cunsafe%3E", "/queue/handoff/status", "/drafts/0/preview"))
             prior = list(db.iterdump())
             responses = [client.get(p) for p in paths]
             assert [r.status_code for r in responses] == [
@@ -274,6 +274,7 @@ def check(mode):
                 404,
                 404,
                 404,
+                200,
                 200,
                 200,
                 404,

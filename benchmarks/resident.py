@@ -130,6 +130,9 @@ def run(payload, home, seed, row):
             assert b"reader@example.test" in call("saved", "/senders")
             check("saved")
         call("rules", "/rules")
+        check("after_rules")
+        if not states["after_rules"]:
+            call("compliance", "/compliance")
         check("activated")
         assert states["activated"]
         call("rules_repeat", "/rules")

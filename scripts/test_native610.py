@@ -116,6 +116,98 @@ class Native(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.profile = Path(temporary.name) / "独立 profile"
 
+    def test_background_intake_survives_view_detach_and_explicit_exit(self):
+        """Model orderOut by retaining the private pipe with zero UI requests."""
+        from contextlib import closing
+        from time import sleep, monotonic
+
+        bootstrap = """
+import sys,time
+from pathlib import Path
+from types import SimpleNamespace
+sys.path[:0] = sys.argv[1:3]
+import native_host
+def offline(event,args):
+    if event in ('socket.connect','socket.getaddrinfo','socket.sendto','smtplib.connect','subprocess.Popen'):
+        raise PermissionError(event)
+sys.addaudithook(offline)
+root = Path(sys.argv[3])
+serve = native_host.serve
+def synthetic(*args):
+    from app.db import create_db_and_tables,engine
+    from app.config import get_settings
+    from app.models import Company,Contact,SenderAccount,EmailDraft
+    from app.services import queue
+    from app import scheduler
+    from sqlmodel import Session
+    assert get_settings().dry_run_email
+    queue.validate_contact_email = lambda *a,**k: SimpleNamespace(is_blocking=False)
+    scheduler.sync_power_awake = lambda *a: None
+    create_db_and_tables()
+    with Session(engine) as db:
+        db.add(Company(id='demo',name='Synthetic',domain='local.invalid'))
+        db.flush()
+        db.add(Contact(id=1,company_id='demo',email='test@local.invalid'))
+        db.add(SenderAccount(id=1,name='Test',email='sender@example.test',smtp_host='smtp.invalid'))
+        db.flush()
+        draft=EmailDraft(id=1,company_id='demo',contact_id=1,subject='Demo',
+                         body_html='<p>Synthetic</p>',body_text='Synthetic',template_snapshot='{}')
+        db.add(draft)
+        db.flush()
+        queue.record_approval(db,draft)
+        db.commit()
+    original = scheduler.process_next_queue_handoff_batch
+    def held(session):
+        # Allow the driver to detach BEFORE a real scheduler intake is processed.
+        (root/'waiting').touch()
+        for _ in range(400):
+            if (root/'detached').exists():
+                return original(session)
+            time.sleep(.025)
+        raise RuntimeError('view did not detach')
+    scheduler.process_next_queue_handoff_batch = held
+    serve(*args)
+native_host.serve=synthetic
+native_host.run(root)
+"""
+        root, p = self.profile, self.payload
+        database = root / "data/workbench.db"
+
+        def state():
+            with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
+                return db.execute("""SELECT status,(SELECT sum(queued_count) FROM queue_handoff_runs),
+                    (SELECT count(*) FROM activity_records) FROM email_drafts WHERE draft_id=1""").fetchone()
+
+        def wait_for(check):
+            until = monotonic() + 10
+            while not check():
+                if monotonic() >= until:
+                    self.fail(f"Timed out, durable state {state()}")
+                sleep(.05)
+
+        with p.session(root, ["-c", bootstrap, p.program, p.resources / "packages", root]) as h:
+            cookie = login(h)
+            origin = "http://127.0.0.1:" + str(h["port"])
+            status, headers, _ = request(h, "/send/start", cookie | {
+                "Origin": origin, "Content-Type": "application/x-www-form-urlencoded",
+            }, body="draft_ids=1&sender_ids=1")
+            self.assertIn(status, (302, 303), headers)
+            wait_for((root / "waiting").exists)
+            self.assertEqual(state(), ("approved", 0, 0))
+            (root / "detached").touch()
+            wait_for(lambda: state() == ("queued", 1, 0))
+            # Simulate Dock reopen with the same owner and cookie.
+            self.assertEqual(request(h, "/inbox", cookie)[0], 200)
+        # Explicit Quit closes the private control pipe and waits for clean shutdown.
+        self.assertFalse((root / "agent.sock").exists())
+        with self.assertRaises(OSError):
+            request(h, "/health", cookie)
+        self.assertEqual(state(), ("queued", 1, 0))
+        with p.session(root) as restarted:
+            self.assertEqual(request(restarted, "/inbox", login(restarted))[0], 200)
+            self.assertEqual(request(restarted, "/inbox", cookie)[0], 403)
+            self.assertEqual(state(), ("queued", 1, 0))
+
     def test_package_layout_and_interpreter_isolation(self):
         from scripts.build_native import stage
         p = self.payload
@@ -178,7 +270,27 @@ for name in ('inbox.html', '_mail.html', '_nav.html', '_inbox_live.html'):
             self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
 
             self.assertEqual(request(h, "/rules", cookie)[0], 200)
+            self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
+            self.assertEqual(request(h, "/compliance", cookie)[0], 200)
             self.assertTrue(json.loads(request(h, "/health", cookie)[2])["core"])
+
+    def test_rules_read_is_lazy_but_configuration_still_requires_dispatch(self):
+        with self.payload.session(self.profile) as h:
+            cookie = login(h)
+            html = request(h, "/rules", cookie)[2].decode()
+            self.assertIn("Follow-up - No Reply", html)
+            self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
+            headers = cookie | {"Origin": "http://127.0.0.1:" + str(h["port"]),
+                                "Content-Type": "application/x-www-form-urlencoded"}
+            body = "enabled=true&template_id=2&priorities=A%2CC"
+            self.assertEqual(request(h, "/followup-cadence", headers, body=body)[0], 303)
+            self.assertTrue(json.loads(request(h, "/health", cookie)[2])["core"])
+        with self.payload.session(self.profile) as h:
+            cookie = login(h)
+            self.assertTrue(json.loads(request(h, "/health", cookie)[2])["core"])
+            html = request(h, "/rules", cookie)[2].decode()
+            self.assertIn('value="true" checked', html)
+            self.assertIn('value="A,C"', html)
 
     def test_fresh_catalog_is_canonical_under_racing_first_access(self):
         from contextlib import closing
@@ -203,13 +315,13 @@ for name in ('inbox.html', '_mail.html', '_nav.html', '_inbox_live.html'):
             self.assertFalse(json.loads(request(h, "/health", cookie)[2])["core"])
             seeded = snapshot(self.profile)
             self.assertEqual(len(seeded[1]["email_templates"]), 2)
-            self.assertEqual(request(h, "/rules", cookie)[0], 200)
+            self.assertEqual(request(h, "/compliance", cookie)[0], 200)
             self.assertTrue(json.loads(request(h, "/health", cookie)[2])["core"])
             self.assertEqual(snapshot(self.profile), seeded)
         other = self.profile.parent / "orm"
         with self.payload.session(other) as h:
             cookie = login(h)
-            self.assertEqual(request(h, "/rules", cookie)[0], 200)
+            self.assertEqual(request(h, "/compliance", cookie)[0], 200)
             self.assertEqual(snapshot(other), seeded)
 
     def test_catalog_rejects_foreign_schema_and_rolls_back_ddl(self):

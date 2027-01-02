@@ -50,8 +50,10 @@ def sample(bundle, seed):
             result["start"] = p.snap()
             for stage in ("cold", "second", "activated"):
                 if stage == "activated":
+                    # /rules is now an ordinary read on unconfigured profiles.
+                    result["activation_route"] = "/compliance"
                     t = monotonic()
-                    assert request(hello, "/rules", cookie)[0] == 200
+                    assert request(hello, result["activation_route"], cookie)[0] == 200
                     result["activate_ms"] = (monotonic() - t) * 1000
                 t = monotonic()
                 status, _, raw = request(hello, "/api/planner/run", headers, body=form)

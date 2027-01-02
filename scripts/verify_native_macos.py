@@ -19,9 +19,9 @@ def verify(bundle, isolated_check=False):
     contents = bundle / "Contents"
     binary = contents / "MacOS/Workbench"
     info = plistlib.loads((contents / "Info.plist").read_bytes())
-    identity = "local.workbench.mail.native.rc" + (".n620check" if isolated_check else "")
+    identity = "local.workbench.mail.native.rc" + (".n6203check" if isolated_check else "")
     if (info.get("CFBundleIdentifier") != identity
-            or info.get("CFBundleVersion") != "620.2"
+            or info.get("CFBundleVersion") != "620.3"
             or info.get("CFBundleShortVersionString") != "6.20"
             or info.get("CFBundleExecutable") != "Workbench"):
         raise SystemExit("Unexpected bundle identity")

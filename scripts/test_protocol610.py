@@ -46,6 +46,13 @@ serve(int(os.environ["WORKBENCH_PORT"]))
 
 
 class SMTP(socketserver.StreamRequestHandler):
+    def finish(self):
+        try:
+            super().finish()
+        finally:
+            if isinstance(self.connection, ssl.SSLSocket):
+                self.connection.close()
+
     def handle(self):
         def say(line):
             self.wfile.write(line + b"\r\n")
@@ -69,13 +76,22 @@ class SMTP(socketserver.StreamRequestHandler):
                 self.setup()
             elif cmd == b"AUTH":
                 say(b"235 ok")
-            elif cmd in (b"MAIL", b"RCPT"):
+            elif cmd == b"RCPT" and self.server.outcome == "failed":
+                self.server.rejected += 1
+                say(b"550 fixture rejected recipient")
+            elif cmd == b"QUIT":
+                say(b"221 bye")
+                return
+            elif cmd in (b"MAIL", b"RCPT", b"RSET"):
                 say(b"250 ok")
             elif cmd == b"DATA":
                 say(b"354 continue")
                 while data := self.rfile.readline():
                     if data == b".\r\n":
                         self.server.accepted += 1
+                        if self.server.outcome == "sent":
+                            say(b"250 accepted")
+                            break
                         self.connection.close()  # withhold the final 250
                         return
             else:
@@ -84,6 +100,14 @@ class SMTP(socketserver.StreamRequestHandler):
 
 class Protocol(unittest.TestCase):
     def test_lost_final_reply(self):
+        self.run_outcome("send_unknown")
+
+    def test_acknowledged_and_rejected_do_not_become_unknown_after_restart(self):
+        for status in ("sent", "failed"):
+            with self.subTest(status=status):
+                self.run_outcome(status)
+
+    def run_outcome(self, status):
         with (
             tempfile.TemporaryDirectory() as work,
             socketserver.ThreadingTCPServer((LOOP, 0), SMTP) as smtp,
@@ -116,7 +140,8 @@ class Protocol(unittest.TestCase):
             )
             smtp.tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
             smtp.tls.load_cert_chain(Path(work) / "cert.pem", Path(work) / "key.pem")
-            smtp.accepted = 0
+            smtp.outcome = status
+            smtp.accepted = smtp.rejected = 0
             threading.Thread(target=smtp.serve_forever, daemon=True).start()
             try:
                 self.exercise(work, smtp)
@@ -205,7 +230,7 @@ class Protocol(unittest.TestCase):
                         if state["status"] not in ("sending", "queued"):
                             break
                         time.sleep(0.05)
-                    self.assertEqual(state["status"], "send_unknown", state)
+                    self.assertEqual(state["status"], smtp.outcome, state)
                 else:
                     req = dict(
                         id=1,
@@ -226,12 +251,14 @@ class Protocol(unittest.TestCase):
                         json.loads(output)["result"]["content"][0]["text"]
                     )
                     self.assertTrue(reply["replayed"])
-                    self.assertEqual(reply["label"], "接受状态未知、待核实")
-                    self.assertIn(reply["label"], http("/"))
-                    self.assertEqual(
-                        api("operation", key=key)["status"], "send_unknown"
-                    )
-                    self.assertEqual(api("history"), {})
+                    if smtp.outcome == "send_unknown":
+                        self.assertEqual(reply["label"], "接受状态未知、待核实")
+                        self.assertIn(reply["label"], http("/"))
+                    if smtp.outcome == "sent":
+                        self.assertIn("最终投递未确认", reply["label"])
+                    self.assertEqual(reply["status"], smtp.outcome)
+                    self.assertEqual(api("operation", key=key)["status"], smtp.outcome)
+                    self.assertEqual(api("history"), {"sent": 1} if smtp.outcome == "sent" else {})
                     plugin = """
 from scripts.build_hermes import build
 from pathlib import Path
@@ -249,8 +276,8 @@ print(ctx.tools["workbench_queue_approved"]({"draft_id":1,"key":"one-submission-
                         [sys.executable, "-c", plugin], env=env, cwd=work, text=True
                     )
                     self.assertEqual(json.loads(output), reply)
-                self.assertEqual(smtp.accepted, 1)
+                self.assertEqual((smtp.accepted, smtp.rejected), (0, 1) if smtp.outcome == "failed" else (1, 0))
             finally:
                 proc.terminate()
                 proc.wait(timeout=12)
-        self.assertEqual(smtp.accepted, 1)
+        self.assertEqual((smtp.accepted, smtp.rejected), (0, 1) if smtp.outcome == "failed" else (1, 0))

@@ -179,13 +179,13 @@ if sys.argv[2] == 'embedded':
         cwd=resources)
     meta = dict(CFBundleExecutable="Workbench", CFBundleName="Workbench", CFBundleDisplayName="Workbench",
                 CFBundlePackageType="APPL", CFBundleIdentifier="local.workbench.mail.native.rc",
-                CFBundleShortVersionString="6.20", CFBundleVersion="620.2",
+                CFBundleShortVersionString="6.20", CFBundleVersion="620.3",
                 CFBundleDevelopmentRegion="zh_CN", LSMinimumSystemVersion="13.0",
                 NSHighResolutionCapable=True, NSPrincipalClass="NSApplication",
                 CFBundleIconFile="Workbench.icns", NSAppTransportSecurity={"NSAllowsLocalNetworking": True},
                 WorkbenchInterpreter="embedded" if runtime else str(python))
     if isolated_check:
-        meta["CFBundleIdentifier"] = "local.workbench.mail.native.rc.n620check"
+        meta["CFBundleIdentifier"] = "local.workbench.mail.native.rc.n6203check"
     (contents / "Info.plist").write_bytes(plistlib.dumps(meta))
     if not resources_only:
         binary = contents / "MacOS/Workbench"
