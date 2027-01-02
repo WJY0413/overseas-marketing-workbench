@@ -1,0 +1,77 @@
+{
+  "templates": {
+    "before": 12,
+    "after": 18,
+    "missing": []
+  },
+  "skills": {
+    "before": 10,
+    "after": 10,
+    "missing": []
+  },
+  "tests": {
+    "before": 307,
+    "after": 364,
+    "missing": []
+  },
+  "tables": {
+    "before": 18,
+    "after": 19,
+    "missing": []
+  },
+  "routes": {
+    "before": 70,
+    "after": 70,
+    "missing": []
+  },
+  "changed_parameter_names": [],
+  "tables_added": [
+    "draft_images"
+  ]
+}
+A n 4 median / max
+ready_ms 1289.168 1866.216
+idle_CPU_ms_5s 40.0 40.0
+idle_rss_MiB 72.121 73.367
+active_rss_MiB 79.193 80.422
+idle_pss_MiB 69.532 70.79
+active_pss_MiB 76.598 77.836
+first_ms / 136.266 155.976
+repeat_ms / 16.482 110.65
+first_ms /crm?library=dealer 44.525 51.866
+repeat_ms /crm?library=dealer 12.807 16.077
+first_ms /send-records 21.607 78.582
+repeat_ms /send-records 4.412 10.883
+first_ms /templates 19.096 23.419
+repeat_ms /templates 5.098 8.241
+first_ms /settings 38.475 40.369
+repeat_ms /settings 7.934 11.21
+first_ms /planner 14.183 19.626
+repeat_ms /planner 4.069 8.018
+first_ms /rules 12.744 16.767
+repeat_ms /rules 4.792 8.787
+ready_plus_dashboard_ms 1432.019 2009.021
+ready_plus_first_requests_ms 1610.758 2183.43
+B n 4 median / max
+ready_ms 396.633 496.287
+idle_CPU_ms_5s 0.0 0.0
+idle_rss_MiB 27.119 27.262
+active_rss_MiB 69.047 70.328
+idle_pss_MiB 24.613 24.735
+active_pss_MiB 66.474 67.755
+first_ms / 117.782 126.571
+repeat_ms / 6.252 46.82
+first_ms /crm?library=dealer 37.847 42.727
+repeat_ms /crm?library=dealer 8.014 12.608
+first_ms /send-records 15.95 18.331
+repeat_ms /send-records 3.818 6.986
+first_ms /templates 27.338 45.689
+repeat_ms /templates 3.968 7.24
+first_ms /settings 36.739 157.139
+repeat_ms /settings 4.804 25.948
+first_ms /planner 23.132 25.243
+repeat_ms /planner 3.429 6.053
+first_ms /rules 1214.435 1351.485
+repeat_ms /rules 4.143 7.933
+ready_plus_dashboard_ms 509.712 617.933
+ready_plus_first_requests_ms 1746.372 2255.362
