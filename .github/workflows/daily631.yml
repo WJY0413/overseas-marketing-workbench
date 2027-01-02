@@ -11,6 +11,7 @@ on:
 permissions: {}
 jobs:
   compile:
+    needs: recovery
     if: github.repository == 'WJY0413/overseas-marketing-workbench' && github.event.repository.private == false
     runs-on: macos-15
     timeout-minutes: 12
@@ -77,4 +78,4 @@ jobs:
           export WB_TEST_RELEASE_PAYLOAD="$RUNNER_TEMP/release" WB_TEST_ISOLATED_PAYLOAD="$RUNNER_TEMP/check" WB_TEST_NATIVE_PAYLOAD="$RUNNER_TEMP/check"
           "$py" -I -B scripts/build_native.py --resources-only --host-python --output "$WB_TEST_RELEASE_PAYLOAD"
           "$py" -I -B scripts/build_native.py --resources-only --host-python --isolated-check --output "$WB_TEST_ISOLATED_PAYLOAD"
-          "$py" -B -m unittest -v scripts.test_setup610 scripts.test_inbox_live610 scripts.test_protocol610 scripts.test_release630 scripts.test_daily631
+          "$py" -B -m unittest -v scripts.test_daily631 scripts.test_setup610 scripts.test_inbox_live610 scripts.test_protocol610 scripts.test_release630

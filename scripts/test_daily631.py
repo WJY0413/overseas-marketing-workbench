@@ -61,13 +61,13 @@ RUN = "\nnative_host.run(root)\n"
 class Daily(unittest.TestCase):
     def setUp(self):
         td = self.enterContext(TemporaryDirectory(dir="/tmp"))
-        self.root = Path(td.name) / "synthetic"
+        self.root = Path(td) / "synthetic"
         self.data = self.root / "data"
         if "WB_TEST_RELEASE_PAYLOAD" in os.environ:
             dest = Path(os.environ["WB_TEST_RELEASE_PAYLOAD"])
         else:
             from scripts.build_native import stage
-            dest = Path(td.name) / "staged"
+            dest = Path(td) / "staged"
             stage(dest, resources_only=True)
         self.payload = Payload(dest)
 
