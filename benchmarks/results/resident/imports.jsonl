@@ -1,0 +1,9 @@
+{"stage": "stdlib", "delta_ms": 0.0, "modules": 63, "KiB": {"Rss": 8492, "Pss": 6301, "Private_Dirty": 4856}}
+{"stage": "entry", "delta_ms": 236.471, "modules": 316, "KiB": {"Rss": 24108, "Pss": 21629, "Private_Dirty": 19216}}
+{"stage": "read_views", "delta_ms": 11.179, "modules": 331, "KiB": {"Rss": 24520, "Pss": 22041, "Private_Dirty": 19612}}
+{"stage": "ORM_models", "delta_ms": 756.968, "modules": 551, "KiB": {"Rss": 54028, "Pss": 51498, "Private_Dirty": 44688}}
+{"stage": "fastapi", "delta_ms": 194.258, "modules": 607, "KiB": {"Rss": 58524, "Pss": 55994, "Private_Dirty": 48856}}
+{"stage": "remaining_dispatch", "delta_ms": 172.488, "modules": 648, "KiB": {"Rss": 63000, "Pss": 60452, "Private_Dirty": 53252}}
+{"stage": "started_plus_100ms", "delta_ms": 506.138, "modules": 648, "KiB": {"Rss": 67044, "Pss": 64459, "Private_Dirty": 56436}}
+{"stage": "shutdown", "delta_ms": 4.545, "modules": 648, "KiB": {"Rss": 67052, "Pss": 64457, "Private_Dirty": 56428}}
+{"stage": "dispose_and_gc", "delta_ms": 109.776, "modules": 648, "KiB": {"Rss": 67040, "Pss": 64445, "Private_Dirty": 56396}}

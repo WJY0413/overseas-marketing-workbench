@@ -1,0 +1,5 @@
+n3 local.workbench.mail.native.rc 610.6
+2390 resource files excluding bytecode 56ab364c6b5658c82a98340f553aa7527d857c300f839411fef99d0d8e212aee
+check local.workbench.mail.native.rc.n3check 610.6
+2390 resource files excluding bytecode 56ab364c6b5658c82a98340f553aa7527d857c300f839411fef99d0d8e212aee
+identical runtime sources, templates, packages, catalog and default rows

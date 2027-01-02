@@ -1,0 +1,7 @@
+test_sender_insert_matches_full_writer_and_defers_custom_schema (scripts.test_setup610.Setup.test_sender_insert_matches_full_writer_and_defers_custom_schema) ... ok
+test_sender_after_commit_progress_failure_is_not_replayed (scripts.test_setup610.Setup.test_sender_after_commit_progress_failure_is_not_replayed) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 4.935s
+
+OK

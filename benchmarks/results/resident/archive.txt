@@ -1,0 +1,2 @@
+eff9b64c2b2e1d9b8ec5c4b44d09b8d13e0fdd91 475 files incl. SHA256SUMS.txt, checksums and names match
+6da3c5e4a01a29d0920987e2bc1e48ac9e7464c8f7c1532b168dac803ef02ac4  /workspace/Workbench-6.1.0-native-eff9b64-source.zip

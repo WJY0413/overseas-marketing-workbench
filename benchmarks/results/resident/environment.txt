@@ -1,0 +1,32 @@
+application=eff9b64c2b2e1d9b8ec5c4b44d09b8d13e0fdd91
+base=945c29c64c828aef5b8067678e6701788187fa17
+parent=c352e8a547c04396a64fc3e7292c1ad25557634b
+branch=codex/6.1.0-coldpath
+project=/workspace/cold
+laboratory=/workspace/next/resident-FpAB34
+linux_kernel=Linux 6.18.64 x86_64 GNU/Linux
+model= INTEL(R) XEON(R) PLATINUM 8573C
+cpu.max=400000 100000
+memory.max=17179869184
+cpu_tick_Hz=100
+python=Python 3.12.14
+fixture_driver=psutil 7.2.2 playwright 1.62.0
+requirements_lock=9e26098a17cc5c2d23eba8827bb92b3f19b97b2e9941b8240815b363f9f50c8a  requirements-py312.lock
+native_source_index=eecb97e37345414a4aa2a6b60c421d0e5c7af4538272afb78258e86faa6997e7  SHA256SUMS.txt
+docker_runtime=sha256:dad07910e6d10b55a95b481ffefabf38db8b8a5fe9916faea648758f76551b8d
+existing_browser_env=/workspace/next/live/env (PLAYWRIGHT_BROWSERS_PATH=/workspace/browsers LD_LIBRARY_PATH=/workspace/kit PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1)
+native_loop_exit=0
+report_exit=0
+isolated_package_compare_exit=0
+zip_check_exit=0
+timestamps UTC, file birth and last modification
+pairs.jsonl 2027-01-02 03:34:09.129069984 +0000 2027-01-02 03:37:41.633280532 +0000
+imports.jsonl 2027-01-02 03:37:44.055417973 +0000 2027-01-02 03:37:46.439401348 +0000
+native.err 2027-01-02 03:37:46.763399064 +0000 2027-01-02 03:38:15.335196853 +0000
+shared.err 2027-01-02 03:38:15.551195353 +0000 2027-01-02 03:38:55.946924286 +0000
+queue.err 2027-01-02 03:38:56.018923815 +0000 2027-01-02 03:40:20.882383234 +0000
+docker.jsonl 2027-01-02 03:39:32.286936636 +0000 2027-01-02 03:40:30.102324252 +0000
+setup.jsonl 2027-01-02 03:40:21.494379295 +0000 2027-01-02 03:40:46.262225452 +0000
+receipt.jsonl 2027-01-02 03:40:46.370224817 +0000 2027-01-02 03:40:59.150146783 +0000
+views.jsonl 2027-01-02 03:40:59.278145982 +0000 2027-01-02 03:41:14.022053440 +0000
+browser.jsonl 2027-01-02 03:41:14.142052686 +0000 2027-01-02 03:42:36.017568647 +0000

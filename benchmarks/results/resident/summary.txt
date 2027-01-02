@@ -1,0 +1,134 @@
+loaded 610.5 n 20 P50 P95
+ready 310.034 447.45
+first 12.022 34.41
+crm 16.919 44.262
+templates 11.836 23.086
+records 5.99 12.063
+dashboard 9.494 18.367
+queue 1080.026 1599.577
+queue_repeat 5.986 11.506
+senders 18.179 24.163
+draft 6.158 12.5
+inbox 6.637 12.089
+browse_sum 1240.783 1767.36
+rules 10.345 24.919
+rules_repeat 7.285 10.192
+queue_hot 4.632 9.479
+back 9.234 13.457
+all_sum 1267.603 1816.609
+exit 366.678 522.505
+ready RSS MiB 26.152 26.16 PSS MiB 23.184 23.2 CPU ms 300.0 390.0 threads [1]
+first RSS MiB 26.918 26.922 PSS MiB 23.9 23.917 CPU ms 310.0 410.0 threads [2]
+before_queue RSS MiB 27.969 27.984 PSS MiB 24.936 24.952 CPU ms 350.0 470.0 threads [2]
+queue RSS MiB 67.215 67.371 PSS MiB 63.709 63.865 CPU ms 1380.0 2250.0 threads [3]
+browse RSS MiB 67.789 67.945 PSS MiB 64.278 64.435 CPU ms 1400.0 2280.0 threads [3]
+activated RSS MiB 67.824 67.98 PSS MiB 64.313 64.47 CPU ms 1410.0 2290.0 threads [3]
+back RSS MiB 67.961 68.125 PSS MiB 64.45 64.614 CPU ms 1430.0 2310.0 threads [3]
+core first 0
+core before_queue 0
+core browse 20
+core activated 20
+core back 20
+browse_idle CPU ms [0.0, 0.0]
+full_idle CPU ms [0.0, 0.0]
+loaded 610.6 n 20 P50 P95
+ready 299.541 419.311
+first 10.006 15.208
+crm 11.476 29.622
+templates 11.045 14.69
+records 4.992 10.956
+dashboard 9.958 16.188
+queue 4.229 6.325
+queue_repeat 3.843 6.047
+senders 4.986 7.08
+draft 4.166 6.251
+inbox 6.282 13.964
+browse_sum 76.853 113.508
+rules 1090.303 1391.309
+rules_repeat 6.975 10.884
+queue_hot 6.75 15.05
+back 5.489 11.322
+all_sum 1223.274 1509.962
+exit 366.177 482.053
+ready RSS MiB 26.16 26.164 PSS MiB 23.189 23.204 CPU ms 290.0 410.0 threads [1]
+first RSS MiB 26.945 26.949 PSS MiB 23.93 23.948 CPU ms 300.0 420.0 threads [2]
+before_queue RSS MiB 28.082 28.09 PSS MiB 25.043 25.06 CPU ms 360.0 460.0 threads [2]
+queue RSS MiB 28.137 28.148 PSS MiB 25.1 25.118 CPU ms 360.0 460.0 threads [2]
+browse RSS MiB 28.234 28.242 PSS MiB 25.188 25.208 CPU ms 370.0 470.0 threads [2]
+activated RSS MiB 67.441 67.801 PSS MiB 63.95 64.294 CPU ms 1450.0 1780.0 threads [3]
+back RSS MiB 67.777 68.133 PSS MiB 64.286 64.63 CPU ms 1460.0 1790.0 threads [3]
+core first 0
+core before_queue 0
+core browse 0
+core activated 20
+core back 20
+browse_idle CPU ms [0.0, 0.0]
+full_idle CPU ms [0.0, 0.0]
+new 610.5 n 20 P50 P95
+ready 278.275 379.685
+first 4.882 9.064
+templates 1368.773 1481.675
+dashboard 49.0 67.795
+queue 7.6 9.793
+queue_repeat 5.498 8.729
+senders 6.465 10.291
+inbox 5.353 8.025
+browse_sum 1442.298 1578.381
+setup 42.362 57.24
+saved 10.844 15.857
+rules 8.862 13.444
+rules_repeat 6.358 11.233
+queue_hot 4.913 7.733
+back 2.351 3.667
+all_sum 1521.148 1678.526
+exit 368.34 468.943
+ready RSS MiB 25.336 25.34 PSS MiB 22.57 22.592 CPU ms 270.0 370.0 threads [1]
+first RSS MiB 25.684 25.691 PSS MiB 22.884 22.906 CPU ms 270.0 370.0 threads [2]
+before_queue RSS MiB 68.77 68.934 PSS MiB 65.273 65.438 CPU ms 1490.0 1730.0 threads [3]
+queue RSS MiB 68.809 68.98 PSS MiB 65.312 65.484 CPU ms 1500.0 1750.0 threads [3]
+browse RSS MiB 68.898 69.066 PSS MiB 65.402 65.57 CPU ms 1520.0 1760.0 threads [3]
+saved RSS MiB 75.594 75.859 PSS MiB 72.106 72.356 CPU ms 1570.0 1800.0 threads [3]
+activated RSS MiB 75.648 75.914 PSS MiB 72.165 72.411 CPU ms 1570.0 1810.0 threads [3]
+back RSS MiB 75.68 75.945 PSS MiB 72.192 72.442 CPU ms 1580.0 1820.0 threads [3]
+core first 0
+core before_queue 20
+core browse 20
+core saved 20
+core activated 20
+core back 20
+browse_idle CPU ms [0.0, 0.0]
+full_idle CPU ms [0.0, 0.0]
+new 610.6 n 20 P50 P95
+ready 303.786 506.488
+first 4.862 13.07
+templates 40.583 91.755
+dashboard 7.021 18.221
+queue 3.91 6.693
+queue_repeat 4.145 7.475
+senders 4.227 7.075
+inbox 4.146 7.011
+browse_sum 70.665 136.512
+setup 70.898 116.506
+saved 4.418 8.709
+rules 1069.025 1468.03
+rules_repeat 7.257 12.263
+queue_hot 7.877 13.654
+back 2.85 6.618
+all_sum 1228.21 1777.729
+exit 368.351 431.429
+ready RSS MiB 25.34 25.344 PSS MiB 22.572 22.594 CPU ms 290.0 490.0 threads [1]
+first RSS MiB 25.688 25.691 PSS MiB 22.886 22.908 CPU ms 300.0 490.0 threads [2]
+before_queue RSS MiB 28.168 28.172 PSS MiB 25.119 25.142 CPU ms 340.0 520.0 threads [2]
+queue RSS MiB 28.18 28.184 PSS MiB 25.131 25.153 CPU ms 340.0 530.0 threads [2]
+browse RSS MiB 28.27 28.273 PSS MiB 25.221 25.245 CPU ms 350.0 540.0 threads [2]
+saved RSS MiB 35.082 35.227 PSS MiB 31.999 32.13 CPU ms 420.0 620.0 threads [2]
+activated RSS MiB 74.176 74.305 PSS MiB 70.665 70.794 CPU ms 1510.0 2050.0 threads [3]
+back RSS MiB 74.305 74.434 PSS MiB 70.794 70.923 CPU ms 1520.0 2070.0 threads [3]
+core first 0
+core before_queue 0
+core browse 0
+core saved 0
+core activated 20
+core back 20
+browse_idle CPU ms [0.0, 0.0]
+full_idle CPU ms [0.0, 0.0]

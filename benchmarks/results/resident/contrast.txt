@@ -1,0 +1,46 @@
+loaded ready N2 (310.034, 447.45) N3 (299.541, 419.311) N3 faster 11 paired N3-N2 ms (-19.919, 137.125)
+loaded queue N2 (1080.026, 1599.577) N3 (4.229, 6.325) N3 faster 20 paired N3-N2 ms (-1142.578, -841.551)
+loaded queue_hot N2 (4.632, 9.479) N3 (6.75, 15.05) N3 faster 5 paired N3-N2 ms (1.358, 10.793)
+loaded browse_sum N2 (1240.783, 1767.36) N3 (76.853, 113.508) N3 faster 20 paired N3-N2 ms (-1176.297, -858.133)
+loaded to_save_sum N2 (1240.783, 1767.36) N3 (76.853, 113.508) N3 faster 20 paired N3-N2 ms (-1176.297, -858.133)
+loaded rules N2 (10.345, 24.919) N3 (1090.303, 1391.309) N3 faster 0 paired N3-N2 ms (1079.877, 1380.964)
+loaded all_sum N2 (1267.603, 1816.609) N3 (1223.274, 1509.962) N3 faster 9 paired N3-N2 ms (22.436, 259.124)
+loaded ready_plus_all N2 (1469.925, 2358.272) N3 (1495.57, 1837.411) N3 faster 11 paired N3-N2 ms (-21.919, 276.743)
+new ready N2 (278.275, 379.685) N3 (303.786, 506.488) N3 faster 10 paired N3-N2 ms (-0.959, 319.511)
+new queue N2 (7.6, 9.793) N3 (3.91, 6.693) N3 faster 19 paired N3-N2 ms (-2.879, -0.978)
+new queue_hot N2 (4.913, 7.733) N3 (7.877, 13.654) N3 faster 3 paired N3-N2 ms (3.645, 8.809)
+new browse_sum N2 (1442.298, 1578.381) N3 (70.665, 136.512) N3 faster 20 paired N3-N2 ms (-1367.139, -1103.846)
+new to_save_sum N2 (1499.798, 1649.566) N3 (149.209, 275.261) N3 faster 20 paired N3-N2 ms (-1350.589, -1063.489)
+new rules N2 (8.862, 13.444) N3 (1069.025, 1468.03) N3 faster 0 paired N3-N2 ms (1057.288, 1453.508)
+new all_sum N2 (1521.148, 1678.526) N3 (1228.21, 1777.729) N3 faster 16 paired N3-N2 ms (-330.5, 99.203)
+new ready_plus_all N2 (1796.474, 1977.627) N3 (1558.536, 2115.325) N3 faster 15 paired N3-N2 ms (-313.497, 270.469)
+n2 first_ms (1930.779, 3295.452)
+n2 repeat_ms (11.571, 31.313)
+n2 first_rules_ms (12.487, 20.824)
+n2 before MiB [('Rss', (34.891, 34.961)), ('Pss', (28.6, 28.695))]
+n2 after MiB [('Rss', (75.66, 75.727)), ('Pss', (69.299, 69.402))]
+n2 back MiB [('Rss', (75.988, 76.039)), ('Pss', (69.66, 69.715))]
+n3 first_ms (4.39, 10.678)
+n3 repeat_ms (4.064, 8.821)
+n3 first_rules_ms (1703.912, 2389.169)
+n3 before MiB [('Rss', (34.902, 35.027)), ('Pss', (28.658, 28.699))]
+n3 after MiB [('Rss', (35.129, 35.258)), ('Pss', (28.889, 28.93))]
+n3 back MiB [('Rss', (75.758, 75.895)), ('Pss', (69.453, 69.58))]
+chromium manual sessions 0 processes 9 requests {} visible {'/inbox': 1, '/static/mail.css': 1, '/static/workbench.png': 1}
+service RSS PSS MiB 27.145 24.207 CPU ms 0.0
+sums RSS PSS MiB 565.879 297.376 CPU ms 100.0
+chromium idle sessions 1 processes 9 requests {} visible {'/inbox': 3, '/static/mail.css': 1, '/static/workbench.png': 1, '/inbox/changes': 3}
+service RSS PSS MiB 31.375 28.365 CPU ms 0.0
+sums RSS PSS MiB 575.645 304.501 CPU ms 280.0
+chromium unsupported sessions 1 processes 9 requests {} visible {'/inbox': 3, '/static/mail.css': 1, '/static/workbench.png': 1, '/inbox/changes': 2}
+service RSS PSS MiB 30.742 27.731 CPU ms 0.0
+sums RSS PSS MiB 568.688 299.68 CPU ms 100.0
+webkit manual sessions 0 processes 4 requests {} visible {'/inbox': 1, '/static/mail.css': 1, '/static/workbench.png': 1}
+service RSS PSS MiB 27.16 24.219 CPU ms 0.0
+sums RSS PSS MiB 390.0 288.003 CPU ms 20.0
+webkit idle sessions 1 processes 4 requests {} visible {'/inbox': 4, '/static/mail.css': 1, '/static/workbench.png': 1, '/inbox/changes': 4}
+service RSS PSS MiB 31.387 28.385 CPU ms 10.0
+sums RSS PSS MiB 392.984 290.746 CPU ms 30.0
+webkit unsupported sessions 1 processes 4 requests {} visible {'/inbox': 3, '/static/mail.css': 1, '/static/workbench.png': 1, '/inbox/changes': 2}
+service RSS PSS MiB 30.719 27.725 CPU ms 0.0
+sums RSS PSS MiB 388.305 285.917 CPU ms 30.0
