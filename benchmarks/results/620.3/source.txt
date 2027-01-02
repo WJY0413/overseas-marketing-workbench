@@ -1,0 +1,3 @@
+f35d467ad0c6b1c1d51c58be04eb5e39018b2d90 620.2 local.workbench.mail.native.rc.n620check 96 matching program sources
+4dd6c373ad87440f1fb7bc7dde2f82f3ff983921 620.3 local.workbench.mail.native.rc.n6203check 97 matching program sources
+Workbench-6.20-620.3-source.zip 1ac37c9742bcb1a738dcc46dbd27b77b2d3290e4ea37b12618c22600ff7a54a1 629 manifest entries verified

@@ -1,0 +1,24 @@
+620.2 4 median max
+first_ms 1133.923 1533.914
+repeat_ms 6.399 9.019
+full_ms 9.242 12.533
+hot_ms 7.217 8.412
+first_plus_full_ms 1143.891 1543.972
+first_cpu_ms 1115.0 1460.0
+first_rss_MiB 66.857 66.969
+first_pss_MiB 63.973 64.084
+full_cpu_ms 1130.0 1470.0
+full_rss_MiB 66.967 67.066
+full_pss_MiB 64.082 64.182
+620.3 4 median max
+first_ms 17.318 18.794
+repeat_ms 4.079 5.411
+full_ms 1159.014 1259.015
+hot_ms 6.252 11.752
+first_plus_full_ms 1176.331 1277.809
+first_cpu_ms 15.0 20.0
+first_rss_MiB 27.566 27.57
+first_pss_MiB 24.771 24.774
+full_cpu_ms 1165.0 1270.0
+full_rss_MiB 67.264 67.398
+full_pss_MiB 64.379 64.514
