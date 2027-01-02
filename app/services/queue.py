@@ -6,7 +6,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from threading import Lock
 
-from sqlalchemy import LargeBinary, func
+from sqlalchemy import func, literal_column
 from sqlalchemy.exc import DBAPIError
 from sqlmodel import Session, select
 
@@ -23,7 +23,7 @@ from app.services.app_settings import is_queue_paused, set_app_setting
 from app.services.mailer import send_draft
 from app.services.delivery_outcome import DeliveryUncertainError, PreSendBlockedError
 from app.services.delivery_guard import (
-    AttachmentCache, approval_inputs, approved_inputs, batch_inputs, check_queued,
+    AttachmentCache, ReviewRows, approval_inputs, approved_inputs, batch_inputs, check_queued,
     delivery_inputs, render_digest, snapshot_data, store_inputs,
 )
 from app.services.importer import email_local_key, email_match_key
@@ -31,11 +31,12 @@ from app.services.mailer import validate_attachment_paths
 from app.services.no_go_companies import is_no_go_company
 from app.services.render_validation import (
     SWITCH_TEMPLATE_GUIDANCE,
+    render_batch,
     is_specific_company_region,
     rendered_message_field_issues,
     template_references_field,
 )
-from app.services.suppression import suppression_matches_email
+from app.services.suppression import SQLITE_RULE_KEY, suppression_matches_email
 from app.services.signatures import SignatureSource, signature_source
 from app.services.template_targeting import template_target_issues
 from app.services.templates import render_template
@@ -45,7 +46,6 @@ from app.services.followup_cadence import scan_staged_followups
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MIN_SEND_INTERVAL_SECONDS = 30
 RECENT_DUPLICATE_SEND_HOURS = 24
-_ASCII_WHITESPACE = "".join(chr(i) for i in range(128) if chr(i).isspace())
 NATIVE_REPLY_GLOBAL_MIN_INTERVAL_SECONDS = 45
 # Sending, intake, cancellation and generation share one process-wide boundary.
 # This is not a cross-process claim; SQLite busy_timeout only waits for writers.
@@ -110,9 +110,7 @@ def _active_suppression_for_email(session: Session, email: str | None) -> Suppre
     if session.get_bind().dialect.name == "sqlite":
         # SQLite lower() only handles ASCII. Keep multibyte rules for Python's
         # strip/casefold, including folds to ASCII such as ß -> ss.
-        ascii_match = func.lower(func.trim(field, _ASCII_WHITESPACE)).in_(keys)
-        multibyte = func.length(field.cast(LargeBinary)) != func.length(field)
-        candidates = candidates.where(ascii_match | multibyte)
+        candidates = candidates.where(literal_column(SQLITE_RULE_KEY).in_(keys | {""}))
     for rule_id, address in session.exec(candidates.execution_options(yield_per=250)):
         if (address or "").strip().casefold() in keys:
             item = session.get(Suppression, rule_id, populate_existing=True)
@@ -685,6 +683,7 @@ def _queue_draft_locked(
     refresh_before_queue: bool = True,
     audit_before_queue: bool = True,
     handoff_inputs: dict | None = None,
+    reserved_domains: set[str] | None = None,
     attachment_cache: AttachmentCache | None = None,
 ) -> EmailDraft:
     draft = session.get(EmailDraft, draft_id, populate_existing=True)
@@ -729,12 +728,9 @@ def _queue_draft_locked(
         raise ValueError("Company already has a queued draft. One company can only have one draft in a send batch.")
     target_domain = recipient_company_domain(contact.email if contact else None)
     if target_domain:
-        queued_emails = session.exec(
-            select(Contact.email)
-            .join(EmailDraft, EmailDraft.contact_id == Contact.id)
-            .where(EmailDraft.status == "queued", EmailDraft.id != draft.id)
-        ).all()
-        if any(recipient_company_domain(email) == target_domain for email in queued_emails):
+        if reserved_domains is None:
+            reserved_domains = _queued_domains(session)
+        if target_domain in reserved_domains:
             raise ValueError(
                 f"Enterprise email domain already has a queued draft: {target_domain}. "
                 "One enterprise can only have one draft in a send batch."
@@ -779,15 +775,26 @@ def _queue_draft_locked(
     draft.updated_at = utc_now()
     session.add(draft)
     session.add(EmailEvent(draft_id=draft.id, event_type="queued"))
+    if target_domain and reserved_domains is not None:
+        reserved_domains.add(target_domain)
     if commit:
         session.commit()
         session.refresh(draft)
     return draft
 
 
+def _queued_domains(session: Session) -> set[str]:
+    addresses = session.exec(
+        select(Contact.email)
+        .join(EmailDraft, EmailDraft.contact_id == Contact.id)
+        .where(EmailDraft.status == "queued")
+    )
+    return {domain for email in addresses if (domain := recipient_company_domain(email))}
+
+
 def _company_has_successful_template(session: Session, company_id: str, template_id: int) -> bool:
     return session.exec(
-        select(SendRecord).where(
+        select(SendRecord.id).where(
             SendRecord.company_id == company_id,
             SendRecord.template_id == template_id,
             func.lower(SendRecord.smtp_status) == "sent",
@@ -848,16 +855,38 @@ def create_queue_handoff_locked(
     mode = _delivery_mode()
     approvals = {}
     attachment_cache: AttachmentCache = {}
-    for index, draft_id in enumerate(normalized_draft_ids):
-        draft = session.get(EmailDraft, draft_id, populate_existing=True)
-        sender = session.get(SenderAccount, normalized_sender_ids[index % len(normalized_sender_ids)], populate_existing=True)
-        if draft and sender and draft.status == "approved":
-            contact = session.get(Contact, draft.contact_id, populate_existing=True)
+    # Keep the original positions even if SQLite returns drafts in primary-key
+    # order or a draft vanished. The worker still revalidates every binding.
+    for offset in range(0, len(normalized_draft_ids), QUEUE_HANDOFF_BATCH_SIZE):
+        ids = normalized_draft_ids[offset:offset + QUEUE_HANDOFF_BATCH_SIZE]
+        roster = {key: normalized_sender_ids[i % len(normalized_sender_ids)]
+                  for i, key in enumerate(ids, offset)}
+        senders = {s.id: s for s in session.exec(
+            select(SenderAccount).where(SenderAccount.id.in_(set(roster.values())))
+            .execution_options(populate_existing=True)
+        )}
+        rows = (select(EmailDraft, Contact, Company).select_from(EmailDraft)
+                .join(Contact, Contact.id == EmailDraft.contact_id)
+                .outerjoin(Company, Company.id == EmailDraft.company_id)
+                .where(EmailDraft.id.in_(ids), EmailDraft.status == "approved")
+                .execution_options(populate_existing=True, yield_per=1))
+        source = template = None
+        for draft, contact, company in session.exec(rows):
+            sender = senders.get(roster[draft.id])
+            if sender is None:
+                continue
             effective_id = template_id if template_id is not None else draft.template_id
-            template = session.get(EmailTemplate, effective_id, populate_existing=True) if effective_id is not None else None
+            if template is None or template.id != effective_id:
+                template = (session.get(EmailTemplate, effective_id, populate_existing=True)
+                            if effective_id is not None else None)
             try:
-                approval = approved_inputs(session, draft, contact, mode, attachment_cache=attachment_cache)
-                approvals[str(draft_id)] = batch_inputs(session, draft, contact, approval, sender, template)
+                if template is not None and source is None:
+                    source = signature_source(session)
+                review = ReviewRows(company, template)
+                approval = approved_inputs(session, draft, contact, mode, attachment_cache=attachment_cache,
+                                           source=source, review=review)
+                approvals[str(draft.id)] = batch_inputs(session, draft, contact, approval, sender, template,
+                                                        source=source, review=review)
             except ValueError:
                 # Keep failed rows in the cursor so the worker records exclusions.
                 continue
@@ -902,6 +931,7 @@ def exclude_cancelled_handoff_drafts(session: Session, cancelled_ids: set[int]) 
             handoff.updated_at = utc_now()
 
 
+@render_batch()
 def process_next_queue_handoff_batch(session: Session, handoff_id: str | None = None) -> dict[str, int | bool | str]:
     """Import exactly one durable handoff chunk. Never retry an unknown write."""
     if not QUEUE_PROCESSING_LOCK.acquire(blocking=False):
@@ -949,6 +979,7 @@ def process_next_queue_handoff_batch(session: Session, handoff_id: str | None = 
         # of the earlier review and of any previous chunk.
         review_files: AttachmentCache = {}
         queue_files: AttachmentCache = {}
+        domains = None
         for offset, draft_id in enumerate(chunk):
             if draft_id in cancelled_ids:
                 excluded += 1
@@ -1007,6 +1038,11 @@ def process_next_queue_handoff_batch(session: Session, handoff_id: str | None = 
                     excluded += 1
                     continue
                 session.flush()
+                # Only reuse a roster once our SQLite write transaction excludes
+                # concurrent changes. Rebuild it at the next committed chunk.
+                if domains is None and session.get_bind().dialect.name == "sqlite":
+                    if session.connection().connection.driver_connection.in_transaction:
+                        domains = _queued_domains(session)
                 _queue_draft_locked(
                     session,
                     draft.id,
@@ -1016,6 +1052,7 @@ def process_next_queue_handoff_batch(session: Session, handoff_id: str | None = 
                     refresh_before_queue=False,
                     audit_before_queue=False,
                     handoff_inputs=approved,
+                    reserved_domains=domains,
                     attachment_cache=queue_files,
                 )
                 queued += 1

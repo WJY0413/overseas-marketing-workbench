@@ -15,7 +15,8 @@ import fixture as f
 
 sys.path[:0] = [str(f.PROGRAM), str(f.PAY / "packages")]
 home = Path.cwd()
-port, imap = map(int, sys.argv[1:])
+probe = sys.argv[1:] == ["--profile20"]
+port, imap = (0, 0) if probe else map(int, sys.argv[1:])
 assert (home / "data/workbench.db").is_file() and home.parent == f.DIR and not (home / ".env").exists()
 assert os.environ["WORKBENCH_DATA_DIR"] == str(home / "data") and os.environ["HOME"] == str(home)
 
@@ -129,6 +130,17 @@ from app.services import queue
 
 # Only interval draws use a local seeded PRNG. Production distribution/guards run unchanged.
 queue.random = random.Random(f.SEED)
+if probe:
+    # No HTTP or scheduled background work during the separate call-count probe.
+    from profile20 import measure_calls
+
+    def tick(delay):
+        global clock
+        clock += timedelta(seconds=delay)
+
+    print(json.dumps(measure_calls(tick), indent=2))
+    raise SystemExit(0)
+
 original_delay = scheduler._delay
 
 

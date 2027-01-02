@@ -156,15 +156,24 @@ def _migrate_sqlite_columns(target_engine: Engine) -> None:
                 conn.execute(text("ALTER TABLE email_drafts ADD COLUMN signature_template_id INTEGER REFERENCES email_templates(template_id)"))
             if "idx_email_drafts_signature_template" not in indexes:
                 conn.execute(text("CREATE INDEX IF NOT EXISTS idx_email_drafts_signature_template ON email_drafts (signature_template_id)"))
+        if "suppressions" in tables:
+            from app.services.suppression import SQLITE_RULE_KEY
+            conn.exec_driver_sql(f"CREATE INDEX IF NOT EXISTS ix_suppression_match ON suppressions ({SQLITE_RULE_KEY})")
         if "activity_records" in tables:
             columns = {column["name"] for column in inspector.get_columns("activity_records")}
             indexes = {index["name"] for index in inspector.get_indexes("activity_records")}
+            if {"sender_account_id", "sent_at"} <= columns:
+                conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_activity_sender_time "
+                                     "ON activity_records(sender_account_id, sent_at)")
             if "attachment_paths" not in columns:
                 conn.execute(text("ALTER TABLE activity_records ADD COLUMN attachment_paths TEXT"))
             if "template_id" not in columns:
                 conn.execute(text("ALTER TABLE activity_records ADD COLUMN template_id INTEGER REFERENCES email_templates(template_id)"))
             if "signature_template_id" not in columns:
                 conn.execute(text("ALTER TABLE activity_records ADD COLUMN signature_template_id INTEGER REFERENCES email_templates(template_id)"))
+            if "company_id" in columns:
+                conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_activity_company_template "
+                                     "ON activity_records(company_id, template_id)")
             if "idx_activity_template" not in indexes:
                 conn.execute(text("CREATE INDEX IF NOT EXISTS idx_activity_template ON activity_records (template_id)"))
             if "idx_activity_signature_template" not in indexes:

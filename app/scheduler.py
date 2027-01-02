@@ -67,6 +67,36 @@ def _delay(session):
     return max(0, (when - now).total_seconds())
 
 
+def _release_batch_memory():
+    """After a drain only. Do not change queue state, cancel readers or unload the core."""
+    import gc
+    import sys
+
+    # Only the file-backed Workbench pool. Preserve in-memory DBs and any
+    # checked-out connections. New readers keep the compiled SQL statements.
+    if (engine.dialect.name == "sqlite" and engine.url.database not in (None, "", ":memory:")
+            and not engine.url.database.startswith("file:")
+            and getattr(engine.pool, "checkedout", lambda: 1)() == 0):
+        engine.dispose()
+    gc.collect()
+    # Return free allocator pages where the OS supports it. Optional on musl.
+    if sys.platform in ("darwin", "linux"):
+        import ctypes
+        libc = ctypes.CDLL(None)
+        if sys.platform == "darwin":
+            relieve = getattr(libc, "malloc_zone_pressure_relief", None)
+            if relieve:
+                relieve.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+                relieve.restype = ctypes.c_size_t
+                relieve(None, 0)
+        else:
+            trim = getattr(libc, "malloc_trim", None)
+            if trim:
+                trim.argtypes = [ctypes.c_size_t]
+                trim.restype = ctypes.c_int
+                trim(0)
+
+
 def _maintenance(bounces):
     try:
         with Session(engine) as session:
@@ -106,6 +136,7 @@ class DeadlineScheduler:
         deadlines = {job: monotonic() + interval for job, interval in intervals.items()}
         tasks = {}
         retry = 1
+        batch_active = False
         with ThreadPoolExecutor(max_workers=1, thread_name_prefix="workbench-maintenance") as pool:
             while not self.stop.is_set():
                 # Clear BEFORE reading durable state. A concurrent commit during a
@@ -132,8 +163,16 @@ class DeadlineScheduler:
                         result = _process_queue_job()
                         if result.get("failed"):
                             raise RuntimeError("Queue intake will back off")
+                        if not result.get("busy"):
+                            batch_active = True
                         # Brief yield between committed chunks or on lock contention.
                         delay = 0.25 if result.get("busy") else 0.05
+                    elif batch_active and delay is None:
+                        batch_active = False
+                        try:
+                            _release_batch_memory()
+                        except Exception:
+                            log.warning("Optional batch memory release unavailable", exc_info=True)
                     retry = 1
                 except Exception:
                     log.exception("Queue scheduling failed")

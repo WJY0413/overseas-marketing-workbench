@@ -3,6 +3,7 @@
 import hashlib
 import json
 import stat
+from dataclasses import dataclass
 from pathlib import Path
 
 from sqlmodel import Session
@@ -97,13 +98,21 @@ def store_inputs(draft: EmailDraft, inputs: dict) -> None:
     draft.template_snapshot = json.dumps(data, ensure_ascii=False)
 
 
+@dataclass(frozen=True)
+class ReviewRows:
+    """Freshly selected for ONE handoff row only. Never persisted or used at dispatch."""
+    company: Company | None
+    template: EmailTemplate | None
+
+
 def _render_inputs(session: Session, draft: EmailDraft, contact: Contact, template: EmailTemplate | None,
-                   sender: SenderAccount | None = None, *, source: SignatureSource | None = None) -> list:
+                   sender: SenderAccount | None = None, *, source: SignatureSource | None = None,
+                   review: ReviewRows | None = None) -> list:
     """Freeze the render inputs while allowing the selected sender to personalize the final draft."""
     if template is None or is_native_reply_draft(draft.template_snapshot):
         return []
-    company = session.get(Company, draft.company_id, populate_existing=True)
-    if company is None:
+    company = review.company if review else session.get(Company, draft.company_id, populate_existing=True)
+    if company is None or company.id != draft.company_id:
         raise ValueError("Missing company. Review before queueing.")
     source = source or signature_source(session)
     signature = source.template
@@ -117,24 +126,30 @@ def _render_inputs(session: Session, draft: EmailDraft, contact: Contact, templa
 
 
 def render_digest(session: Session, draft: EmailDraft, contact: Contact, template: EmailTemplate | None,
-                  *, source: SignatureSource | None = None) -> str:
-    fields = _render_inputs(session, draft, contact, template, source=source)
+                  *, source: SignatureSource | None = None, review: ReviewRows | None = None) -> str:
+    fields = _render_inputs(session, draft, contact, template, source=source, review=review)
     return hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
 
 
 def approval_inputs(session: Session, draft: EmailDraft, contact: Contact, mode: str,
-                    *, attachment_cache: AttachmentCache | None = None, source: SignatureSource | None = None) -> dict:
+                    *, attachment_cache: AttachmentCache | None = None, source: SignatureSource | None = None,
+                    review: ReviewRows | None = None) -> dict:
     current = delivery_inputs(draft, contact, mode, attachment_cache=attachment_cache)
-    template = session.get(EmailTemplate, draft.template_id, populate_existing=True) if draft.template_id else None
-    current["render_sha256"] = render_digest(session, draft, contact, template, source=source)
+    template = review.template if review else None
+    # A batch override cannot stand in for the originally approved template.
+    if template is None or template.id != draft.template_id:
+        template = session.get(EmailTemplate, draft.template_id, populate_existing=True) if draft.template_id else None
+    current["render_sha256"] = render_digest(session, draft, contact, template, source=source, review=review)
     current["cc"] = [address.strip().casefold() for address in (draft.cc_emails or "").replace(";", ",").split(",")
                      if address.strip()]
     return current
 
 
 def approved_inputs(session: Session, draft: EmailDraft, contact: Contact, mode: str,
-                    *, attachment_cache: AttachmentCache | None = None, source: SignatureSource | None = None) -> dict:
-    current = approval_inputs(session, draft, contact, mode, attachment_cache=attachment_cache, source=source)
+                    *, attachment_cache: AttachmentCache | None = None, source: SignatureSource | None = None,
+                    review: ReviewRows | None = None) -> dict:
+    current = approval_inputs(session, draft, contact, mode, attachment_cache=attachment_cache, source=source,
+                              review=review)
     metadata = snapshot_data(draft.template_snapshot)
     # A migrated workbench must not trust unbound rows from an older
     # importer, even if it omitted both the approval timestamp and snapshot.
@@ -148,10 +163,11 @@ def approved_inputs(session: Session, draft: EmailDraft, contact: Contact, mode:
 
 
 def batch_inputs(session: Session, draft: EmailDraft, contact: Contact, approval: dict,
-                 sender: SenderAccount, template: EmailTemplate | None, *, source: SignatureSource | None = None) -> str:
+                 sender: SenderAccount, template: EmailTemplate | None, *, source: SignatureSource | None = None,
+                 review: ReviewRows | None = None) -> str:
     """Bind a deferred roster to the sender and template selected at submission."""
     fields = [approval, sender.id, sender.email, sender.name, sender.smtp_host, sender.smtp_port, sender.smtp_username]
-    fields.extend(_render_inputs(session, draft, contact, template, sender, source=source))
+    fields.extend(_render_inputs(session, draft, contact, template, sender, source=source, review=review))
     return hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
 
 

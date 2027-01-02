@@ -19,9 +19,9 @@ def verify(bundle, isolated_check=False):
     contents = bundle / "Contents"
     binary = contents / "MacOS/Workbench"
     info = plistlib.loads((contents / "Info.plist").read_bytes())
-    identity = "local.workbench.mail.native.rc" + (".n4check" if isolated_check else "")
+    identity = "local.workbench.mail.native.rc" + (".n5check" if isolated_check else "")
     if (info.get("CFBundleIdentifier") != identity
-            or info.get("CFBundleVersion") != "610.7"
+            or info.get("CFBundleVersion") != "610.8"
             or info.get("CFBundleShortVersionString") != "6.1.0"
             or info.get("CFBundleExecutable") != "Workbench"):
         raise SystemExit("Unexpected bundle identity")
@@ -47,6 +47,6 @@ def verify(bundle, isolated_check=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
-    parser.add_argument("--isolated-check", action="store_true", help="Require the isolated N4 test identity")
+    parser.add_argument("--isolated-check", action="store_true", help="Require the isolated N5 test identity")
     args = parser.parse_args()
     verify(args.bundle, args.isolated_check)

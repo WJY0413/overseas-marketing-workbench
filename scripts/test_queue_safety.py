@@ -378,6 +378,126 @@ class QueueSafetyTests(unittest.TestCase):
             session.commit()
             self.draft_id, self.contact_id, self.sender_id = draft.id, contact.id, sender.id
 
+    def test_batch_cost_render_cache_keeps_only_code_until_exit(self):
+        from app.services import render_validation as validation
+        from app.services.templates import env, text_env
+        raw = "<p>{{ company }}</p>"
+        with self.assertRaisesRegex(ValueError, "stop"):
+            with validation.render_batch():
+                first = validation.compiled(env, raw)
+                self.assertIs(validation.compiled(env, raw), first)
+                self.assertEqual(first.render(company="A & B"), "<p>A &amp; B</p>")
+                self.assertEqual(first.render(company="C"), "<p>C</p>")
+                self.assertEqual(validation.compiled(text_env, raw).render(company="A & B"), "<p>A & B</p>")
+                obj = SimpleNamespace(body_html=raw)
+                self.assertFalse(validation.template_references_field(obj, "region"))
+                obj.body_html = "{{ region }}"
+                self.assertTrue(validation.template_references_field(obj, "region"))
+                cache = validation._programs.get()
+                raise ValueError("stop")
+        self.assertFalse(cache)
+        self.assertIsNone(validation._programs.get())
+        with validation.render_batch():
+            self.assertIsNot(first, validation.compiled(env, raw))
+
+    def test_batch_cost_review_preserves_roster_and_original_template(self):
+        from app.models import EmailTemplate
+        with Session(self.engine) as session:
+            original = EmailTemplate(name="Initial", subject="Hi", body_html="<p>Initial</p>")
+            override = EmailTemplate(name="Choice", subject="Hello", body_html="<p>Other</p>")
+            other = SenderAccount(name="Other", email="other@example.test", smtp_host="smtp.invalid")
+            session.add_all([original, override, other])
+            session.flush()
+            drafts = []
+            contact = session.get(Contact, self.contact_id)
+            for i in range(4):
+                draft = EmailDraft(company_id=contact.company_id, contact_id=contact.id,
+                                   subject=str(i), body_html="Initial", status="approved",
+                                   template_id=original.id)
+                session.add(draft)
+                session.flush()
+                mode = queue._delivery_mode()
+                queue.store_inputs(draft, queue.approval_inputs(session, draft, contact, mode))
+                drafts.append(draft)
+            session.commit()
+            a, b, c, d = (row.id for row in drafts)
+            first, second = session.get(SenderAccount, self.sender_id), other
+            ids = [d, b, 99999, c, a]
+            expected = {}
+            for draft, sender in [(drafts[3], first), (drafts[1], second), (drafts[0], first)]:
+                approval = queue.approved_inputs(session, draft, contact, mode)
+                expected[str(draft.id)] = queue.batch_inputs(session, draft, contact, approval, sender, override)
+            with patch.object(queue, "QUEUE_HANDOFF_BATCH_SIZE", 3):
+                run = queue.create_queue_handoff(session, ids, [first.id, second.id], override.id, "rotate")
+            import json
+            self.assertEqual(json.loads(run.draft_ids_json), ids)
+            expected[str(c)] = queue.batch_inputs(session, drafts[2], contact,
+                                                  queue.approved_inputs(session, drafts[2], contact, mode),
+                                                  second, override)
+            self.assertEqual(json.loads(run.approval_snapshot)["drafts"], expected)
+            original.subject = "Edited after capture"
+            session.commit()
+        result = self.import_batch()
+        self.assertEqual(result["queued"], 0)
+
+    def test_batch_cost_domain_reserved_within_and_across_chunks(self):
+        from app.models import EmailTemplate
+        with Session(self.engine) as session:
+            template = EmailTemplate(name="Intro", subject="Hello", body_html="<p>Hello {{ company }}</p>")
+            session.add(template)
+            ids = []
+            for i, domain in enumerate(["one.test", "two.test", "two.test", "one.test", "three.test"]):
+                company = Company(name=f"Firm {i}", domain=f"firm{i}.test")
+                session.add(company)
+                session.flush()
+                contact = Contact(company_id=company.id, email=f"to{i}@{domain}")
+                session.add(contact)
+                session.flush()
+                ids.append(contact.id)
+            main._generate_drafts_for_contacts(session, template, ids)
+            drafts = session.exec(select(EmailDraft).where(EmailDraft.contact_id.in_(ids))
+                                  .order_by(EmailDraft.contact_id)).all()
+            self.assertEqual(len(drafts), 5)
+            run = queue.create_queue_handoff(session, [d.id for d in drafts], [self.sender_id], None, "single")
+            run.batch_size = 3
+            session.commit()
+        with patch.object(queue, "_queued_domains", wraps=queue._queued_domains) as domains:
+            self.assertEqual(self.import_batch()["queued"], 2)
+            self.assertEqual(self.import_batch()["queued"], 1)
+            self.assertEqual(domains.call_count, 2)
+        with Session(self.engine) as session:
+            states = session.exec(select(EmailDraft.status).where(EmailDraft.contact_id.in_(ids))
+                                  .order_by(EmailDraft.contact_id)).all()
+            self.assertEqual(states, ["queued", "queued", "pending_review", "pending_review", "queued"])
+
+    def test_batch_cost_index_rechecks_late_unicode_block(self):
+        from app.db import create_db_and_tables
+        create_db_and_tables(self.engine, run_storage_migrations=False)
+        self.approve()
+        self.enqueue()
+        self.login_hook = lambda: self.suppress("\u2002@EXAMPLE.TEST\t")
+        self.process()
+        self.assert_blocked()
+        with Session(self.engine) as session:
+            self.suppress("  STRAßE@EXAMPLE.TEST\t")
+            self.assertIsNotNone(queue._active_suppression_for_email(session, "strasse@example.test"))
+
+    def test_batch_cost_release_preserves_reader_and_ready_queue(self):
+        from app import scheduler
+        self.enqueue()
+        with patch.object(scheduler, "engine", self.engine), patch.object(
+            self.engine, "dispose", wraps=self.engine.dispose
+        ) as dispose:
+            with Session(self.engine) as session:
+                session.get(EmailDraft, self.draft_id)
+                scheduler._release_batch_memory()
+                dispose.assert_not_called()
+                self.assertEqual(session.get(EmailDraft, self.draft_id).status, "queued")
+            scheduler._release_batch_memory()
+            dispose.assert_called_once()
+        self.assertEqual(self.process()["sent"], 1)
+        self.assertEqual(self.process()["sent"], 0)
+
     def test_campaign_one_draw_survives_restart_and_transport_lag(self):
         from app.models import SendRecord
         now = datetime(2027, 1, 4, 10, tzinfo=timezone.utc)

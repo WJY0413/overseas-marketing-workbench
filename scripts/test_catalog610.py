@@ -211,6 +211,11 @@ def check(mode):
             db.commit()
             assert client.get(url).content == progress.content and active()
             assert db.execute("SELECT status FROM email_drafts WHERE draft_id=1").fetchone() == ("send_unknown",)
+            db.execute("UPDATE queue_handoff_runs SET cursor=7, queued_count=6 WHERE handoff_id='b'")
+            db.commit()
+            changed = client.get(url)
+            assert changed.json() == dict(progress.json(), cursor=7, queued=6)
+            assert "no-store" in changed.headers["cache-control"]
             full = client.get("/drafts/1/preview")
             assert (full.content, full.headers["content-security-policy"]) == (
                 preview.content, preview.headers["content-security-policy"])

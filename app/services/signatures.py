@@ -268,6 +268,8 @@ def signature_context(
 
 
 def strip_signature_html(body_html: str) -> str:
+    if "<!--" not in (body_html or ""):
+        return (body_html or "").rstrip()
     pattern = re.compile(
         rf"\s*{re.escape(SIGNATURE_START)}[\s\S]*?{re.escape(SIGNATURE_END)}\s*",
         flags=re.IGNORECASE,
@@ -307,8 +309,9 @@ def _render_signature_template(
 ) -> tuple[str, str | None] | None:
     if template is None:
         return None
-    html = signature_env.from_string(template.body_html).render(**context)
-    text = signature_text_env.from_string(template.body_text).render(**context) if template.body_text else _html_to_text(html)
+    from app.services.render_validation import compiled
+    html = compiled(signature_env, template.body_html).render(**context)
+    text = compiled(signature_text_env, template.body_text).render(**context) if template.body_text else _html_to_text(html)
     return html, text
 
 

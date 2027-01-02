@@ -101,7 +101,7 @@ from app.services.signatures import (
     signature_source,
     upsert_signature_template,
 )
-from app.services.render_validation import TemplateFieldResolutionError, validate_template_source
+from app.services.render_validation import TemplateFieldResolutionError, render_batch, validate_template_source
 from app.services.templates import render_template
 from app.services.linkedin_connections import LinkedInConnectionError, confirmed_page, confirm as confirm_linkedin_connections, list_candidates as linkedin_candidates, master_library_page, restore_mistag, today_metrics as linkedin_today_metrics
 from app.services.linkedin_library_config import LIBRARY_LOCK, ensure_native_library, library_info, library_token, validate_library
@@ -568,6 +568,7 @@ def _generate_drafts_for_contacts(
         return stats
 
 
+@render_batch()
 def _generate_drafts_for_contacts_locked(session: Session, template: EmailTemplate, contact_ids: list[int]) -> dict[str, int]:
     stats = {
         "processed": 0,
@@ -2535,18 +2536,18 @@ def process_queue_now(session: Session = Depends(get_session)):
 
 
 @app.get("/queue/handoff/status")
-def queue_handoff_status(session: Session = Depends(get_session)):
-    """Read-only progress for the current or most recent one-click intake."""
+def queue_handoff_status():
+    """Fresh committed progress. Open, project and close in one worker turn."""
     from app.handoff_view import progress
 
-    handoff = session.exec(
-        select(QueueHandoffRun)
-        .options(load_only(QueueHandoffRun.id, QueueHandoffRun.status, QueueHandoffRun.total_count,
-                           QueueHandoffRun.cursor, QueueHandoffRun.queued_count, QueueHandoffRun.excluded_count,
-                           QueueHandoffRun.batch_size, QueueHandoffRun.last_error, QueueHandoffRun.updated_at))
-        .order_by(QueueHandoffRun.created_at.desc(), QueueHandoffRun.id.desc()).limit(1)
-    ).first()
-    return progress(handoff)
+    run = QueueHandoffRun
+    with Session(engine) as session:
+        row = session.exec(
+            select(run.id, run.status, run.total_count, run.cursor, run.queued_count,
+                   run.excluded_count, run.batch_size, run.last_error, run.updated_at)
+            .order_by(run.created_at.desc(), run.id.desc()).limit(1)
+        ).first()
+    return JSONResponse(progress(row), headers={"Cache-Control": "no-store"})
 
 
 @app.post("/followups/scan")

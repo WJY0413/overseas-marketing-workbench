@@ -1,6 +1,6 @@
 # Workbench 6.1.0 本地候选版
 
-**Mac 主产品入口**　[原生候选 N4 构建与验收](macos/README.md)。Swift / AppKit 窗口内使用系统 WKWebView，支持内嵌 Python 运行时。Apple Silicon 编译和窗口实测待验。RC3c 的脚本与浏览器入口保留为对照。Linux Docker 继续使用共享业务核心，历史 Windows 安装测试不阻塞 Mac 验收。
+**Mac 主产品入口**　[原生候选 N5 构建与验收](macos/README.md)。Swift / AppKit 窗口内使用系统 WKWebView，支持内嵌 Python 运行时。Apple Silicon 编译和窗口实测待验。RC3c 的脚本与浏览器入口保留为对照。Linux Docker 继续使用共享业务核心，历史 Windows 安装测试不阻塞 Mac 验收。
 
 [6.1.0 RC3b 验收](benchmarks/PLAN.md) · [模板与业务核心拆分](benchmarks/CATALOG.md)。模板和计划预览可独立使用，首次进入完整业务核心仍有额外等待，万封争用目标未过。
 

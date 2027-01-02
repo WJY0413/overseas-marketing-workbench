@@ -1,6 +1,6 @@
 # Workbench 6.1.0 · 本地邮箱与业务工作台候选版
 
-**Mac 主产品入口**　[原生候选 N4 构建与隔离验收](macos/README.md) · [610.7 轮发与大图验证](benchmarks/CAMPAIGN.md) · [610.6 负载与功能实测](benchmarks/RESIDENT.md) · [首次使用与时段设置](docs/PRD-first-run.md) · [610.5 既有实装记录](benchmarks/ONBOARDING.md)。610.7 使用 AppKit 和系统 WKWebView，支持内嵌 Python 运行时。新候选的 Apple Silicon 构建、窗口和资源实测待验。Linux Docker 沿用共享核心。历史 Windows 安装测试不阻塞 Mac 验收。
+**Mac 主产品入口**　[原生候选 N5 构建与隔离验收](macos/README.md) · [610.7 轮发与大图验证](benchmarks/CAMPAIGN.md) · [610.6 负载与功能实测](benchmarks/RESIDENT.md) · [首次使用与时段设置](docs/PRD-first-run.md) · [610.5 既有实装记录](benchmarks/ONBOARDING.md)。610.7 使用 AppKit 和系统 WKWebView，支持内嵌 Python 运行时。新候选的 Apple Silicon 构建、窗口和资源实测待验。Linux Docker 沿用共享核心。历史 Windows 安装测试不阻塞 Mac 验收。
 
 [6.1.0 RC3b 验收](benchmarks/PLAN.md) · [模板与业务核心拆分](benchmarks/CATALOG.md)。模板和计划预览可独立使用，首次进入完整业务核心仍有额外等待，万封争用目标未过。
 

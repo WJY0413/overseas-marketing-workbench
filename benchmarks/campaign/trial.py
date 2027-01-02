@@ -111,6 +111,20 @@ def snap(label):
     )
 
 
+def timed_read():
+    t = now()
+    request("/queue/handoff/status")
+    return elapsed(t)
+
+
+def observe(stop, samples):
+    while not stop.wait(0.5):
+        try:
+            samples.append((now(), timed_read()))
+        except Exception as exc:
+            samples.append((now(), type(exc).__name__))
+
+
 def run(browser):
     page = browser.new_page(viewport=dict(width=1280, height=860))
     page.set_default_timeout(30000)
@@ -168,6 +182,12 @@ def run(browser):
     result = request("/draft-prep/add-from-crm", dict(contact_ids=ids, crm_library="dealer"))
     emit("prep", ms=elapsed(t), result=result[:190])
     assert scalar("select count(*) from draft_prep_items") == 1000
+    if "--cost" in sys.argv:
+        samples = []
+        stop = threading.Event()
+        sampler = threading.Thread(target=observe, args=(stop, samples), daemon=True)
+        snap("prepared")
+        sampler.start()
     begin = now()
     for k in range(0, 1000, 50):
         t = now()
@@ -247,9 +267,20 @@ def run(browser):
         events=rows("select event_type,count(*) from email_events where event_id>128682 group by event_type"),
     )
     snap("finished")
+    if "--cost" in sys.argv:
+        stop.set()
+        sampler.join()
+        emit("reads", samples=samples)
+        time.sleep(3)
+        snap("settled")
+        emit("after", samples=[timed_read() for _ in range(20)])
+        snap("reused")
+        assert samples and all(isinstance(ms, float) for _, ms in samples)
     assert scalar("select count(*) from activity_records where activity_id>13689") == 1000
+    revisit = now()
     assert page.goto(origin + "/inbox").status == 200
     page.locator(".mail-list").wait_for()
+    emit("revisit", ms=elapsed(revisit))
     assert Inbox.listening.wait(10)
     page.wait_for_timeout(200)
     assert page.locator(".mail-row").count() == 0

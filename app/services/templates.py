@@ -7,6 +7,7 @@ from sqlmodel import Session
 from app.config import get_settings
 from app.models import Company, Contact, EmailTemplate, SenderAccount
 from app.services.render_validation import (
+    compiled,
     contains_cjk_characters,
     validate_rendered_message,
     validate_template_context,
@@ -62,9 +63,9 @@ def render_template(
     source = source or signature_source(session)
     context = context_for(company, contact, sender=sender, signature_config=source.config)
     validate_template_context(template, context, environment=env)
-    subject = unescape(env.from_string(template.subject).render(**context))
-    body_html = env.from_string(template.body_html).render(**context)
-    body_text = text_env.from_string(template.body_text).render(**context) if template.body_text else None
+    subject = unescape(compiled(env, template.subject).render(**context))
+    body_html = compiled(env, template.body_html).render(**context)
+    body_text = compiled(text_env, template.body_text).render(**context) if template.body_text else None
     body_html, body_text, rendered_signature = append_signature(
         session,
         body_html,

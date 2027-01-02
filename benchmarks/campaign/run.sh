@@ -17,5 +17,5 @@ unset PYTHONPATH PYTHONHOME PYTHONOPTIMIZE
     env -i PATH=/usr/bin:/bin HOME="$PWD" WORKBENCH_DATA_DIR="$PWD/data" DRY_RUN_EMAIL=true BOUNCE_SCAN_ENABLED=false "$python" -I -S -B "$here/fixture.py"
 )
 cd run01
-"$python" -B "$here/trial.py" > run.log 2>&1 || { tail -12 run.log; exit 1; }
+"$python" -B "$here/trial.py" "$@" > run.log 2>&1 || { tail -12 run.log; exit 1; }
 "$python" -B "$here/audit.py"

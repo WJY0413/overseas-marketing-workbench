@@ -8,7 +8,7 @@ from pathlib import Path
 folder = Path(__file__).resolve().parents[1] / "results/campaign"
 
 
-def check(build):
+def check(build, folder=folder):
     with (folder / f"{build}-timing.csv").open() as stream:
         rows = list(csv.DictReader(stream))
     assert sorted(int(r["planned_sequence"]) for r in rows) == list(range(1, 1001))
@@ -38,7 +38,7 @@ def check(build):
         deferrals=sum(int(r["deferrals"]) for r in rows),
     )
     assert all(report[k] == v for k, v in checks.items())
-    if build == "610.7":
+    if build in ("610.7", "610.8"):
         assert not any(checks.values())
     print(build, checks)
 

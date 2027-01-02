@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import hashlib
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
+from threading import Lock
 from collections.abc import Mapping
 from types import SimpleNamespace
 from typing import Any
@@ -60,6 +64,64 @@ def contains_cjk_characters(value: Any) -> bool:
     return bool(CJK_CHARACTER_RE.search(str(value or "")))
 
 
+# Only compiled programs and field names are shared. Each invocation still
+# validates the current context and renders fresh HTML, text and signature.
+_programs = ContextVar("render_programs", default=None)
+_default_parser = Environment(undefined=StrictUndefined, autoescape=True)
+_field_lock = Lock()
+_field_names = {}
+
+
+@contextmanager
+def render_batch():
+    cache = {}
+    token = _programs.set(cache)
+    try:
+        yield
+    finally:
+        cache.clear()
+        _programs.reset(token)
+
+
+def compiled(parser, source):
+    cache = _programs.get()
+    if cache is None:
+        return parser.from_string(source)
+    key = (parser, source)
+    if key in cache:
+        return cache[key]
+    program = parser.from_string(source)
+    # Bound heterogeneous batches. Never retain a compiled template across jobs.
+    if len(cache) < 8 and len(source) <= 8 * 1024 * 1024:
+        cache[key] = program
+    return program
+
+
+def _fields(parser, source):
+    # For repeated dispatch audits retain only a digest and undeclared names.
+    # Custom parser environments are cached only inside their own batch.
+    if parser is _default_parser:
+        key = hashlib.sha256(source.encode()).digest()
+        with _field_lock:
+            if key in _field_names:
+                return _field_names[key]
+        names = frozenset(meta.find_undeclared_variables(parser.parse(source)))
+        if len(names) <= 64 and all(len(n) <= 128 for n in names):
+            with _field_lock:
+                if len(_field_names) >= 32:
+                    _field_names.pop(next(iter(_field_names)))
+                _field_names[key] = names
+        return names
+    cache = _programs.get()
+    key = ("fields", parser, source)
+    if cache is not None and key in cache:
+        return cache[key]
+    names = frozenset(meta.find_undeclared_variables(parser.parse(source)))
+    if cache is not None and len(cache) < 8 and len(source) <= 8 * 1024 * 1024:
+        cache[key] = names
+    return names
+
+
 def template_references_field(
     template: Any,
     field_name: str,
@@ -67,13 +129,13 @@ def template_references_field(
     environment: Environment | None = None,
 ) -> bool:
     """Detect a Jinja field across the delivery-relevant template components."""
-    parser = environment or Environment(undefined=StrictUndefined, autoescape=True)
+    parser = environment or _default_parser
     for source in (
         getattr(template, "subject", None),
         getattr(template, "body_html", None),
         getattr(template, "body_text", None),
     ):
-        if source and field_name in meta.find_undeclared_variables(parser.parse(source)):
+        if source and field_name in _fields(parser, source):
             return True
     return False
 
@@ -94,7 +156,7 @@ def template_field_resolution_issues(
     for component_name, source in components:
         if not source:
             continue
-        referenced_fields = sorted(meta.find_undeclared_variables(parser.parse(source)))
+        referenced_fields = sorted(_fields(parser, source))
         for field_name in referenced_fields:
             if field_name not in context:
                 issues.append(f"{component_name} field '{field_name}' is missing")

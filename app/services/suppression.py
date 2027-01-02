@@ -4,6 +4,15 @@ from app.models import Suppression
 from app.time_utils import as_utc, persisted_utc, utc_now
 
 
+# Shared verbatim by the expression index and the query. Empty key admits
+# every non-ASCII candidate for Python strip/casefold (SQLite lower is ASCII).
+_TRIM_CODES = ",".join(str(i) for i in range(128) if chr(i).isspace())
+SQLITE_RULE_KEY = (
+    "CASE WHEN length(CAST(email AS BLOB)) != length(email) THEN '' "
+    f"ELSE lower(trim(email, char({_TRIM_CODES}))) END"
+)
+
+
 def is_active_suppression(item: Suppression, now: datetime | None = None) -> bool:
     """Honor explicit UTC instants; never shorten an ambiguous legacy expiry."""
     expires_at = persisted_utc(item.expires_at)
